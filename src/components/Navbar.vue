@@ -1,12 +1,15 @@
 <script setup>
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { resolveDefaultRouteForUser } from '@/services/roles'
 import { useAuthStore } from '@/stores/auth'
+import { usePwaStore } from '@/stores/pwa'
 import { useProgressStore } from '@/stores/progress'
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const pwaStore = usePwaStore()
 const progressStore = useProgressStore()
 
 const homeRoute = computed(() =>
@@ -16,11 +19,18 @@ const roleLabel = computed(() => (authStore.isTeacher ? 'Teacher' : 'Student'))
 const subtitleLabel = computed(() =>
   authStore.isTeacher ? 'Teacher Dashboard' : 'Learning Quest'
 )
+const isAdminRoute = computed(() => String(route.path || '').startsWith('/admin'))
+
+const showInstallAction = computed(() => pwaStore.isInstallAvailable && !pwaStore.isInstalled)
 
 const handleLogout = () => {
   authStore.logout()
   progressStore.resetProgress()
   router.push({ name: 'login' })
+}
+
+async function handleInstall() {
+  await pwaStore.promptInstall()
 }
 </script>
 
@@ -35,17 +45,29 @@ const handleLogout = () => {
       </RouterLink>
 
       <nav class="navbar__actions">
+        <button
+          v-if="showInstallAction"
+          class="button button-secondary"
+          type="button"
+          @click="handleInstall"
+        >
+          Install Offline App
+        </button>
+        <span v-else-if="pwaStore.isInstalled" class="navbar__install-state">Offline Ready</span>
+
         <span v-if="authStore.isAuthenticated" class="navbar__role">{{ roleLabel }}</span>
 
         <template v-if="authStore.isAuthenticated">
           <template v-if="authStore.isTeacher">
-            <RouterLink class="button button-ghost" :to="{ name: 'admin-dashboard' }">Dashboard</RouterLink>
-            <RouterLink class="button button-ghost" :to="{ name: 'admin-students' }">Students</RouterLink>
-            <RouterLink class="button button-ghost" :to="{ name: 'admin-leaderboard' }">Leaderboard</RouterLink>
-            <RouterLink class="button button-secondary" :to="{ name: 'admin-reports' }">Reports</RouterLink>
-            <RouterLink class="button button-secondary" :to="{ name: 'admin-certificates' }">
-              Certificates
-            </RouterLink>
+            <template v-if="!isAdminRoute">
+              <RouterLink class="button button-ghost" :to="{ name: 'admin-dashboard' }">Dashboard</RouterLink>
+              <RouterLink class="button button-ghost" :to="{ name: 'admin-students' }">Students</RouterLink>
+              <RouterLink class="button button-ghost" :to="{ name: 'admin-leaderboard' }">Leaderboard</RouterLink>
+              <RouterLink class="button button-secondary" :to="{ name: 'admin-reports' }">Reports</RouterLink>
+              <RouterLink class="button button-secondary" :to="{ name: 'admin-certificates' }">
+                Certificates
+              </RouterLink>
+            </template>
           </template>
           <template v-else>
             <RouterLink class="button button-ghost" :to="{ name: 'dashboard' }">Dashboard</RouterLink>
@@ -123,6 +145,17 @@ const handleLogout = () => {
   color: #2f5b53;
   font-size: 0.84rem;
   font-weight: 800;
+}
+
+.navbar__install-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(242, 211, 136, 0.4);
+  color: #6b4e13;
+  font-size: 0.84rem;
+  font-weight: 900;
 }
 
 @media (max-width: 760px) {

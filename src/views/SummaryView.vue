@@ -84,6 +84,8 @@ onMounted(async () => {
           <p class="text-soft">Average score across Quest 1, 2, 4, and 5</p>
         </SummaryCard>
         <SummaryCard title="Learner Profile" description="Saved learner information">
+          <p class="text-soft">Username: {{ authStore.user?.username || 'Not set' }}</p>
+          <p class="text-soft">Birthday: {{ authStore.user?.birthday || 'Not set' }}</p>
           <p class="text-soft">Section / Class: {{ authStore.user?.section || 'Not provided' }}</p>
         </SummaryCard>
       </div>

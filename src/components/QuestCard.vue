@@ -45,6 +45,9 @@ const emit = defineEmits(['open'])
     </div>
 
     <div class="stack-md">
+      <div v-if="quest.cardImage" class="quest-card__art">
+        <img class="quest-card__image" :src="quest.cardImage" :alt="quest.title" />
+      </div>
       <div class="stack-sm">
         <h3 class="heading-md">{{ quest.title }}</h3>
         <p class="text-soft">{{ quest.description }}</p>
@@ -120,6 +123,25 @@ const emit = defineEmits(['open'])
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.quest-card__art {
+  display: grid;
+  place-items: center;
+  min-height: 112px;
+  padding: 0.5rem;
+  border-radius: calc(var(--radius-lg) - 4px);
+  background:
+    radial-gradient(circle at top center, rgba(242, 211, 136, 0.2), transparent 58%),
+    rgba(255, 255, 255, 0.42);
+}
+
+.quest-card__image {
+  display: block;
+  width: 100%;
+  max-width: 110px;
+  max-height: 112px;
+  object-fit: contain;
 }
 
 .quest-card__order {

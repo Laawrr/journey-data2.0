@@ -4,7 +4,9 @@ export function buildSummaryReport({ user, progress, questCards }) {
     learner: {
       userId: user?.userId || user?.id || '',
       fullName: user?.fullName || '',
+      username: user?.username || '',
       email: user?.email || '',
+      birthday: user?.birthday || '',
       section: user?.section || ''
     },
     finalResult: progress?.finalResult || {},

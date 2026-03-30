@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { getUserProgress, syncUserJourney } from '@/services/api/progressApi'
 import { isBackendConfigured } from '@/services/api/client'
+import { isUnlockedDemoIdentifier } from '@/services/localDb'
 import { getFinalSummary } from '@/services/api/summaryApi'
 import { getJson, removeValue, setJson, storageKeys } from '@/services/storage'
 import { MAIN_QUESTS, QUESTS, getQuestById } from '@/services/questCatalog'
@@ -86,6 +87,80 @@ function buildDefaultProgress() {
 
 function cloneDefaultProgress() {
   return JSON.parse(JSON.stringify(buildDefaultProgress()))
+}
+
+function buildUnlockedDemoProgress() {
+  const completedAt = '2026-03-30T00:00:00.000Z'
+  const quests = QUESTS.reduce((result, quest) => {
+    result[quest.id] = {
+      started: true,
+      completed: true,
+      passed: true,
+      attempts: 1,
+      answer:
+        quest.id === 'end-quest'
+          ? {
+              finalStatus: 'PASSED',
+              awardedAt: completedAt
+            }
+          : {
+              unlockedDemo: true,
+              note: 'Demo account starts with every quest complete.'
+            },
+      startedAt: completedAt,
+      completedAt
+    }
+    return result
+  }, {})
+
+  const progress = {
+    quests,
+    overallStatus: 'PASSED',
+    completedAt,
+    lastUpdatedAt: completedAt
+  }
+
+  const summary = buildJourneySummary(progress)
+
+  return {
+    ...progress,
+    journeySummary: summary,
+    scores: {
+      ...buildScoreState(progress),
+      lastUpdated: completedAt
+    },
+    finalResult: {
+      status: 'PASSED',
+      awardedAt: completedAt,
+      summary
+    }
+  }
+}
+
+function hasAnswerValue(value) {
+  if (Array.isArray(value)) {
+    return value.length > 0
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.keys(value).length > 0
+  }
+
+  return String(value || '').trim().length > 0
+}
+
+function countAnsweredFields(quest, answer) {
+  const fields = quest?.task?.fields || []
+
+  if (!fields.length || !answer || typeof answer !== 'object' || Array.isArray(answer)) {
+    return hasAnswerValue(answer) ? 1 : 0
+  }
+
+  return fields.reduce((count, field) => (hasAnswerValue(answer[field.key]) ? count + 1 : count), 0)
+}
+
+function isUnlockedDemoIdentity(identity = {}) {
+  return isUnlockedDemoIdentifier(identity?.email) || isUnlockedDemoIdentifier(identity?.userId)
 }
 
 function resolveIdentity(input, fallbackUser = null) {
@@ -185,6 +260,42 @@ export const useProgressStore = defineStore('progress', {
       this.summaryCache = summary
       setJson(storageKeys.summary(email), summary)
     },
+    seedUnlockedDemo(identity) {
+      const email = String(identity?.email || '').trim().toLowerCase()
+      const userId = String(identity?.userId || '').trim()
+
+      if (!isUnlockedDemoIdentity(identity) || !email) {
+        return false
+      }
+
+      const existingProgress = getJson(storageKeys.progress(email), null)
+
+      if (existingProgress) {
+        return false
+      }
+
+      const demoProgress = buildUnlockedDemoProgress()
+
+      this.normalizeProgress(demoProgress)
+      this.loadedEmail = email
+      this.loadedUserId = userId || this.loadedUserId
+      this.syncPending = false
+      this.syncMode = 'local-cache'
+      this.persistCache(identity)
+      setJson(storageKeys.introSeen(email), {
+        seen: true,
+        seenAt: demoProgress.completedAt
+      })
+
+      if (userId) {
+        setJson(storageKeys.introSeen(userId), {
+          seen: true,
+          seenAt: demoProgress.completedAt
+        })
+      }
+
+      return true
+    },
     loadCachedProgress(identity) {
       const email = String(identity?.email || '').trim().toLowerCase()
       const cachedProgress = getJson(storageKeys.progress(email), null)
@@ -231,10 +342,14 @@ export const useProgressStore = defineStore('progress', {
       this.loadedEmail = String(resolvedIdentity.email || '').trim().toLowerCase()
       this.loadedUserId = resolvedIdentity.userId || ''
       this.lastError = ''
+      this.seedUnlockedDemo(resolvedIdentity)
       this.loadCachedProgress(resolvedIdentity)
 
       try {
-        if (navigator.onLine && isBackendConfigured() && (resolvedIdentity.userId || resolvedIdentity.email)) {
+        if (isUnlockedDemoIdentity(resolvedIdentity)) {
+          this.syncMode = 'local-cache'
+          this.syncPending = false
+        } else if (navigator.onLine && isBackendConfigured() && (resolvedIdentity.userId || resolvedIdentity.email)) {
           const response = await getUserProgress(resolvedIdentity)
           if (response.appState || response.progress) {
             this.normalizeProgress(response.appState || response.progress)
@@ -263,6 +378,10 @@ export const useProgressStore = defineStore('progress', {
     async loadFinalSummary(identity = null) {
       const authStore = useAuthStore()
       const resolvedIdentity = resolveIdentity(identity, authStore.user)
+
+      if (isUnlockedDemoIdentity(resolvedIdentity)) {
+        return this.summaryCache || this.progress.finalResult
+      }
 
       if (!navigator.onLine || !isBackendConfigured() || (!resolvedIdentity.userId && !resolvedIdentity.email)) {
         return this.summaryCache
@@ -318,12 +437,35 @@ export const useProgressStore = defineStore('progress', {
     },
     getQuestProgressValue(questId) {
       const status = this.getQuestStatus(questId)
+      const record = this.progress.quests[questId]
+      const quest = getQuestById(questId)
 
       if (status === 'Completed') {
         return 100
       }
 
+      if (questId === 'quest-3' && record?.started) {
+        const scenesRead = Number(record.answer?.scenesRead || record.answer?.currentScene || 1)
+        return Math.min(90, Math.max(25, Math.round((scenesRead / 3) * 100)))
+      }
+
+      if (quest?.type === 'ending') {
+        if (record?.started) {
+          return 85
+        }
+
+        return this.isEndQuestUnlocked ? 25 : 0
+      }
+
       if (status === 'In Progress') {
+        const totalFields = quest?.task?.fields?.length || 0
+
+        if (totalFields > 0) {
+          const answeredFields = countAnsweredFields(quest, record?.answer)
+          const completionRatio = answeredFields / totalFields
+          return Math.min(90, Math.max(20, Math.round(20 + completionRatio * 70)))
+        }
+
         return 55
       }
 
@@ -356,6 +498,21 @@ export const useProgressStore = defineStore('progress', {
 
       record.started = true
       record.startedAt = new Date().toISOString()
+      this.progress.overallStatus = 'IN_PROGRESS'
+      this.syncPending = true
+      this.persistCache()
+      await this.syncProgress()
+    },
+    async saveQuestCheckpoint(questId, answer) {
+      const record = this.progress.quests[questId]
+
+      if (!record || record.completed) {
+        return
+      }
+
+      record.started = true
+      record.answer = answer
+      record.startedAt = record.startedAt || new Date().toISOString()
       this.progress.overallStatus = 'IN_PROGRESS'
       this.syncPending = true
       this.persistCache()
@@ -429,6 +586,12 @@ export const useProgressStore = defineStore('progress', {
       this.loadedEmail = String(resolvedIdentity.email || '').trim().toLowerCase()
       this.loadedUserId = resolvedIdentity.userId || this.loadedUserId
       this.persistCache(resolvedIdentity)
+
+      if (isUnlockedDemoIdentity(resolvedIdentity)) {
+        this.syncMode = 'local-cache'
+        this.syncPending = false
+        return
+      }
 
       if (!navigator.onLine || !isBackendConfigured()) {
         this.syncMode = 'local-cache'

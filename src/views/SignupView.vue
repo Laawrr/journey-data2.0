@@ -4,7 +4,14 @@ import { useRouter } from 'vue-router'
 import { resolvePostAuthRoute } from '@/services/introState'
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
-import { validateEmail, validateName, validatePassword } from '@/services/validators'
+import {
+  validateBirthday,
+  validateEmail,
+  validateName,
+  validatePassword,
+  validateRequired,
+  validateUsername
+} from '@/services/validators'
 
 const authStore = useAuthStore()
 const progressStore = useProgressStore()
@@ -12,15 +19,20 @@ const router = useRouter()
 
 const form = reactive({
   fullName: '',
+  username: '',
   email: '',
   password: '',
+  birthday: '',
   section: ''
 })
 
 const errors = reactive({
   fullName: '',
+  username: '',
   email: '',
   password: '',
+  birthday: '',
+  section: '',
   form: ''
 })
 
@@ -28,10 +40,20 @@ const helperText = ref('')
 
 function validateForm() {
   errors.fullName = validateName(form.fullName)
+  errors.username = validateUsername(form.username)
   errors.email = validateEmail(form.email)
   errors.password = validatePassword(form.password)
+  errors.birthday = validateBirthday(form.birthday)
+  errors.section = validateRequired(form.section, 'Section / Class')
   errors.form = ''
-  return !errors.fullName && !errors.email && !errors.password
+  return (
+    !errors.fullName &&
+    !errors.username &&
+    !errors.email &&
+    !errors.password &&
+    !errors.birthday &&
+    !errors.section
+  )
 }
 
 async function handleSubmit() {
@@ -63,22 +85,16 @@ async function handleSubmit() {
         <div class="stack-md">
           <h1 class="heading-xl">Create your account and begin the learning quest.</h1>
           <p>
-            Set up your learner profile, enter your class section if needed, and step into the
-            first stage of The Journey of the Center of Data.
+            Set up your learner profile and step into the first stage of The Journey of the Center
+            of Data.
           </p>
-        </div>
-        <div class="pill-row">
-          <span class="eyebrow">Story-first</span>
-          <span class="eyebrow">Quest progression</span>
-          <span class="eyebrow">Classroom-ready</span>
         </div>
       </aside>
 
       <section class="page-card form-shell stack-lg">
-        <div class="stack-sm">
-          <span class="eyebrow">Get Started</span>
+        <div class="stack-sm signup-header">
+          <span class="eyebrow">New Adventure</span>
           <h2 class="heading-lg">Signup</h2>
-          <p class="text-soft">Build your learner profile and unlock the dashboard.</p>
         </div>
 
         <form class="stack-md" @submit.prevent="handleSubmit">
@@ -86,6 +102,17 @@ async function handleSubmit() {
             <span class="field-label">Full Name</span>
             <input v-model="form.fullName" class="field-input" type="text" autocomplete="name" />
             <span v-if="errors.fullName" class="error-text">{{ errors.fullName }}</span>
+          </label>
+
+          <label class="field-group">
+            <span class="field-label">Username</span>
+            <input
+              v-model="form.username"
+              class="field-input"
+              type="text"
+              autocomplete="username"
+            />
+            <span v-if="errors.username" class="error-text">{{ errors.username }}</span>
           </label>
 
           <label class="field-group">
@@ -106,8 +133,15 @@ async function handleSubmit() {
           </label>
 
           <label class="field-group">
-            <span class="field-label">Section / Class (Optional)</span>
+            <span class="field-label">Birthday</span>
+            <input v-model="form.birthday" class="field-input" type="date" autocomplete="bday" />
+            <span v-if="errors.birthday" class="error-text">{{ errors.birthday }}</span>
+          </label>
+
+          <label class="field-group">
+            <span class="field-label">Section / Class</span>
             <input v-model="form.section" class="field-input" type="text" />
+            <span v-if="errors.section" class="error-text">{{ errors.section }}</span>
           </label>
 
           <span v-if="errors.form" class="error-text">{{ errors.form }}</span>
@@ -131,5 +165,10 @@ async function handleSubmit() {
 .link-inline {
   color: var(--color-primary);
   font-weight: 800;
+}
+
+.signup-header {
+  text-align: center;
+  justify-items: center;
 }
 </style>

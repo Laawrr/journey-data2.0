@@ -7,30 +7,100 @@ defineProps({
   text: {
     type: String,
     required: true
+  },
+  avatarSrc: {
+    type: String,
+    default: ''
+  },
+  role: {
+    type: String,
+    default: ''
+  },
+  tone: {
+    type: String,
+    default: 'default'
+  },
+  align: {
+    type: String,
+    default: 'left'
   }
 })
 </script>
 
 <template>
-  <article class="dialogue-box" :class="{ 'dialogue-box--player': speaker === 'You' }">
-    <header>{{ speaker }}</header>
-    <p>{{ text }}</p>
+  <article class="dialogue-box" :class="[`dialogue-box--${tone}`, `dialogue-box--${align}`]">
+    <div class="dialogue-box__avatar-shell">
+      <img v-if="avatarSrc" class="dialogue-box__avatar" :src="avatarSrc" :alt="speaker" />
+    </div>
+
+    <div class="dialogue-box__body">
+      <div class="dialogue-box__heading">
+        <header>{{ speaker }}</header>
+        <span v-if="role" class="dialogue-box__role">{{ role }}</span>
+      </div>
+      <p>{{ text }}</p>
+    </div>
   </article>
 </template>
 
 <style scoped>
 .dialogue-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.9rem;
+}
+
+.dialogue-box--right {
+  flex-direction: row-reverse;
+}
+
+.dialogue-box__avatar-shell {
+  flex: 0 0 auto;
+  width: 88px;
+  height: 88px;
+  display: grid;
+  place-items: end center;
+  padding: 0.35rem;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.44);
+  background:
+    radial-gradient(circle at top center, rgba(242, 211, 136, 0.22), transparent 64%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(247, 251, 250, 0.32)),
+    rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 24px rgba(89, 122, 116, 0.08);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+}
+
+.dialogue-box__avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.dialogue-box__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   display: grid;
   gap: 0.55rem;
   padding: 1rem 1.1rem;
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(135, 76, 98, 0.1);
-  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.44);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.58), rgba(247, 251, 250, 0.42)),
+    rgba(255, 255, 255, 0.16);
   box-shadow: 0 10px 24px rgba(89, 122, 116, 0.08);
+  backdrop-filter: blur(15px) saturate(135%);
+  -webkit-backdrop-filter: blur(15px) saturate(135%);
 }
 
-.dialogue-box--player {
-  background: rgba(167, 210, 203, 0.35);
+.dialogue-box__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
 }
 
 .dialogue-box header {
@@ -38,9 +108,76 @@ defineProps({
   font-weight: 800;
 }
 
+.dialogue-box__role {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(135, 76, 98, 0.08);
+  color: var(--color-text-soft);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
 .dialogue-box p {
   margin: 0;
   line-height: 1.65;
 }
-</style>
 
+.dialogue-box--royal .dialogue-box__body {
+  background:
+    linear-gradient(180deg, rgba(135, 76, 98, 0.96), rgba(122, 67, 88, 0.9)),
+    rgba(255, 255, 255, 0.2);
+  color: #fff8fb;
+}
+
+.dialogue-box--royal header,
+.dialogue-box--royal .dialogue-box__role {
+  color: #fff8fb;
+}
+
+.dialogue-box--royal .dialogue-box__role {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.dialogue-box--merchant .dialogue-box__body {
+  background:
+    linear-gradient(180deg, rgba(255, 249, 238, 0.96), rgba(250, 236, 219, 0.88)),
+    rgba(255, 255, 255, 0.2);
+}
+
+.dialogue-box--team .dialogue-box__body {
+  background:
+    linear-gradient(180deg, rgba(222, 241, 238, 0.98), rgba(198, 229, 223, 0.9)),
+    rgba(255, 255, 255, 0.2);
+}
+
+.dialogue-box--guardian .dialogue-box__body,
+.dialogue-box--guide .dialogue-box__body {
+  background:
+    linear-gradient(180deg, rgba(246, 240, 251, 0.96), rgba(229, 242, 239, 0.88)),
+    rgba(255, 255, 255, 0.2);
+}
+
+.dialogue-box--student .dialogue-box__body,
+.dialogue-box--player .dialogue-box__body {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(242, 211, 136, 0.2)),
+    rgba(255, 255, 255, 0.2);
+}
+
+@media (max-width: 640px) {
+  .dialogue-box,
+  .dialogue-box--right {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dialogue-box__avatar-shell {
+    width: 74px;
+    height: 74px;
+  }
+}
+</style>

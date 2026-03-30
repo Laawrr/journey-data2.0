@@ -1,10 +1,25 @@
-const CACHE_NAME = 'journey-data-shell-v1'
+const CACHE_NAME = 'journey-data-shell-v2'
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/icons/icon-192.svg',
-  '/icons/icon-512.svg'
+  '/icons/icon-512.svg',
+  '/story-assets/balanced_median.png',
+  '/story-assets/castle.png',
+  '/story-assets/clouds.png',
+  '/story-assets/king.png',
+  '/story-assets/king2.0.png',
+  '/story-assets/king_sword.png',
+  '/story-assets/kinght.png',
+  '/story-assets/merchant_a.png',
+  '/story-assets/merchant_b.png',
+  '/story-assets/repeating_mode.png',
+  '/story-assets/ring.png',
+  '/story-assets/team_a.png',
+  '/story-assets/team_b.png',
+  '/story-assets/wise_mean.png',
+  '/story-assets/wizard.png'
 ]
 
 self.addEventListener('install', (event) => {
@@ -17,7 +32,15 @@ self.addEventListener('install', (event) => {
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim())
+  event.waitUntil(
+    caches.keys().then((cacheNames) =>
+      Promise.all(
+        cacheNames
+          .filter((cacheName) => cacheName !== CACHE_NAME)
+          .map((cacheName) => caches.delete(cacheName))
+      )
+    ).then(() => self.clients.claim())
+  )
 })
 
 self.addEventListener('fetch', (event) => {

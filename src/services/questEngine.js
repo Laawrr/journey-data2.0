@@ -8,6 +8,18 @@ function normalizeCompactText(value) {
   return normalizeText(value).toLowerCase().replace(/\s+/g, ' ')
 }
 
+function includesAnyKeyword(value, keywords = []) {
+  const normalizedValue = normalizeCompactText(value)
+  return keywords.some((keyword) => normalizedValue.includes(normalizeCompactText(keyword)))
+}
+
+function includesKeywordGroups(value, groups = []) {
+  const normalizedValue = normalizeCompactText(value)
+  return groups.every((group) =>
+    group.some((keyword) => normalizedValue.includes(normalizeCompactText(keyword)))
+  )
+}
+
 function buildTemplate(fields = []) {
   return fields.reduce((result, field) => {
     result[field.key] = ''
@@ -75,8 +87,27 @@ function evaluateQuestOne(submission = {}) {
   const higherAverage = normalizeText(submission.higherAverage)
   const wholeTruth = normalizeText(submission.wholeTruth)
   const misleading = normalizeText(submission.misleading)
+  const wholeTruthLooksCorrect =
+    includesAnyKeyword(wholeTruth, [
+      'not the whole truth',
+      'not entirely',
+      'not completely',
+      'partial',
+      'partly',
+      'no'
+    ]) || includesKeywordGroups(wholeTruth, [['higher average'], ['but', 'however']])
+  const misleadingLooksCorrect = includesAnyKeyword(misleading, [
+    'outlier',
+    'extreme',
+    '1200',
+    'one very large',
+    'very large',
+    'unusual',
+    'consistent',
+    'steady'
+  ])
 
-  if (!higherAverage || wholeTruth.length < 12 || misleading.length < 12) {
+  if (!higherAverage || wholeTruth.length < 20 || misleading.length < 20) {
     return {
       passed: false,
       message: 'Complete all Quest 1 answers thoughtfully before submitting.'
@@ -87,6 +118,14 @@ function evaluateQuestOne(submission = {}) {
     return {
       passed: false,
       message: 'Recheck the averages. One merchant does have the higher average, even if the claim is incomplete.'
+    }
+  }
+
+  if (!wholeTruthLooksCorrect || !misleadingLooksCorrect) {
+    return {
+      passed: false,
+      message:
+        'Your explanation needs the key idea: Merchant B has the higher mean, but one extreme sale makes the claim incomplete and can hide consistency.'
     }
   }
 
@@ -185,7 +224,10 @@ function evaluateQuestFour(submission = {}, successMessage) {
     }
   }
 
-  if (!answers.bestMeasure.includes('median')) {
+  if (
+    !answers.bestMeasure.includes('median') ||
+    !includesAnyKeyword(answers.bestMeasure, ['outlier', 'extreme', '9', 'very low'])
+  ) {
     return {
       passed: false,
       message: 'Think about the extreme score in Section Euclid and which measure handles that fairly.'
@@ -209,8 +251,8 @@ function evaluateQuestFive(submission = {}, successMessage) {
   const temperatureMeasure = normalizeCompactText(submission.temperatureMeasure)
   const temperatureExplanation = normalizeText(submission.temperatureExplanation)
   const customDataset = parseNumberList(submission.customDataset)
-  const trustMean = normalizeText(submission.trustMean)
-  const trustMedian = normalizeText(submission.trustMedian)
+  const trustMean = normalizeCompactText(submission.trustMean)
+  const trustMedian = normalizeCompactText(submission.trustMedian)
 
   if (!temperatureMeasure || !temperatureExplanation || !trustMean || !trustMedian) {
     return {
@@ -219,17 +261,29 @@ function evaluateQuestFive(submission = {}, successMessage) {
     }
   }
 
-  if (!['mean', 'median'].includes(temperatureMeasure)) {
+  if (temperatureMeasure !== 'mean') {
     return {
       passed: false,
-      message: 'Choose either mean or median for Question 1.'
+      message:
+        'Recheck Question 1. The temperature values are close together, so the recommended answer is mean.'
     }
   }
 
-  if (temperatureExplanation.length < 15) {
+  if (
+    temperatureExplanation.length < 20 ||
+    !includesAnyKeyword(temperatureExplanation, [
+      'all values',
+      'average',
+      'close together',
+      'no outlier',
+      'no extreme',
+      'fairly close'
+    ])
+  ) {
     return {
       passed: false,
-      message: 'Explain why your chosen measure best represents the temperature data.'
+      message:
+        'Explain that the temperatures are fairly close together and that the mean uses all values without a strong outlier.'
     }
   }
 
@@ -250,10 +304,35 @@ function evaluateQuestFive(submission = {}, successMessage) {
     }
   }
 
+  const trustMeanLooksCorrect = includesAnyKeyword(trustMean, [
+    'no outlier',
+    'balanced',
+    'all values',
+    'normal',
+    'symmetric',
+    'close together'
+  ])
+  const trustMedianLooksCorrect = includesAnyKeyword(trustMedian, [
+    'outlier',
+    'extreme',
+    'skewed',
+    'unusual',
+    'very high',
+    'very low'
+  ])
+
   if (trustMean.length < 12 || trustMedian.length < 12) {
     return {
       passed: false,
       message: 'Write short reflections for when to trust the mean and when to trust the median.'
+    }
+  }
+
+  if (!trustMeanLooksCorrect || !trustMedianLooksCorrect) {
+    return {
+      passed: false,
+      message:
+        'Your reflections should explain that mean works best for balanced data, while median is safer when outliers or skewed values appear.'
     }
   }
 
@@ -307,7 +386,11 @@ export function getQuestSubmissionSummary(quest, savedAnswer) {
         `More consistent team: ${submission.consistentTeam || 'No saved answer'}`
       ]
     case 'quest-3':
-      return ['Discussion quest completed.']
+      return [
+        `Scenes read: ${submission.scenesRead || submission.currentScene || 0}/3`,
+        `Lesson read: ${submission.lessonRead ? 'Yes' : 'No'}`,
+        `Final hall: ${submission.finalHall || 'Not finished yet'}`
+      ]
     case 'quest-4':
       return [
         `Euclid mean: ${submission.euclidMean || 'No saved answer'}`,

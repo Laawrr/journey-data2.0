@@ -99,9 +99,19 @@ function toResponseRows(quest, savedAnswer) {
   if (quest.id === 'quest-3') {
     return [
       {
-        questionKey: 'discussionComplete',
-        question: 'Discussion completion',
-        answer: 'Discussion quest completed.'
+        questionKey: 'scenesRead',
+        question: 'Scenes read',
+        answer: `${savedAnswer.scenesRead || savedAnswer.currentScene || 0}/3`
+      },
+      {
+        questionKey: 'lessonRead',
+        question: 'Lesson completion',
+        answer: savedAnswer.lessonRead ? 'Discussion quest completed.' : 'Lesson not finished yet.'
+      },
+      {
+        questionKey: 'finalHall',
+        question: 'Final scene reached',
+        answer: savedAnswer.finalHall || 'Not finished yet.'
       }
     ]
   }

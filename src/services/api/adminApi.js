@@ -64,3 +64,36 @@ export async function getCertificateData(user, studentId) {
     })
   )
 }
+
+export async function createStudent(user, payload = {}) {
+  return requestAction('createStudent', buildAdminPayload(user, payload))
+}
+
+export async function updateStudent(user, studentId, payload = {}) {
+  return requestAction(
+    'updateStudent',
+    buildAdminPayload(user, {
+      targetUserId: studentId,
+      ...payload
+    })
+  )
+}
+
+export async function setStudentAccountStatus(user, studentId, accountStatus) {
+  return requestAction(
+    'setStudentAccountStatus',
+    buildAdminPayload(user, {
+      targetUserId: studentId,
+      accountStatus
+    })
+  )
+}
+
+export async function deleteStudent(user, studentId) {
+  return requestAction(
+    'deleteStudent',
+    buildAdminPayload(user, {
+      targetUserId: studentId
+    })
+  )
+}

@@ -4,12 +4,15 @@ import { useRouter } from 'vue-router'
 import ProgressBar from '@/components/ProgressBar.vue'
 import QuestCard from '@/components/QuestCard.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { STORY_ASSETS } from '@/data/storyArtwork'
 import { MAIN_QUESTS, QUESTS } from '@/services/questCatalog'
 import { useAuthStore } from '@/stores/auth'
+import { usePwaStore } from '@/stores/pwa'
 import { useProgressStore } from '@/stores/progress'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const pwaStore = usePwaStore()
 const progressStore = useProgressStore()
 
 const questCards = computed(() =>
@@ -72,6 +75,10 @@ function replayIntro() {
     }
   })
 }
+
+async function installOfflineApp() {
+  await pwaStore.promptInstall()
+}
 </script>
 
 <template>
@@ -88,19 +95,33 @@ function replayIntro() {
         </div>
         <div class="pill-row">
           <StatusBadge :status="progressStore.hasPassedJourney ? 'Completed' : 'In Progress'" />
+          <span class="eyebrow">@{{ authStore.user?.username || 'learner' }}</span>
           <span class="eyebrow">{{ authStore.user?.section || 'No class section added' }}</span>
           <span v-if="progressStore.isEndQuestUnlocked && !progressStore.hasPassedJourney" class="eyebrow">
             END QUEST unlocked
           </span>
         </div>
         <div class="dashboard-actions">
+          <button
+            v-if="pwaStore.isInstallAvailable && !pwaStore.isInstalled"
+            class="button button-accent"
+            type="button"
+            @click="installOfflineApp"
+          >
+            Download Offline Version
+          </button>
           <button class="button button-secondary" type="button" @click="replayIntro">
-            Replay Intro Story
+            Replay Intro Tutorial
           </button>
         </div>
+        <p v-if="pwaStore.isInstalled" class="dashboard-offline-note">
+          Offline version installed. Your cached quest progress stays available without a connection.
+        </p>
       </div>
 
-      <div class="stack-md">
+      <div class="stack-md dashboard-hero__art">
+        <img class="dashboard-hero__clouds" :src="STORY_ASSETS.clouds" alt="" aria-hidden="true" />
+        <img class="dashboard-hero__castle" :src="STORY_ASSETS.castle" alt="" aria-hidden="true" />
         <div class="stat-card stack-sm">
           <strong>Main Quest Progress</strong>
           <ProgressBar
@@ -149,6 +170,8 @@ function replayIntro() {
 
 <style scoped>
 .dashboard-hero {
+  position: relative;
+  overflow: hidden;
   align-items: center;
 }
 
@@ -158,8 +181,77 @@ function replayIntro() {
   gap: 0.75rem;
 }
 
+.dashboard-offline-note {
+  margin: 0;
+  color: var(--color-text-soft);
+  line-height: 1.6;
+}
+
 .stat-card p {
   margin: 0.35rem 0 0;
   color: var(--color-text-soft);
+}
+
+.dashboard-hero__art {
+  position: relative;
+  overflow: hidden;
+  min-height: 320px;
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(247, 251, 250, 0.18)),
+    rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+}
+
+.dashboard-hero__clouds,
+.dashboard-hero__castle {
+  position: absolute;
+  display: block;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+}
+
+.dashboard-hero__clouds {
+  top: 0;
+  left: 50%;
+  width: min(34rem, 120%);
+  transform: translateX(-50%);
+  opacity: 0.72;
+}
+
+.dashboard-hero__castle {
+  bottom: 1.5rem;
+  left: 50%;
+  width: min(13rem, 42%);
+  transform: translateX(-50%);
+  opacity: 0.2;
+}
+
+.dashboard-hero__art :deep(.stat-card),
+.dashboard-hero__art .info-grid {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 860px) {
+  .dashboard-hero__art {
+    min-height: 260px;
+  }
+}
+
+@media (max-width: 640px) {
+  .dashboard-hero__art {
+    min-height: 220px;
+    padding: 0.85rem;
+  }
+
+  .dashboard-hero__castle {
+    width: 8rem;
+    bottom: 0.5rem;
+  }
 }
 </style>

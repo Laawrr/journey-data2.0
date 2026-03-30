@@ -33,6 +33,12 @@ const statCards = computed(() => {
       tone: 'accent'
     },
     {
+      title: 'Banned Accounts',
+      value: summary.value.bannedStudents,
+      description: 'Student accounts currently blocked from signing in.',
+      tone: 'secondary'
+    },
+    {
       title: 'In Progress',
       value: summary.value.inProgressStudents,
       description: 'Learners still moving through the quest progression.',

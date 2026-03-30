@@ -110,7 +110,8 @@ onBeforeUnmount(() => {
           <span class="eyebrow">Student Detail</span>
           <h2 class="heading-md">{{ student.fullName }}</h2>
           <p class="text-soft">
-            {{ student.email }} | {{ student.section }} | Current quest:
+            @{{ student.username || 'no-username' }} | {{ student.email }} | {{ student.section }}
+            | Current quest:
             {{ student.currentQuestLabel }}
           </p>
           <div class="pill-row">
@@ -146,8 +147,11 @@ onBeforeUnmount(() => {
         <span class="eyebrow">Profile</span>
         <h3 class="heading-sm">Student Information</h3>
         <p class="text-soft"><strong>Full Name:</strong> {{ student.fullName }}</p>
+        <p class="text-soft"><strong>Username:</strong> {{ student.username || 'Not set' }}</p>
         <p class="text-soft"><strong>Email:</strong> {{ student.email }}</p>
+        <p class="text-soft"><strong>Birthday:</strong> {{ student.birthday || 'Not set' }}</p>
         <p class="text-soft"><strong>Section:</strong> {{ student.section }}</p>
+        <p class="text-soft"><strong>Account Status:</strong> {{ student.accountStatus || 'ACTIVE' }}</p>
         <p class="text-soft"><strong>Created At:</strong> {{ formatDate(student.createdAt) }}</p>
         <p class="text-soft"><strong>Role:</strong> {{ student.role }}</p>
       </article>

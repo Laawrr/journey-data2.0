@@ -1,4 +1,6 @@
 import {
+  createStudent as createStudentApi,
+  deleteStudent as deleteStudentApi,
   generateStudentReportData as generateStudentReportDataApi,
   getAdminSummary as getAdminSummaryApi,
   getAllStudents as getAllStudentsApi,
@@ -7,12 +9,21 @@ import {
   getPassedStudents as getPassedStudentsApi,
   getSectionSummary as getSectionSummaryApi,
   getStudentDetails as getStudentDetailsApi,
-  getStudentResponses as getStudentResponsesApi
+  getStudentResponses as getStudentResponsesApi,
+  setStudentAccountStatus as setStudentAccountStatusApi,
+  updateStudent as updateStudentApi
 } from '@/services/api/adminApi'
 import { isBackendConfigured } from '@/services/api/client'
 import { DEMO_ADMIN_DATA } from '@/services/adminDemoData'
-import { getLocalUsers } from '@/services/localDb'
-import { getJson, setJson, storageKeys } from '@/services/storage'
+import {
+  createLocalStudent,
+  deleteLocalStudent,
+  getLocalUsers,
+  setLocalStudentStatus,
+  updateLocalStudent
+} from '@/services/localDb'
+import { hashPassword } from '@/services/security'
+import { getJson, removeValue, setJson, storageKeys } from '@/services/storage'
 import { getQuestById, QUESTS } from '@/services/questCatalog'
 import { normalizeRole } from '@/services/roles'
 
@@ -309,10 +320,14 @@ function buildStudentSnapshot(user, appState, responses = []) {
     userId: user.userId || user.id || '',
     id: user.userId || user.id || '',
     fullName: user.fullName || '',
+    username: user.username || '',
     email: user.email || '',
+    birthday: user.birthday || '',
     section: user.section || 'Unassigned',
+    accountStatus: String(user.accountStatus || 'ACTIVE').trim().toUpperCase(),
     role: normalizeRole(user.role),
     createdAt: user.createdAt || '',
+    updatedAt: user.updatedAt || user.createdAt || '',
     currentQuest,
     currentQuestLabel: getCurrentQuestLabel(currentQuest),
     overallStatus: progress.overallStatus,
@@ -474,6 +489,8 @@ function buildAdminSummary(students) {
 
   return {
     totalStudents: students.length,
+    activeStudents: students.filter((student) => student.accountStatus !== 'BANNED').length,
+    bannedStudents: students.filter((student) => student.accountStatus === 'BANNED').length,
     passedStudents: students.filter((student) => student.passed).length,
     inProgressStudents: students.filter((student) => student.overallStatus === 'IN_PROGRESS').length,
     averageTotalScore:
@@ -497,6 +514,7 @@ function buildAdminSummary(students) {
 function applyStudentFilters(students, filters = {}) {
   const search = String(filters.search || '').trim().toLowerCase()
   const section = String(filters.section || '').trim().toLowerCase()
+  const accountStatus = String(filters.accountStatus || '').trim().toLowerCase()
   const status = String(filters.status || '').trim().toLowerCase()
   const passed = String(filters.passed || '').trim().toLowerCase()
   const currentQuest = String(filters.currentQuest || '').trim().toLowerCase()
@@ -504,7 +522,7 @@ function applyStudentFilters(students, filters = {}) {
   return students.filter((student) => {
     if (
       search &&
-      ![student.fullName, student.email, student.section]
+      ![student.fullName, student.username, student.email, student.section]
         .join(' ')
         .toLowerCase()
         .includes(search)
@@ -513,6 +531,10 @@ function applyStudentFilters(students, filters = {}) {
     }
 
     if (section && String(student.section || '').trim().toLowerCase() !== section) {
+      return false
+    }
+
+    if (accountStatus && String(student.accountStatus || '').trim().toLowerCase() !== accountStatus) {
       return false
     }
 
@@ -817,4 +839,108 @@ export async function getStudentReportData(user, studentId) {
       }
     }
   })
+}
+
+const ADMIN_CACHE_SCOPES = ['summary', 'students', 'leaderboard', 'section-summary', 'passed-students']
+const STUDENT_CACHE_SCOPES = ['student-detail', 'student-responses', 'certificate', 'student-report']
+
+function invalidateAdminCaches(user, studentId = '') {
+  const qualifier = user.userId || user.email || ''
+
+  ADMIN_CACHE_SCOPES.forEach((scope) => {
+    if (qualifier) {
+      removeValue(storageKeys.adminCache(scope, qualifier))
+    }
+  })
+
+  if (studentId) {
+    STUDENT_CACHE_SCOPES.forEach((scope) => {
+      removeValue(storageKeys.adminCache(scope, studentId))
+    })
+  }
+}
+
+async function buildStudentMutationPayload(payload = {}, options = {}) {
+  const result = {
+    fullName: String(payload.fullName || '').trim(),
+    username: String(payload.username || '')
+      .trim()
+      .toLowerCase(),
+    email: String(payload.email || '')
+      .trim()
+      .toLowerCase(),
+    birthday: String(payload.birthday || '').trim(),
+    section: String(payload.section || '').trim(),
+    accountStatus: String(payload.accountStatus || 'ACTIVE').trim().toUpperCase() === 'BANNED' ? 'BANNED' : 'ACTIVE'
+  }
+
+  if (options.includePassword && String(payload.password || '').trim()) {
+    result.passwordHash = await hashPassword(payload.password)
+  }
+
+  return result
+}
+
+export async function createStudentRecord(user, payload = {}) {
+  const studentPayload = await buildStudentMutationPayload(payload, {
+    includePassword: true
+  })
+
+  let student
+
+  if (isOnline() && isBackendConfigured()) {
+    const response = await createStudentApi(user, studentPayload)
+    student = response.student
+  } else {
+    student = createLocalStudent(studentPayload)
+  }
+
+  invalidateAdminCaches(user, student.userId || student.id || '')
+  return student
+}
+
+export async function updateStudentRecord(user, studentId, payload = {}) {
+  const studentPayload = await buildStudentMutationPayload(payload, {
+    includePassword: Boolean(String(payload.password || '').trim())
+  })
+
+  let student
+
+  if (isOnline() && isBackendConfigured()) {
+    const response = await updateStudentApi(user, studentId, studentPayload)
+    student = response.student
+  } else {
+    student = updateLocalStudent(studentId, studentPayload)
+  }
+
+  invalidateAdminCaches(user, studentId)
+  return student
+}
+
+export async function setStudentRecordStatus(user, studentId, accountStatus) {
+  let student
+
+  if (isOnline() && isBackendConfigured()) {
+    const response = await setStudentAccountStatusApi(user, studentId, accountStatus)
+    student = response.student
+  } else {
+    student = setLocalStudentStatus(studentId, accountStatus)
+  }
+
+  invalidateAdminCaches(user, studentId)
+  return student
+}
+
+export async function deleteStudentRecord(user, studentId) {
+  let student
+
+  if (isOnline() && isBackendConfigured()) {
+    const response = await deleteStudentApi(user, studentId)
+    student = response.student
+  } else {
+    student = deleteLocalStudent(studentId)
+  }
+
+  invalidateAdminCaches(user, studentId)
+  return student
 }

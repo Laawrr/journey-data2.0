@@ -2,7 +2,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DialogueBox from '@/components/DialogueBox.vue'
+import QuestThreeLesson from '@/components/quest/QuestThreeLesson.vue'
 import QuestLayout from '@/components/QuestLayout.vue'
+import QuestNarratorPanel from '@/components/quest/QuestNarratorPanel.vue'
+import QuestSolutionPanel from '@/components/quest/QuestSolutionPanel.vue'
+import QuestTutorialPanel from '@/components/quest/QuestTutorialPanel.vue'
 import QuizForm from '@/components/QuizForm.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
 import BadgePopup from '@/components/quest-feedback/BadgePopup.vue'
@@ -11,6 +15,9 @@ import QuestCompleteBanner from '@/components/quest-feedback/QuestCompleteBanner
 import QuestResultModal from '@/components/quest-feedback/QuestResultModal.vue'
 import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionOverlay.vue'
 import { useQuestFeedback } from '@/composables/useQuestFeedback'
+import { getDialoguePresentation, getQuestCast } from '@/data/questDialogueCast'
+import { getQuestNarration, getQuestSolution, getQuestTutorial } from '@/data/questSupport'
+import { QUEST_THREE_SCENES } from '@/data/questThreeLesson'
 import {
   getForwardScene,
   getQuestCompletionBanner,
@@ -54,6 +61,18 @@ const questRecord = computed(() => (quest.value ? progressStore.progress.quests[
 const questStatus = computed(() => (quest.value ? progressStore.getQuestStatus(quest.value.id) : 'Locked'))
 const isCompleted = computed(() => Boolean(questRecord.value?.completed))
 const progressValue = computed(() => (quest.value ? progressStore.getQuestProgressValue(quest.value.id) : 0))
+const isQuestThree = computed(() => quest.value?.id === 'quest-3')
+const dialogueScenes = computed(() =>
+  (quest.value?.dialogues || []).map((item, index) => getDialoguePresentation(item, index))
+)
+const questCast = computed(() => getQuestCast(quest.value?.dialogues || []))
+const currentScene = ref(1)
+const questThreeScene = computed(() => QUEST_THREE_SCENES[currentScene.value - 1] || QUEST_THREE_SCENES[0])
+const questTutorial = computed(() => getQuestTutorial(quest.value?.id))
+const questSolution = computed(() => getQuestSolution(quest.value?.id))
+const questNarration = computed(() =>
+  getQuestNarration(quest.value?.id, isQuestThree.value ? questThreeScene.value?.id : '')
+)
 const nextQuest = computed(() => {
   if (!quest.value) {
     return null
@@ -104,18 +123,43 @@ function wait(delay) {
   return new Promise((resolve) => window.setTimeout(resolve, delay))
 }
 
+function scrollQuestTop() {
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth'
+  })
+}
+
 function hydrateQuestState() {
   if (!quest.value || !questRecord.value) {
     submission.value = {}
     feedback.value = ''
     errorMessage.value = ''
+    currentScene.value = 1
     return
   }
 
   submission.value = normalizeSubmission(quest.value, questRecord.value.answer)
   feedback.value = questRecord.value.completed ? quest.value.completionText : ''
   errorMessage.value = ''
+  if (isQuestThree.value) {
+    const savedScene = Number(submission.value.scenesRead || submission.value.currentScene || 1)
+    currentScene.value = Math.min(QUEST_THREE_SCENES.length, Math.max(1, savedScene))
+  } else {
+    currentScene.value = 1
+  }
   closeResultModal()
+}
+
+function buildQuestThreeSubmission(sceneNumber, overrides = {}) {
+  return {
+    currentScene: sceneNumber,
+    scenesRead: sceneNumber,
+    completedScenes: QUEST_THREE_SCENES.slice(0, sceneNumber).map((scene) => scene.title),
+    lessonRead: sceneNumber >= QUEST_THREE_SCENES.length,
+    finalHall: QUEST_THREE_SCENES[sceneNumber - 1]?.title || '',
+    ...overrides
+  }
 }
 
 async function bootstrapQuest() {
@@ -124,6 +168,7 @@ async function bootstrapQuest() {
   }
 
   hydrateQuestState()
+  scrollQuestTop()
   await progressStore.startQuest(quest.value.id)
   showTransitionScene(getQuestEntryScene(quest.value))
 }
@@ -164,6 +209,11 @@ async function handleSubmit() {
 
   try {
     if (quest.value.task.mode === 'discussion') {
+      if (isQuestThree.value && currentScene.value < QUEST_THREE_SCENES.length) {
+        errorMessage.value = 'Read all 3 scenes before completing Quest 3.'
+        return
+      }
+
       await progressStore.completeQuest(quest.value.id, { markedComplete: true })
       handleQuestSuccess(quest.value.completionText)
       return
@@ -189,6 +239,66 @@ async function handleSubmit() {
   } finally {
     isSubmitting.value = false
   }
+}
+
+async function handleQuestThreeAdvance() {
+  if (!quest.value || !isQuestThree.value || isSubmitting.value) {
+    return
+  }
+
+  if (isCompleted.value) {
+    moveForward()
+    return
+  }
+
+  const isFinalScene = currentScene.value >= QUEST_THREE_SCENES.length
+
+  if (!isFinalScene) {
+    const nextSceneNumber = currentScene.value + 1
+    isSubmitting.value = true
+
+    try {
+      currentScene.value = nextSceneNumber
+      submission.value = buildQuestThreeSubmission(nextSceneNumber, {
+        lessonRead: false
+      })
+      await progressStore.saveQuestCheckpoint(quest.value.id, submission.value)
+      scrollQuestTop()
+    } finally {
+      isSubmitting.value = false
+    }
+
+    return
+  }
+
+  errorMessage.value = ''
+  feedback.value = ''
+  isSubmitting.value = true
+
+  try {
+    submission.value = buildQuestThreeSubmission(QUEST_THREE_SCENES.length, {
+      lessonRead: true,
+      lessonSummary: 'Completed the Royal Hall of Knowledge lesson.'
+    })
+    await progressStore.completeQuest(quest.value.id, submission.value)
+    scrollQuestTop()
+    handleQuestSuccess(quest.value.completionText)
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+function returnToDashboard() {
+  router.push({ name: 'dashboard' })
+}
+
+function handleQuestThreeContinue() {
+  if (isCompleted.value && nextQuest.value) {
+    moveForward()
+    return
+  }
+
+  returnToDashboard()
 }
 
 function handleResultSecondary() {
@@ -239,20 +349,72 @@ watch(
 
 <template>
   <section v-if="quest">
+    <QuestThreeLesson
+      v-if="isQuestThree"
+      :quest="quest"
+      :scene="questThreeScene"
+      :current-scene="currentScene"
+      :total-scenes="QUEST_THREE_SCENES.length"
+      :status="questStatus"
+      :progress-value="progressValue"
+      :is-completed="isCompleted"
+      :is-submitting="isSubmitting"
+      :next-quest-label="nextQuest?.title || ''"
+      :narrator="questNarration"
+      :tutorial="questTutorial"
+      :solution="questSolution"
+      @advance="handleQuestThreeAdvance"
+      @dashboard="returnToDashboard"
+      @continue="handleQuestThreeContinue"
+    />
+
     <QuestLayout
+      v-else
       :quest="quest"
       :status="questStatus"
       :progress-value="progressValue"
       :attempts="questRecord?.attempts || 0"
     >
       <template #story>
-        <div class="stack-md">
-          <DialogueBox
-            v-for="item in quest.dialogues"
-            :key="`${item.speaker}-${item.text}`"
-            :speaker="item.speaker"
-            :text="item.text"
-          />
+        <div class="quest-story stack-md">
+          <div class="quest-story__support-grid">
+            <QuestNarratorPanel :narrator="questNarration" />
+            <QuestTutorialPanel :tutorial="questTutorial" />
+          </div>
+
+          <div class="quest-story__intro">
+            <div class="quest-story__lead-card">
+              <span class="eyebrow">Scene Setup</span>
+              <p class="quest-story__lead">{{ quest.storyLead }}</p>
+              <p class="text-soft">
+                Follow the speakers below, then use the data cards and task section to answer the
+                challenge correctly.
+              </p>
+            </div>
+
+            <div v-if="questCast.length" class="quest-story__cast">
+              <article v-for="member in questCast" :key="member.speaker" class="quest-story__cast-card">
+                <img class="quest-story__cast-image" :src="member.avatarSrc" :alt="member.speaker" />
+                <div class="quest-story__cast-copy">
+                  <strong>{{ member.speaker }}</strong>
+                  <span>{{ member.role }}</span>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="quest-story__dialogues">
+            <DialogueBox
+              v-for="item in dialogueScenes"
+              :key="`${item.speaker}-${item.text}`"
+              :speaker="item.speaker"
+              :text="item.text"
+              :avatar-src="item.avatarSrc"
+              :role="item.role"
+              :tone="item.tone"
+              :align="item.align"
+            />
+          </div>
         </div>
       </template>
 
@@ -317,6 +479,15 @@ watch(
                 {{ item }}
               </li>
             </ul>
+          </SummaryCard>
+
+          <SummaryCard
+            v-if="isCompleted && questSolution"
+            title="Correct answers and solution guide"
+            description="Use this review block to compare your completed work with the intended reasoning."
+            tone="accent"
+          >
+            <QuestSolutionPanel :solution="questSolution" />
           </SummaryCard>
 
           <div class="pill-row">
@@ -396,6 +567,80 @@ watch(
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 
+.quest-story__intro {
+  display: grid;
+  gap: 1rem;
+}
+
+.quest-story__support-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.quest-story__lead-card {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1.15rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(135, 76, 98, 0.1);
+  background:
+    radial-gradient(circle at top right, rgba(242, 211, 136, 0.18), transparent 40%),
+    rgba(255, 255, 255, 0.75);
+}
+
+.quest-story__lead {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: clamp(1.2rem, 2.7vw, 1.7rem);
+  color: var(--color-primary);
+}
+
+.quest-story__cast {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.quest-story__cast-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(135, 76, 98, 0.1);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.quest-story__cast-image {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.quest-story__cast-copy {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.quest-story__cast-copy strong {
+  color: var(--color-primary);
+}
+
+.quest-story__cast-copy span {
+  color: var(--color-text-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.quest-story__dialogues {
+  display: grid;
+  gap: 1rem;
+}
+
 .quest-list {
   margin: 0;
   padding-left: 1.1rem;
@@ -438,6 +683,10 @@ watch(
 }
 
 @media (max-width: 760px) {
+  .quest-story__support-grid {
+    grid-template-columns: 1fr;
+  }
+
   .quest-feedback__badges {
     top: 5rem;
     right: 0.75rem;

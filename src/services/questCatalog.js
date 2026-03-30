@@ -1,3 +1,5 @@
+import { STORY_ASSETS } from '@/data/storyArtwork'
+
 export const QUESTS = [
   {
     id: 'quest-1',
@@ -7,6 +9,24 @@ export const QUESTS = [
     pageTitle: 'Engage: THE GATE OF CURIOSITY',
     subtitle: 'Study the numbers, question the claim, and explain what the king should notice.',
     description: 'Compare Merchant A and Merchant B, then explain what the average hides.',
+    cardImage: STORY_ASSETS.merchantA,
+    heroArtwork: [
+      {
+        src: STORY_ASSETS.kingSword,
+        alt: 'The king listening to the merchants',
+        className: 'quest-layout__art--king'
+      },
+      {
+        src: STORY_ASSETS.merchantA,
+        alt: 'Merchant A',
+        className: 'quest-layout__art--merchant-a'
+      },
+      {
+        src: STORY_ASSETS.merchantB,
+        alt: 'Merchant B',
+        className: 'quest-layout__art--merchant-b'
+      }
+    ],
     instruction:
       'Read the sales data of Merchant A and Merchant B carefully. Observe the numbers and think about which merchant may have the higher average. Answer the questions thoughtfully and submit your response.',
     storyLead: 'The King calls two rice sellers from the palengke.',
@@ -83,6 +103,24 @@ export const QUESTS = [
     pageTitle: 'THE MARKETPLACE CHALLENGE',
     subtitle: 'Compute the measures and decide which team is stronger by data, not by noise.',
     description: 'Compute mean, median, mode, and consistency for two basketball teams.',
+    cardImage: STORY_ASSETS.teamA,
+    heroArtwork: [
+      {
+        src: STORY_ASSETS.teamA,
+        alt: 'Team Ginebra challenger',
+        className: 'quest-layout__art--team-a'
+      },
+      {
+        src: STORY_ASSETS.teamB,
+        alt: 'Team TNT challenger',
+        className: 'quest-layout__art--team-b'
+      },
+      {
+        src: STORY_ASSETS.ring,
+        alt: 'Royal contest ring',
+        className: 'quest-layout__art--ring'
+      }
+    ],
     instruction:
       'Work with your group to examine the data provided. Discuss the questions together, solve them as a team, and submit your answers.',
     storyLead: 'You are divided into Data Explorer Teams.',
@@ -182,38 +220,57 @@ export const QUESTS = [
     id: 'quest-3',
     type: 'quest',
     order: 3,
-    title: 'Discussion Quest',
-    pageTitle: 'Discussion Quest Only',
-    subtitle: 'This stage is for reading and discussion only.',
-    description: 'Read the discussion space, then mark the quest as complete to unlock Quest 4.',
+    title: 'THE ROYAL HALL OF KNOWLEDGE',
+    pageTitle: 'STATION 3: THE GATE OF CURIOSITY',
+    subtitle: 'Travel through the Temple of the Mean, the Hall of Median, and the Chamber of the Mode.',
+    description: 'Read the three temple scenes in order and complete the lesson to unlock Quest 4.',
+    cardImage: STORY_ASSETS.wiseMean,
+    heroArtwork: [
+      {
+        src: STORY_ASSETS.wiseMean,
+        alt: 'The Wise Mean guardian',
+        className: 'quest-layout__art--wise-mean'
+      },
+      {
+        src: STORY_ASSETS.balancedMedian,
+        alt: 'The Balanced Median guardian',
+        className: 'quest-layout__art--median'
+      },
+      {
+        src: STORY_ASSETS.repeatingMode,
+        alt: 'The Repeating Mode guardian',
+        className: 'quest-layout__art--mode'
+      }
+    ],
     instruction:
-      'This quest is intentionally blank because it is discussion only. Leave the content area ready for discussion text.',
-    storyLead: 'Discussion content area',
+      'Read each temple scene in order. Use Next to advance, and complete the quest only after Scene 3.',
+    storyLead: 'The Royal Hall of Knowledge',
     dialogues: [
       {
         speaker: 'Guide',
-        text: 'Use this space for your class discussion, reading activity, or teacher-led conversation.'
+        text: 'Travel through the three halls and learn how mean, median, and mode reveal the center of data.'
       }
     ],
     dataCards: [
       {
-        title: 'Discussion / Reading Area',
+        title: 'Lesson Route',
         tone: 'secondary',
         items: [
-          'Discussion text goes here.',
-          'Reading notes, prompts, or teacher instructions can be added here later.'
+          'Scene 1: The Royal Hall of Knowledge / The Temple of the Mean',
+          'Scene 2: The Hall of Median',
+          'Scene 3: The Chamber of the Mode'
         ]
       }
     ],
     task: {
       mode: 'discussion',
-      title: 'Completion',
-      prompt: 'There is no graded quiz in this quest. Mark it complete after the discussion is done.',
-      submitLabel: 'Mark as Complete',
+      title: 'Lesson Completion',
+      prompt: 'Quest 3 is completed only after the final scene is reached.',
+      submitLabel: 'Complete Lesson',
       fields: []
     },
     completionText:
-      'Quest 3 complete. The discussion stage is finished and Quest 4 is now unlocked.'
+      'Quest 3 complete. You finished the Royal Hall of Knowledge lesson and unlocked Quest 4.'
   },
   {
     id: 'quest-4',
@@ -223,6 +280,19 @@ export const QUESTS = [
     pageTitle: 'THE SCHOOL OF TRUTH',
     subtitle: 'Compare the class scores carefully and decide which measure is fairest.',
     description: 'Use mean, median, and reflection to judge two classes fairly.',
+    cardImage: STORY_ASSETS.wiseMean,
+    heroArtwork: [
+      {
+        src: STORY_ASSETS.wiseMean,
+        alt: 'The Wise Mean guardian',
+        className: 'quest-layout__art--wise-mean'
+      },
+      {
+        src: STORY_ASSETS.kingAlt,
+        alt: 'A prince standing in court',
+        className: 'quest-layout__art--prince'
+      }
+    ],
     instruction:
       'Study the data carefully and answer the questions on your own.',
     storyLead: 'The wise mean says:',
@@ -337,6 +407,24 @@ export const QUESTS = [
     pageTitle: 'ENRICHMENT: THE FINAL QUEST',
     subtitle: 'Decide when to trust the mean, when to trust the median, and create your own example.',
     description: 'Interpret temperature data, invent a dataset, and reflect on choosing the right measure.',
+    cardImage: STORY_ASSETS.wizard,
+    heroArtwork: [
+      {
+        src: STORY_ASSETS.wizard,
+        alt: 'The final wizard guide',
+        className: 'quest-layout__art--wizard'
+      },
+      {
+        src: STORY_ASSETS.repeatingMode,
+        alt: 'The Repeating Mode guardian',
+        className: 'quest-layout__art--mode'
+      },
+      {
+        src: STORY_ASSETS.balancedMedian,
+        alt: 'The Balanced Median guardian',
+        className: 'quest-layout__art--median'
+      }
+    ],
     instruction:
       'Answer each question carefully, then submit your reasoning to unlock the END QUEST.',
     storyLead: 'The king asks for one final act of data wisdom.',
@@ -426,7 +514,8 @@ export const QUESTS = [
     title: 'END QUEST',
     pageTitle: 'END QUEST',
     subtitle: 'Bring the journey together and claim your final result.',
-    description: 'Review your completed quests, celebrate your progress, and mark the journey as PASSED.'
+    description: 'Review your completed quests, celebrate your progress, and mark the journey as PASSED.',
+    cardImage: STORY_ASSETS.castle
   }
 ]
 

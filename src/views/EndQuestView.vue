@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ProgressBar from '@/components/ProgressBar.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import QuestNarratorPanel from '@/components/quest/QuestNarratorPanel.vue'
+import QuestTutorialPanel from '@/components/quest/QuestTutorialPanel.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
 import BadgePopup from '@/components/quest-feedback/BadgePopup.vue'
 import CelebrationBurst from '@/components/quest-feedback/CelebrationBurst.vue'
@@ -10,6 +12,8 @@ import QuestCompleteBanner from '@/components/quest-feedback/QuestCompleteBanner
 import QuestResultModal from '@/components/quest-feedback/QuestResultModal.vue'
 import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionOverlay.vue'
 import { useQuestFeedback } from '@/composables/useQuestFeedback'
+import { STORY_ASSETS } from '@/data/storyArtwork'
+import { getQuestNarration, getQuestTutorial } from '@/data/questSupport'
 import {
   getJourneyCompletionBanner,
   getQuestEntryScene,
@@ -57,6 +61,8 @@ const allQuestResults = computed(() =>
 const overallResultLabel = computed(() =>
   progressStore.hasPassedJourney ? 'PASSED' : 'Ready for final approval'
 )
+const endQuestNarration = computed(() => getQuestNarration('end-quest'))
+const endQuestTutorial = computed(() => getQuestTutorial('end-quest'))
 
 const endQuestMessage = computed(() =>
   progressStore.hasPassedJourney
@@ -121,6 +127,12 @@ async function finishJourney() {
         </div>
         <div class="end-badge">{{ overallResultLabel }}</div>
       </div>
+      <div class="end-hero__scene" aria-hidden="true">
+        <img class="end-hero__clouds" :src="STORY_ASSETS.clouds" alt="" />
+        <img class="end-hero__castle" :src="STORY_ASSETS.castle" alt="" />
+        <img class="end-hero__king" :src="STORY_ASSETS.kingSword" alt="" />
+        <img class="end-hero__wizard" :src="STORY_ASSETS.wizard" alt="" />
+      </div>
 
       <div class="summary-grid">
         <article class="stat-card">
@@ -147,6 +159,11 @@ async function finishJourney() {
     </section>
 
     <section class="page-card section-card stack-lg animate-fade-up" style="--delay: 0.1s">
+      <div class="end-quest__support-grid">
+        <QuestNarratorPanel :narrator="endQuestNarration" />
+        <QuestTutorialPanel :tutorial="endQuestTutorial" />
+      </div>
+
       <div class="stack-sm">
         <h2 class="heading-md">Final Score / Progress Summary</h2>
         <p class="text-soft">
@@ -331,11 +348,69 @@ async function finishJourney() {
   box-shadow: 0 18px 40px rgba(41, 26, 33, 0.22);
 }
 
+.end-hero__scene {
+  position: relative;
+  min-height: 220px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.08)),
+    rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+}
+
+.end-hero__clouds,
+.end-hero__castle,
+.end-hero__king,
+.end-hero__wizard {
+  position: absolute;
+  display: block;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+}
+
+.end-hero__clouds {
+  top: 0;
+  left: 50%;
+  width: min(42rem, 120%);
+  transform: translateX(-50%);
+  opacity: 0.36;
+}
+
+.end-hero__castle {
+  bottom: 0.5rem;
+  left: 50%;
+  width: min(11rem, 24%);
+  transform: translateX(-50%);
+  opacity: 0.3;
+}
+
+.end-hero__king {
+  left: 6%;
+  bottom: 0;
+  width: min(9rem, 22%);
+}
+
+.end-hero__wizard {
+  right: 9%;
+  bottom: 0;
+  width: min(8rem, 20%);
+}
+
 .summary-answer {
   margin: 0;
   padding-left: 1rem;
   color: var(--color-text-soft);
   line-height: 1.6;
+}
+
+.end-quest__support-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .end-actions {
@@ -369,8 +444,22 @@ async function finishJourney() {
 }
 
 @media (max-width: 760px) {
+  .end-quest__support-grid {
+    grid-template-columns: 1fr;
+  }
+
   .end-hero__top {
     grid-template-columns: 1fr;
+  }
+
+  .end-badge {
+    min-width: 138px;
+    min-height: 138px;
+    font-size: 1.2rem;
+  }
+
+  .end-hero__scene {
+    min-height: 150px;
   }
 
   .end-quest__badges {
