@@ -1,0 +1,1365 @@
+var SHEETS = {
+  users: 'Users',
+  progress: 'Progress',
+  scores: 'Scores',
+  responses: 'Responses',
+  activityLogs: 'ActivityLogs'
+}
+
+var HEADERS = {
+  users: ['userId', 'fullName', 'email', 'password', 'section', 'role', 'createdAt'],
+  progress: [
+    'userId',
+    'quest1Status',
+    'quest2Status',
+    'quest3Status',
+    'quest4Status',
+    'quest5Status',
+    'endQuestStatus',
+    'overallStatus',
+    'currentQuest',
+    'lastUpdated'
+  ],
+  scores: [
+    'userId',
+    'quest1Score',
+    'quest2Score',
+    'quest4Score',
+    'quest5Score',
+    'totalScore',
+    'passed',
+    'lastUpdated'
+  ],
+  responses: ['userId', 'questName', 'question', 'answer', 'submittedAt'],
+  activityLogs: ['logId', 'userId', 'fullName', 'action', 'target', 'details', 'createdAt']
+}
+
+var QUEST_CONFIG = {
+  'quest-1': {
+    title: 'THE GATE OF CURIOSITY',
+    progressField: 'quest1Status',
+    scoreField: 'quest1Score'
+  },
+  'quest-2': {
+    title: 'THE MARKETPLACE CHALLENGE',
+    progressField: 'quest2Status',
+    scoreField: 'quest2Score'
+  },
+  'quest-3': {
+    title: 'Discussion Quest',
+    progressField: 'quest3Status',
+    scoreField: ''
+  },
+  'quest-4': {
+    title: 'THE SCHOOL OF TRUTH',
+    progressField: 'quest4Status',
+    scoreField: 'quest4Score'
+  },
+  'quest-5': {
+    title: 'ENRICHMENT: THE FINAL QUEST',
+    progressField: 'quest5Status',
+    scoreField: 'quest5Score'
+  },
+  'end-quest': {
+    title: 'END QUEST',
+    progressField: 'endQuestStatus',
+    scoreField: ''
+  }
+}
+
+var QUEST_SEQUENCE = ['quest-1', 'quest-2', 'quest-3', 'quest-4', 'quest-5', 'end-quest']
+var STUDENT_ROLE = 'student'
+var ADMIN_ROLES = {
+  teacher: true,
+  admin: true
+}
+var DEMO_TEACHER_ACCOUNT = {
+  fullName: 'Professor Numeria',
+  email: 'teacher@numeria.edu',
+  password:
+    '3641c3aac9354aa4b8ac3b3677d7b1a358c535aaafe160ce0821c8f89baa7f03',
+  section: 'Faculty',
+  role: 'teacher'
+}
+
+function doGet() {
+  ensureSheets()
+
+  return jsonResponse({
+    success: true,
+    message: 'Journey Data 2.0 Google Apps Script backend is running.',
+    supportedActions: [
+      'signupUser',
+      'loginUser',
+      'getUserProgress',
+      'saveQuestProgress',
+      'saveQuestScore',
+      'submitQuestAnswers',
+      'markQuestComplete',
+      'getFinalSummary',
+      'getAllStudents',
+      'getStudentDetails',
+      'getLeaderboard',
+      'getAdminSummary',
+      'getSectionSummary',
+      'getStudentResponses',
+      'generateStudentReportData',
+      'getPassedStudents',
+      'getCertificateData'
+    ],
+    sheets: HEADERS
+  })
+}
+
+function doPost(e) {
+  try {
+    ensureSheets()
+
+    var payload = parseRequestBody(e)
+    var action = String(payload.action || '').trim()
+
+    if (!action) {
+      throw new Error('Missing action.')
+    }
+
+    switch (action) {
+      case 'signupUser':
+        return jsonResponse(signupUser(payload))
+      case 'loginUser':
+        return jsonResponse(loginUser(payload))
+      case 'getUserProgress':
+        return jsonResponse(getUserProgress(payload))
+      case 'saveQuestProgress':
+        return jsonResponse(saveQuestProgress(payload))
+      case 'saveQuestScore':
+        return jsonResponse(saveQuestScore(payload))
+      case 'submitQuestAnswers':
+        return jsonResponse(submitQuestAnswers(payload))
+      case 'markQuestComplete':
+        return jsonResponse(markQuestComplete(payload))
+      case 'getFinalSummary':
+        return jsonResponse(getFinalSummary(payload))
+      case 'getAdminSummary':
+        return jsonResponse(getAdminSummary(payload))
+      case 'getAllStudents':
+        return jsonResponse(getAllStudents(payload))
+      case 'getStudentDetails':
+        return jsonResponse(getStudentDetails(payload))
+      case 'getLeaderboard':
+        return jsonResponse(getLeaderboard(payload))
+      case 'getSectionSummary':
+        return jsonResponse(getSectionSummary(payload))
+      case 'getStudentResponses':
+        return jsonResponse(getStudentResponses(payload))
+      case 'generateStudentReportData':
+        return jsonResponse(generateStudentReportData(payload))
+      case 'getPassedStudents':
+        return jsonResponse(getPassedStudents(payload))
+      case 'getCertificateData':
+        return jsonResponse(getCertificateData(payload))
+      default:
+        throw new Error('Unknown action: ' + action)
+    }
+  } catch (error) {
+    return jsonResponse({
+      success: false,
+      message: error.message || 'Unexpected server error.'
+    })
+  }
+}
+
+function signupUser(payload) {
+  return withDocumentLock(function () {
+    var fullName = String(payload.fullName || '').trim()
+    var email = normalizeEmail(payload.email)
+    var password = String(payload.password || payload.passwordHash || '').trim()
+    var section = String(payload.section || '').trim()
+
+    if (!fullName || !email || !password) {
+      throw new Error('Full name, email, and password are required.')
+    }
+
+    if (findUserByEmail(email)) {
+      throw new Error('An account with that email already exists.')
+    }
+
+    var userId = Utilities.getUuid()
+    var createdAt = new Date().toISOString()
+    var userRecord = {
+      userId: userId,
+      fullName: fullName,
+      email: email,
+      password: password,
+      section: section,
+      role: STUDENT_ROLE,
+      createdAt: createdAt
+    }
+
+    appendRecord(SHEETS.users, HEADERS.users, userRecord)
+    upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, buildDefaultProgressRow(userId))
+    upsertByField(SHEETS.scores, HEADERS.scores, 'userId', userId, buildDefaultScoreRow(userId))
+    logActivity('student_signup', userId, fullName, 'Users', 'New student account created.')
+
+    return {
+      success: true,
+      user: buildUserResponse(userRecord),
+      progress: buildDefaultProgressRow(userId),
+      scores: buildDefaultScoreRow(userId)
+    }
+  })
+}
+
+function loginUser(payload) {
+  var email = normalizeEmail(payload.email)
+  var password = String(payload.password || payload.passwordHash || '').trim()
+
+  if (!email || !password) {
+    throw new Error('Email and password are required.')
+  }
+
+  var userRecord = findUserByEmail(email)
+
+  if (!userRecord || String(userRecord.password || '') !== password) {
+    throw new Error('Incorrect email or password.')
+  }
+
+  logActivity('login', userRecord.userId, userRecord.fullName, userRecord.email, 'User login successful.')
+
+  if (normalizeRole(userRecord.role) !== STUDENT_ROLE) {
+    return {
+      success: true,
+      user: buildUserResponse(userRecord),
+      updatedAt: userRecord.createdAt || new Date().toISOString()
+    }
+  }
+
+  var userState = getOrCreateUserState(userRecord.userId)
+
+  return {
+    success: true,
+    user: buildUserResponse(userRecord),
+    progress: userState.progress,
+    scores: userState.scores,
+    finalSummary: buildFinalSummary(userRecord, userState.progress, userState.scores, userState.responses),
+    appState: buildAppState(userState.progress, userState.scores, userState.responses),
+    updatedAt: userState.progress.lastUpdated
+  }
+}
+
+function getUserProgress(payload) {
+  var userRecord = resolveUserRecord(payload)
+
+  if (!userRecord) {
+    throw new Error('User not found.')
+  }
+
+  if (normalizeRole(userRecord.role) !== STUDENT_ROLE) {
+    throw new Error('Only student accounts have quest progress data.')
+  }
+
+  var userState = getOrCreateUserState(userRecord.userId)
+
+  return {
+    success: true,
+    progress: userState.progress,
+    scores: userState.scores,
+    responses: userState.responses,
+    finalSummary: buildFinalSummary(userRecord, userState.progress, userState.scores, userState.responses),
+    appState: buildAppState(userState.progress, userState.scores, userState.responses),
+    updatedAt: userState.progress.lastUpdated
+  }
+}
+
+function saveQuestProgress(payload) {
+  return withDocumentLock(function () {
+    var userId = String(payload.userId || '').trim()
+
+    if (!userId) {
+      throw new Error('userId is required.')
+    }
+
+    var progressRecord = sanitizeRecord(payload, HEADERS.progress)
+    progressRecord.userId = userId
+    progressRecord.lastUpdated = String(payload.lastUpdated || new Date().toISOString())
+    upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, progressRecord)
+    logStudentActivity(userId, 'progress_saved', progressRecord.currentQuest || 'Quest Progress', 'Quest progress updated.')
+
+    return {
+      success: true,
+      updatedAt: progressRecord.lastUpdated
+    }
+  })
+}
+
+function saveQuestScore(payload) {
+  return withDocumentLock(function () {
+    var userId = String(payload.userId || '').trim()
+
+    if (!userId) {
+      throw new Error('userId is required.')
+    }
+
+    var scoreRecord = sanitizeRecord(payload, HEADERS.scores)
+    scoreRecord.userId = userId
+    scoreRecord.lastUpdated = String(payload.lastUpdated || new Date().toISOString())
+    upsertByField(SHEETS.scores, HEADERS.scores, 'userId', userId, scoreRecord)
+    logStudentActivity(userId, 'score_saved', 'Scores', 'Quest scores updated.')
+
+    return {
+      success: true,
+      updatedAt: scoreRecord.lastUpdated
+    }
+  })
+}
+
+function submitQuestAnswers(payload) {
+  return withDocumentLock(function () {
+    var userId = String(payload.userId || '').trim()
+    var questName = String(payload.questName || '').trim()
+    var answers = Array.isArray(payload.answers) ? payload.answers : []
+    var submittedAt = new Date().toISOString()
+
+    if (!userId || !questName) {
+      throw new Error('userId and questName are required.')
+    }
+
+    replaceQuestResponses(userId, questName, answers, submittedAt)
+    logStudentActivity(
+      userId,
+      'answers_submitted',
+      questName,
+      'Saved ' + answers.length + ' answer row(s).'
+    )
+
+    return {
+      success: true,
+      submittedAt: submittedAt,
+      responseCount: answers.length
+    }
+  })
+}
+
+function markQuestComplete(payload) {
+  return withDocumentLock(function () {
+    var userId = String(payload.userId || '').trim()
+    var questId = String(payload.questId || resolveQuestId(payload.questName) || '').trim()
+    var updatedAt = String(payload.lastUpdated || new Date().toISOString())
+
+    if (!userId || !questId) {
+      throw new Error('userId and questId are required.')
+    }
+
+    if (!QUEST_CONFIG[questId]) {
+      throw new Error('Unknown questId: ' + questId)
+    }
+
+    var progressRecord = getOrCreateProgressRecord(userId)
+    var progressField = QUEST_CONFIG[questId].progressField
+    progressRecord[progressField] = 'Completed'
+    progressRecord.currentQuest = String(payload.currentQuest || progressRecord.currentQuest || '')
+    progressRecord.overallStatus = String(payload.overallStatus || progressRecord.overallStatus || 'IN_PROGRESS')
+    progressRecord.lastUpdated = updatedAt
+
+    if (questId === 'end-quest' || progressRecord.overallStatus === 'PASSED') {
+      progressRecord.endQuestStatus = 'Completed'
+      progressRecord.overallStatus = 'PASSED'
+      progressRecord.currentQuest = 'summary'
+    }
+
+    upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, progressRecord)
+    logStudentActivity(userId, 'quest_completed', QUEST_CONFIG[questId].title, 'Quest marked as completed.')
+
+    return {
+      success: true,
+      updatedAt: updatedAt
+    }
+  })
+}
+
+function getFinalSummary(payload) {
+  var userRecord = resolveUserRecord(payload)
+
+  if (!userRecord) {
+    throw new Error('User not found.')
+  }
+
+  if (normalizeRole(userRecord.role) !== STUDENT_ROLE) {
+    throw new Error('Only student accounts have quest summaries.')
+  }
+
+  var userState = getOrCreateUserState(userRecord.userId)
+
+  return {
+    success: true,
+    finalSummary: buildFinalSummary(userRecord, userState.progress, userState.scores, userState.responses),
+    updatedAt: userState.progress.lastUpdated
+  }
+}
+
+function getAdminSummary(payload) {
+  requireAdminUser(payload)
+
+  var students = buildAllStudentSnapshots()
+
+  return {
+    success: true,
+    summary: buildAdminSummary(students),
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function getAllStudents(payload) {
+  requireAdminUser(payload)
+
+  var students = buildAllStudentSnapshots()
+  var filteredStudents = applyStudentFilters(students, payload)
+  var sortedStudents = sortStudents(
+    filteredStudents,
+    String(payload.sortBy || 'name'),
+    String(payload.sortDirection || 'asc')
+  )
+
+  return {
+    success: true,
+    students: sortedStudents,
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function getStudentDetails(payload) {
+  requireAdminUser(payload)
+
+  var detail = buildStudentDetailByUserId(String(payload.targetUserId || '').trim())
+
+  return {
+    success: true,
+    detail: detail,
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function getLeaderboard(payload) {
+  requireAdminUser(payload)
+
+  var students = buildAllStudentSnapshots()
+
+  return {
+    success: true,
+    leaderboard: buildLeaderboard(students, payload),
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function getSectionSummary(payload) {
+  requireAdminUser(payload)
+
+  var students = buildAllStudentSnapshots()
+
+  return {
+    success: true,
+    sections: buildSectionSummary(students),
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function getStudentResponses(payload) {
+  requireAdminUser(payload)
+
+  var detail = buildStudentDetailByUserId(String(payload.targetUserId || '').trim())
+
+  return {
+    success: true,
+    responses: detail.responses,
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function generateStudentReportData(payload) {
+  requireAdminUser(payload)
+
+  var detail = buildStudentDetailByUserId(String(payload.targetUserId || '').trim())
+
+  return {
+    success: true,
+    report: detail,
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function getPassedStudents(payload) {
+  requireAdminUser(payload)
+
+  var students = buildAllStudentSnapshots().filter(function (student) {
+    return student.passed
+  })
+
+  return {
+    success: true,
+    students: students,
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function getCertificateData(payload) {
+  requireAdminUser(payload)
+
+  var detail = buildStudentDetailByUserId(String(payload.targetUserId || '').trim())
+  logActivity(
+    'certificate_prepared',
+    detail.student.userId,
+    detail.student.fullName,
+    'Certificate',
+    'Certificate preview prepared for teacher/admin.'
+  )
+
+  return {
+    success: true,
+    certificate: buildCertificateData(detail),
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function buildAllStudentSnapshots() {
+  return buildStudentDataset().map(function (record) {
+    return buildStudentSnapshot(record.user, record.progress, record.scores, record.responses)
+  })
+}
+
+function buildStudentDataset() {
+  var users = getSheetRecords(SHEETS.users, HEADERS.users).filter(function (user) {
+    return normalizeRole(user.role) === STUDENT_ROLE
+  })
+  var progressIndex = indexRecordsByField(getSheetRecords(SHEETS.progress, HEADERS.progress), 'userId')
+  var scoreIndex = indexRecordsByField(getSheetRecords(SHEETS.scores, HEADERS.scores), 'userId')
+  var responseIndex = groupRecordsByField(getSheetRecords(SHEETS.responses, HEADERS.responses), 'userId')
+
+  return users.map(function (user) {
+    return {
+      user: normalizeUserRecord(user),
+      progress: progressIndex[user.userId] || buildDefaultProgressRow(user.userId),
+      scores: scoreIndex[user.userId] || buildDefaultScoreRow(user.userId),
+      responses: responseIndex[user.userId] || []
+    }
+  })
+}
+
+function buildStudentDetailByUserId(userId) {
+  if (!userId) {
+    throw new Error('targetUserId is required.')
+  }
+
+  var records = buildStudentDataset()
+  var targetRecord = records.find(function (record) {
+    return String(record.user.userId || '') === String(userId)
+  })
+
+  if (!targetRecord) {
+    throw new Error('Student record not found.')
+  }
+
+  return buildStudentDetail(
+    targetRecord.user,
+    targetRecord.progress,
+    targetRecord.scores,
+    targetRecord.responses
+  )
+}
+
+function buildStudentSnapshot(userRecord, progressRecord, scoreRecord, responseRows) {
+  var normalizedUser = normalizeUserRecord(userRecord)
+  var questStatuses = buildQuestStatuses(progressRecord)
+  var completedQuests = questStatuses.filter(function (item) {
+    return item.status === 'Completed'
+  })
+  var missingQuests = questStatuses.filter(function (item) {
+    return item.status !== 'Completed'
+  })
+  var currentQuest = String(progressRecord.currentQuest || findCurrentQuestFromProgress(progressRecord))
+  var passed = String(scoreRecord.passed || 'NO') === 'YES' || String(progressRecord.overallStatus || '') === 'PASSED'
+
+  return {
+    userId: normalizedUser.userId,
+    id: normalizedUser.userId,
+    fullName: normalizedUser.fullName,
+    email: normalizedUser.email,
+    section: normalizedUser.section || 'Unassigned',
+    role: normalizedUser.role,
+    createdAt: normalizedUser.createdAt || '',
+    currentQuest: currentQuest,
+    currentQuestLabel: getCurrentQuestLabel(currentQuest),
+    overallStatus: String(progressRecord.overallStatus || 'NOT_STARTED'),
+    totalScore: asNumber(scoreRecord.totalScore),
+    passed: passed,
+    lastUpdated: progressRecord.lastUpdated || scoreRecord.lastUpdated || normalizedUser.createdAt || '',
+    completedQuestCount: completedQuests.length,
+    completedQuests: completedQuests.map(function (item) {
+      return item.title
+    }),
+    missingQuests: missingQuests.map(function (item) {
+      return item.title
+    }),
+    readyForCertificate: isCertificateReady(progressRecord, scoreRecord),
+    questStatuses: questStatuses,
+    responseCount: normalizeStoredResponses(responseRows).length
+  }
+}
+
+function buildStudentDetail(userRecord, progressRecord, scoreRecord, responseRows) {
+  var normalizedResponses = normalizeStoredResponses(responseRows)
+  var student = buildStudentSnapshot(userRecord, progressRecord, scoreRecord, responseRows)
+
+  return {
+    student: student,
+    progress: {
+      quest1Status: String(progressRecord.quest1Status || 'Locked'),
+      quest2Status: String(progressRecord.quest2Status || 'Locked'),
+      quest3Status: String(progressRecord.quest3Status || 'Locked'),
+      quest4Status: String(progressRecord.quest4Status || 'Locked'),
+      quest5Status: String(progressRecord.quest5Status || 'Locked'),
+      endQuestStatus: String(progressRecord.endQuestStatus || 'Locked'),
+      overallStatus: String(progressRecord.overallStatus || 'NOT_STARTED'),
+      currentQuest: String(progressRecord.currentQuest || ''),
+      currentQuestLabel: getCurrentQuestLabel(progressRecord.currentQuest || ''),
+      lastUpdated: progressRecord.lastUpdated || ''
+    },
+    scores: {
+      quest1Score: asNumber(scoreRecord.quest1Score),
+      quest2Score: asNumber(scoreRecord.quest2Score),
+      quest4Score: asNumber(scoreRecord.quest4Score),
+      quest5Score: asNumber(scoreRecord.quest5Score),
+      totalScore: asNumber(scoreRecord.totalScore),
+      passed: String(scoreRecord.passed || 'NO') === 'YES',
+      lastUpdated: scoreRecord.lastUpdated || ''
+    },
+    responses: normalizedResponses,
+    summary: {
+      completedQuestCount: student.completedQuestCount,
+      missingQuests: student.missingQuests,
+      passFailResult: student.passed ? 'PASSED' : 'NOT PASSED',
+      readyForCertificate: student.readyForCertificate
+    }
+  }
+}
+
+function buildQuestStatuses(progressRecord) {
+  return QUEST_SEQUENCE.map(function (questId) {
+    return {
+      questId: questId,
+      title: QUEST_CONFIG[questId].title,
+      status: String(progressRecord[QUEST_CONFIG[questId].progressField] || 'Locked')
+    }
+  })
+}
+
+function normalizeStoredResponses(responseRows) {
+  return (responseRows || []).map(function (row) {
+    var parsedRow = parseStoredResponseRow(row)
+
+    return {
+      userId: row.userId || '',
+      questName: row.questName || '',
+      question: parsedRow.question || '',
+      answer: String(row.answer || ''),
+      submittedAt: row.submittedAt || ''
+    }
+  })
+}
+
+function buildSectionSummary(students) {
+  var sections = students.reduce(function (result, student) {
+    if (!result[student.section]) {
+      result[student.section] = []
+    }
+
+    result[student.section].push(student)
+    return result
+  }, {})
+
+  return Object.keys(sections)
+    .sort()
+    .map(function (section) {
+      var sectionStudents = sections[section]
+      return {
+        section: section,
+        totalStudents: sectionStudents.length,
+        passedStudents: sectionStudents.filter(function (student) {
+          return student.passed
+        }).length,
+        inProgressStudents: sectionStudents.filter(function (student) {
+          return student.overallStatus === 'IN_PROGRESS'
+        }).length,
+        averageScore:
+          Math.round(
+            sectionStudents.reduce(function (sum, student) {
+              return sum + asNumber(student.totalScore)
+            }, 0) / Math.max(sectionStudents.length, 1)
+          ) || 0,
+        certificateReady: sectionStudents.filter(function (student) {
+          return student.readyForCertificate
+        }).length
+      }
+    })
+}
+
+function buildQuestOverview(students) {
+  return QUEST_SEQUENCE.map(function (questId) {
+    return {
+      questId: questId,
+      questTitle: QUEST_CONFIG[questId].title,
+      completed: students.filter(function (student) {
+        return student.questStatuses.some(function (status) {
+          return status.questId === questId && status.status === 'Completed'
+        })
+      }).length,
+      inProgress: students.filter(function (student) {
+        return student.questStatuses.some(function (status) {
+          return status.questId === questId && status.status === 'In Progress'
+        })
+      }).length
+    }
+  })
+}
+
+function buildRecentActivity(students) {
+  var studentIndex = indexRecordsByField(students, 'userId')
+  var activityRows = getSheetRecords(SHEETS.activityLogs, HEADERS.activityLogs)
+    .filter(function (row) {
+      return studentIndex[row.userId]
+    })
+    .sort(function (left, right) {
+      return String(right.createdAt || '').localeCompare(String(left.createdAt || ''))
+    })
+    .slice(0, 8)
+
+  if (activityRows.length) {
+    return activityRows.map(function (row) {
+      return {
+        studentId: row.userId,
+        fullName: row.fullName,
+        section: studentIndex[row.userId] ? studentIndex[row.userId].section : '',
+        action: row.details || row.action,
+        target: row.target,
+        createdAt: row.createdAt
+      }
+    })
+  }
+
+  return students
+    .slice()
+    .sort(function (left, right) {
+      return String(right.lastUpdated || '').localeCompare(String(left.lastUpdated || ''))
+    })
+    .slice(0, 8)
+    .map(function (student) {
+      return {
+        studentId: student.userId,
+        fullName: student.fullName,
+        section: student.section,
+        action: student.passed
+          ? 'Finished the learning quest'
+          : 'Working on ' + student.currentQuestLabel,
+        target: student.currentQuestLabel,
+        createdAt: student.lastUpdated
+      }
+    })
+}
+
+function buildAdminSummary(students) {
+  var questOverview = buildQuestOverview(students)
+  var sortedByCompletion = questOverview
+    .slice()
+    .sort(function (left, right) {
+      return right.completed - left.completed
+    })
+
+  return {
+    totalStudents: students.length,
+    passedStudents: students.filter(function (student) {
+      return student.passed
+    }).length,
+    inProgressStudents: students.filter(function (student) {
+      return student.overallStatus === 'IN_PROGRESS'
+    }).length,
+    averageTotalScore:
+      Math.round(
+        students.reduce(function (sum, student) {
+          return sum + asNumber(student.totalScore)
+        }, 0) / Math.max(students.length, 1)
+      ) || 0,
+    mostCompletedQuest: sortedByCompletion[0] || null,
+    leastCompletedQuest: sortedByCompletion[sortedByCompletion.length - 1] || null,
+    endQuestCompletedStudents: students.filter(function (student) {
+      return student.questStatuses.some(function (status) {
+        return status.questId === 'end-quest' && status.status === 'Completed'
+      })
+    }).length,
+    questOverview: questOverview,
+    recentActivity: buildRecentActivity(students),
+    sectionSummary: buildSectionSummary(students)
+  }
+}
+
+function applyStudentFilters(students, filters) {
+  var search = String(filters.search || '').trim().toLowerCase()
+  var section = String(filters.section || '').trim().toLowerCase()
+  var status = String(filters.status || '').trim().toLowerCase()
+  var passed = String(filters.passed || '').trim().toLowerCase()
+  var currentQuest = String(filters.currentQuest || '').trim().toLowerCase()
+
+  return students.filter(function (student) {
+    if (
+      search &&
+      [student.fullName, student.email, student.section].join(' ').toLowerCase().indexOf(search) === -1
+    ) {
+      return false
+    }
+
+    if (section && String(student.section || '').trim().toLowerCase() !== section) {
+      return false
+    }
+
+    if (status && String(student.overallStatus || '').trim().toLowerCase() !== status) {
+      return false
+    }
+
+    if (passed === 'yes' && !student.passed) {
+      return false
+    }
+
+    if (passed === 'no' && student.passed) {
+      return false
+    }
+
+    if (currentQuest && String(student.currentQuest || '').trim().toLowerCase() !== currentQuest) {
+      return false
+    }
+
+    return true
+  })
+}
+
+function sortStudents(students, sortBy, sortDirection) {
+  var modifier = String(sortDirection || 'asc').toLowerCase() === 'desc' ? -1 : 1
+
+  return students.slice().sort(function (left, right) {
+    switch (String(sortBy || 'name')) {
+      case 'section':
+        return left.section.localeCompare(right.section) * modifier
+      case 'score':
+        return (asNumber(left.totalScore) - asNumber(right.totalScore)) * modifier
+      case 'updated':
+        return String(left.lastUpdated || '').localeCompare(String(right.lastUpdated || '')) * modifier
+      case 'status':
+        return String(left.overallStatus || '').localeCompare(String(right.overallStatus || '')) * modifier
+      default:
+        return left.fullName.localeCompare(right.fullName) * modifier
+    }
+  })
+}
+
+function buildLeaderboard(students, params) {
+  var section = String(params.section || '').trim().toLowerCase()
+  var top = String(params.top || 'all').trim().toLowerCase()
+  var passedOnly =
+    params.passedOnly === true ||
+    String(params.passedOnly || '').trim().toLowerCase() === 'true'
+
+  var entries = students.slice()
+
+  if (section) {
+    entries = entries.filter(function (student) {
+      return String(student.section || '').trim().toLowerCase() === section
+    })
+  }
+
+  if (passedOnly) {
+    entries = entries.filter(function (student) {
+      return student.passed
+    })
+  }
+
+  entries.sort(function (left, right) {
+    if (Boolean(right.passed) !== Boolean(left.passed)) {
+      return Number(Boolean(right.passed)) - Number(Boolean(left.passed))
+    }
+
+    if (asNumber(right.totalScore) !== asNumber(left.totalScore)) {
+      return asNumber(right.totalScore) - asNumber(left.totalScore)
+    }
+
+    if (right.completedQuestCount !== left.completedQuestCount) {
+      return right.completedQuestCount - left.completedQuestCount
+    }
+
+    return String(right.lastUpdated || '').localeCompare(String(left.lastUpdated || ''))
+  })
+
+  if (top === '10') {
+    entries = entries.slice(0, 10)
+  } else if (top === '20') {
+    entries = entries.slice(0, 20)
+  }
+
+  return entries.map(function (student, index) {
+    var result = shallowClone(student)
+    result.rank = index + 1
+    return result
+  })
+}
+
+function buildCertificateData(detail) {
+  var completedOn =
+    detail.student.lastUpdated || detail.student.createdAt || new Date().toISOString()
+
+  return {
+    studentName: detail.student.fullName,
+    section: detail.student.section,
+    title: 'Certificate of Completion',
+    achievementTitle: 'The Journey of the Data',
+    subtitle: 'Drawing Conclusions Using Measures of Central Tendency',
+    completionStatement:
+      'has successfully completed the learning quest and has demonstrated understanding of the measures of central tendency of ungrouped data.',
+    completedOn: completedOn,
+    totalScore: detail.scores.totalScore,
+    ready: detail.student.readyForCertificate,
+    teacherName: 'Teacher Name',
+    schoolName: 'School / Class Name',
+    footer: 'Generated by Kingdom of Numeria Learning Quest'
+  }
+}
+
+function getOrCreateUserState(userId) {
+  return {
+    progress: getOrCreateProgressRecord(userId),
+    scores: getOrCreateScoreRecord(userId),
+    responses: getResponsesByUserId(userId)
+  }
+}
+
+function getOrCreateProgressRecord(userId) {
+  var record = findRecordByField(SHEETS.progress, HEADERS.progress, 'userId', userId)
+
+  if (record) {
+    return record
+  }
+
+  var defaultRecord = buildDefaultProgressRow(userId)
+  upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, defaultRecord)
+  return defaultRecord
+}
+
+function getOrCreateScoreRecord(userId) {
+  var record = findRecordByField(SHEETS.scores, HEADERS.scores, 'userId', userId)
+
+  if (record) {
+    return record
+  }
+
+  var defaultRecord = buildDefaultScoreRow(userId)
+  upsertByField(SHEETS.scores, HEADERS.scores, 'userId', userId, defaultRecord)
+  return defaultRecord
+}
+
+function getResponsesByUserId(userId) {
+  return getSheetRecords(SHEETS.responses, HEADERS.responses).filter(function (record) {
+    return String(record.userId || '') === String(userId)
+  })
+}
+
+function resolveUserRecord(payload) {
+  var userId = String(payload.userId || '').trim()
+  var email = normalizeEmail(payload.email)
+
+  if (userId) {
+    return findRecordByField(SHEETS.users, HEADERS.users, 'userId', userId)
+  }
+
+  if (email) {
+    return findUserByEmail(email)
+  }
+
+  return null
+}
+
+function requireAdminUser(payload) {
+  var candidate = resolveUserRecord({
+    userId: payload.requestingUserId,
+    email: payload.requestingEmail
+  })
+
+  if (!candidate || !isAdminRole(candidate.role)) {
+    throw new Error('Teacher or admin access is required.')
+  }
+
+  return candidate
+}
+
+function ensureSheets() {
+  ensureSheet(SHEETS.users, HEADERS.users)
+  ensureSheet(SHEETS.progress, HEADERS.progress)
+  ensureSheet(SHEETS.scores, HEADERS.scores)
+  ensureSheet(SHEETS.responses, HEADERS.responses)
+  ensureSheet(SHEETS.activityLogs, HEADERS.activityLogs)
+}
+
+function ensureSheet(sheetName, headers) {
+  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet()
+  var sheet = spreadsheet.getSheetByName(sheetName)
+
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet(sheetName)
+  }
+
+  var values = getSheetValues(sheet)
+
+  if (!values.length) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers])
+    sheet.setFrozenRows(1)
+    return
+  }
+
+  var currentHeaders = values[0].map(function (header) {
+    return String(header || '').trim()
+  })
+  var expectedHeaders = headers.join('|')
+  var currentHeaderText = currentHeaders.join('|')
+
+  if (expectedHeaders === currentHeaderText) {
+    sheet.setFrozenRows(1)
+    return
+  }
+
+  var existingRecords = values.slice(1).filter(rowHasValues).map(function (row) {
+    return currentHeaders.reduce(function (record, header, index) {
+      if (header) {
+        record[header] = row[index]
+      }
+      return record
+    }, {})
+  })
+
+  sheet.clearContents()
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers])
+  sheet.setFrozenRows(1)
+
+  if (!existingRecords.length) {
+    return
+  }
+
+  var migratedRows = existingRecords.map(function (record) {
+    return headers.map(function (header) {
+      if (record[header] !== undefined) {
+        return record[header]
+      }
+
+      if (sheetName === SHEETS.users && header === 'role') {
+        return STUDENT_ROLE
+      }
+
+      return ''
+    })
+  })
+
+  sheet.getRange(2, 1, migratedRows.length, headers.length).setValues(migratedRows)
+}
+
+function findUserByEmail(email) {
+  return findRecordByField(SHEETS.users, HEADERS.users, 'email', normalizeEmail(email))
+}
+
+function findRecordByField(sheetName, headers, fieldName, fieldValue) {
+  var records = getSheetRecords(sheetName, headers)
+
+  return (
+    records.find(function (record) {
+      return String(record[fieldName] || '') === String(fieldValue || '')
+    }) || null
+  )
+}
+
+function getSheetRecords(sheetName, headers) {
+  var values = getSheetValues(getSheet(sheetName))
+
+  if (values.length <= 1) {
+    return []
+  }
+
+  return values.slice(1).filter(rowHasValues).map(function (row) {
+    return headers.reduce(function (record, header, index) {
+      record[header] = row[index]
+      return record
+    }, {})
+  })
+}
+
+function getSheetValues(sheet) {
+  if (!sheet) {
+    return []
+  }
+
+  var lastRow = sheet.getLastRow()
+  var lastColumn = sheet.getLastColumn()
+
+  if (!lastRow || !lastColumn) {
+    return []
+  }
+
+  return sheet.getRange(1, 1, lastRow, lastColumn).getValues()
+}
+
+function appendRecord(sheetName, headers, record) {
+  var row = headers.map(function (header) {
+    return record[header] !== undefined ? record[header] : ''
+  })
+  getSheet(sheetName).appendRow(row)
+}
+
+function upsertByField(sheetName, headers, fieldName, fieldValue, record) {
+  var sheet = getSheet(sheetName)
+  var values = getSheetValues(sheet)
+  var fieldIndex = headers.indexOf(fieldName)
+  var rowIndex = -1
+
+  for (var index = 1; index < values.length; index += 1) {
+    if (String(values[index][fieldIndex]) === String(fieldValue)) {
+      rowIndex = index + 1
+      break
+    }
+  }
+
+  var row = headers.map(function (header) {
+    return record[header] !== undefined ? record[header] : ''
+  })
+
+  if (rowIndex === -1) {
+    sheet.appendRow(row)
+  } else {
+    sheet.getRange(rowIndex, 1, 1, headers.length).setValues([row])
+  }
+}
+
+function sanitizeRecord(record, headers) {
+  return headers.reduce(function (result, header) {
+    if (record[header] !== undefined) {
+      result[header] = record[header]
+    }
+    return result
+  }, {})
+}
+
+function resolveQuestId(questName) {
+  var normalizedQuestName = String(questName || '').trim().toLowerCase()
+
+  for (var index = 0; index < QUEST_SEQUENCE.length; index += 1) {
+    var questId = QUEST_SEQUENCE[index]
+
+    if (QUEST_CONFIG[questId].title.toLowerCase() === normalizedQuestName) {
+      return questId
+    }
+  }
+
+  return ''
+}
+
+function buildUserResponse(userRecord) {
+  var normalizedUser = normalizeUserRecord(userRecord)
+
+  return {
+    userId: normalizedUser.userId,
+    id: normalizedUser.userId,
+    fullName: normalizedUser.fullName,
+    email: normalizedUser.email,
+    section: normalizedUser.section || '',
+    role: normalizedUser.role,
+    createdAt: normalizedUser.createdAt || ''
+  }
+}
+
+function normalizeUserRecord(userRecord) {
+  return {
+    userId: userRecord.userId,
+    fullName: userRecord.fullName || '',
+    email: normalizeEmail(userRecord.email),
+    section: userRecord.section || '',
+    role: normalizeRole(userRecord.role),
+    createdAt: userRecord.createdAt || ''
+  }
+}
+
+function normalizeRole(role) {
+  var normalized = String(role || STUDENT_ROLE).trim().toLowerCase()
+  return ADMIN_ROLES[normalized] ? normalized : STUDENT_ROLE
+}
+
+function isAdminRole(role) {
+  return Boolean(ADMIN_ROLES[normalizeRole(role)])
+}
+
+function getCurrentQuestLabel(currentQuest) {
+  var value = String(currentQuest || '').trim()
+
+  if (!value) {
+    return 'Quest 1'
+  }
+
+  if (value === 'summary') {
+    return 'Summary'
+  }
+
+  return QUEST_CONFIG[value] ? QUEST_CONFIG[value].title : value
+}
+
+function findCurrentQuestFromProgress(progressRecord) {
+  for (var index = 0; index < QUEST_SEQUENCE.length; index += 1) {
+    var questId = QUEST_SEQUENCE[index]
+    var status = String(progressRecord[QUEST_CONFIG[questId].progressField] || 'Locked')
+
+    if (status !== 'Completed') {
+      return questId
+    }
+  }
+
+  return String(progressRecord.overallStatus || '') === 'PASSED' ? 'summary' : 'end-quest'
+}
+
+function isCertificateReady(progressRecord, scoreRecord) {
+  var requiredCompleted = QUEST_SEQUENCE.every(function (questId) {
+    return String(progressRecord[QUEST_CONFIG[questId].progressField] || '') === 'Completed'
+  })
+
+  return (
+    requiredCompleted &&
+    String(progressRecord.overallStatus || '') === 'PASSED' &&
+    String(scoreRecord.passed || 'NO') === 'YES'
+  )
+}
+
+function indexRecordsByField(records, fieldName) {
+  return records.reduce(function (result, record) {
+    result[String(record[fieldName] || '')] = record
+    return result
+  }, {})
+}
+
+function groupRecordsByField(records, fieldName) {
+  return records.reduce(function (result, record) {
+    var key = String(record[fieldName] || '')
+
+    if (!result[key]) {
+      result[key] = []
+    }
+
+    result[key].push(record)
+    return result
+  }, {})
+}
+
+function rowHasValues(row) {
+  for (var index = 0; index < row.length; index += 1) {
+    if (String(row[index] || '').trim() !== '') {
+      return true
+    }
+  }
+
+  return false
+}
+
+function shallowClone(record) {
+  var result = {}
+
+  Object.keys(record || {}).forEach(function (key) {
+    result[key] = record[key]
+  })
+
+  return result
+}
+
+function logStudentActivity(userId, action, target, details) {
+  var userRecord = findRecordByField(SHEETS.users, HEADERS.users, 'userId', userId)
+
+  if (!userRecord) {
+    return
+  }
+
+  logActivity(action, userId, userRecord.fullName, target, details)
+}
+
+function logActivity(action, userId, fullName, target, details) {
+  appendRecord(SHEETS.activityLogs, HEADERS.activityLogs, {
+    logId: Utilities.getUuid(),
+    userId: userId || '',
+    fullName: fullName || '',
+    action: action || '',
+    target: target || '',
+    details: details || '',
+    createdAt: new Date().toISOString()
+  })
+}
+
+function createExampleTeacherAccount() {
+  ensureSheets()
+
+  var existingTeacher = findUserByEmail(DEMO_TEACHER_ACCOUNT.email)
+
+  if (existingTeacher) {
+    return buildUserResponse(existingTeacher)
+  }
+
+  var userId = Utilities.getUuid()
+  var createdAt = new Date().toISOString()
+  var teacherRecord = {
+    userId: userId,
+    fullName: DEMO_TEACHER_ACCOUNT.fullName,
+    email: DEMO_TEACHER_ACCOUNT.email,
+    password: DEMO_TEACHER_ACCOUNT.password,
+    section: DEMO_TEACHER_ACCOUNT.section,
+    role: DEMO_TEACHER_ACCOUNT.role,
+    createdAt: createdAt
+  }
+
+  appendRecord(SHEETS.users, HEADERS.users, teacherRecord)
+  logActivity(
+    'teacher_seeded',
+    userId,
+    teacherRecord.fullName,
+    teacherRecord.email,
+    'Example teacher account created from Apps Script.'
+  )
+
+  return buildUserResponse(teacherRecord)
+}
+
+function withDocumentLock(callback) {
+  var lock = LockService.getDocumentLock()
+  lock.waitLock(30000)
+
+  try {
+    return callback()
+  } finally {
+    lock.releaseLock()
+  }
+}
+
+function getSheet(name) {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name)
+}
+
+function parseRequestBody(e) {
+  var body = e && e.postData && e.postData.contents ? e.postData.contents : '{}'
+  return JSON.parse(body)
+}
+
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase()
+}
+
+function asNumber(value) {
+  var parsed = Number(value)
+  return isFinite(parsed) ? parsed : 0
+}
+
+function jsonResponse(data) {
+  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(
+    ContentService.MimeType.JSON
+  )
+}

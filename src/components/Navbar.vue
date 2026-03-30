@@ -1,0 +1,139 @@
+<script setup>
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { resolveDefaultRouteForUser } from '@/services/roles'
+import { useAuthStore } from '@/stores/auth'
+import { useProgressStore } from '@/stores/progress'
+
+const router = useRouter()
+const authStore = useAuthStore()
+const progressStore = useProgressStore()
+
+const homeRoute = computed(() =>
+  authStore.isAuthenticated ? resolveDefaultRouteForUser(authStore.user) : '/login'
+)
+const roleLabel = computed(() => (authStore.isTeacher ? 'Teacher' : 'Student'))
+const subtitleLabel = computed(() =>
+  authStore.isTeacher ? 'Teacher Dashboard' : 'Learning Quest'
+)
+
+const handleLogout = () => {
+  authStore.logout()
+  progressStore.resetProgress()
+  router.push({ name: 'login' })
+}
+</script>
+
+<template>
+  <header class="navbar">
+    <div class="navbar__inner">
+      <RouterLink class="navbar__brand" :to="homeRoute">
+        <div>
+          <strong>The Journey of the Center of Data</strong>
+          <small>{{ subtitleLabel }}</small>
+        </div>
+      </RouterLink>
+
+      <nav class="navbar__actions">
+        <span v-if="authStore.isAuthenticated" class="navbar__role">{{ roleLabel }}</span>
+
+        <template v-if="authStore.isAuthenticated">
+          <template v-if="authStore.isTeacher">
+            <RouterLink class="button button-ghost" :to="{ name: 'admin-dashboard' }">Dashboard</RouterLink>
+            <RouterLink class="button button-ghost" :to="{ name: 'admin-students' }">Students</RouterLink>
+            <RouterLink class="button button-ghost" :to="{ name: 'admin-leaderboard' }">Leaderboard</RouterLink>
+            <RouterLink class="button button-secondary" :to="{ name: 'admin-reports' }">Reports</RouterLink>
+            <RouterLink class="button button-secondary" :to="{ name: 'admin-certificates' }">
+              Certificates
+            </RouterLink>
+          </template>
+          <template v-else>
+            <RouterLink class="button button-ghost" :to="{ name: 'dashboard' }">Dashboard</RouterLink>
+            <RouterLink
+              v-if="progressStore.hasPassedJourney"
+              class="button button-secondary"
+              :to="{ name: 'summary' }"
+            >
+              Summary
+            </RouterLink>
+          </template>
+          <button class="button button-primary" type="button" @click="handleLogout">Logout</button>
+        </template>
+
+        <template v-else>
+          <RouterLink class="button button-ghost" :to="{ name: 'login' }">Login</RouterLink>
+          <RouterLink class="button button-primary" :to="{ name: 'signup' }">Signup</RouterLink>
+        </template>
+      </nav>
+    </div>
+  </header>
+</template>
+
+<style scoped>
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 1rem 0;
+  background: rgba(222, 241, 238, 0.78);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(135, 76, 98, 0.1);
+}
+
+.navbar__inner {
+  width: min(1180px, calc(100% - 2rem));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.navbar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.navbar__brand strong,
+.navbar__brand small {
+  display: block;
+}
+
+.navbar__brand strong {
+  color: var(--color-primary);
+}
+
+.navbar__brand small {
+  color: var(--color-text-soft);
+}
+
+.navbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.navbar__role {
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(167, 210, 203, 0.45);
+  color: #2f5b53;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+@media (max-width: 760px) {
+  .navbar__inner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .navbar__actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+</style>

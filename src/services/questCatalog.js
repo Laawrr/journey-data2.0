@@ -1,0 +1,447 @@
+export const QUESTS = [
+  {
+    id: 'quest-1',
+    type: 'quest',
+    order: 1,
+    title: 'THE GATE OF CURIOSITY',
+    pageTitle: 'Engage: THE GATE OF CURIOSITY',
+    subtitle: 'Study the numbers, question the claim, and explain what the king should notice.',
+    description: 'Compare Merchant A and Merchant B, then explain what the average hides.',
+    instruction:
+      'Read the sales data of Merchant A and Merchant B carefully. Observe the numbers and think about which merchant may have the higher average. Answer the questions thoughtfully and submit your response.',
+    storyLead: 'The King calls two rice sellers from the palengke.',
+    dialogues: [
+      {
+        speaker: 'King',
+        text: 'Tell me, who is the better seller?'
+      },
+      {
+        speaker: 'Merchant A',
+        text: 'My sales are steady every day, Your Majesty.'
+      },
+      {
+        speaker: 'Merchant B',
+        text: 'My average is higher! I am the best!'
+      },
+      {
+        speaker: 'King',
+        text: 'Data Explorers, help me. Who is telling the truth?'
+      }
+    ],
+    dataCards: [
+      {
+        title: 'Sales Data',
+        tone: 'secondary',
+        items: [
+          'Merchant A: 500, 550, 600, 650, 700',
+          'Merchant B: 300, 500, 550, 600, 1200'
+        ]
+      },
+      {
+        title: 'Guide Questions',
+        tone: 'accent',
+        items: [
+          '1. Is Merchant B telling the whole truth?',
+          '2. What could be misleading?'
+        ]
+      }
+    ],
+    task: {
+      mode: 'form',
+      title: 'Task / Quiz',
+      prompt: 'Review the data, answer the guide questions, and submit your reasoning.',
+      submitLabel: 'Submit Quest 1',
+      fields: [
+        {
+          key: 'higherAverage',
+          label: 'Who may have the higher average?',
+          type: 'radio',
+          options: ['Merchant A', 'Merchant B']
+        },
+        {
+          key: 'wholeTruth',
+          label: '1. Is Merchant B telling the whole truth?',
+          type: 'textarea',
+          placeholder: 'Write your explanation here.'
+        },
+        {
+          key: 'misleading',
+          label: '2. What could be misleading?',
+          type: 'textarea',
+          placeholder: 'Describe what could confuse the king.'
+        }
+      ]
+    },
+    completionText:
+      'Quest 1 complete. You noticed that Merchant B has the higher average, but the claim is misleading because one very large sales value affects the result.'
+  },
+  {
+    id: 'quest-2',
+    type: 'quest',
+    order: 2,
+    title: 'THE MARKETPLACE CHALLENGE',
+    pageTitle: 'THE MARKETPLACE CHALLENGE',
+    subtitle: 'Compute the measures and decide which team is stronger by data, not by noise.',
+    description: 'Compute mean, median, mode, and consistency for two basketball teams.',
+    instruction:
+      'Work with your group to examine the data provided. Discuss the questions together, solve them as a team, and submit your answers.',
+    storyLead: 'You are divided into Data Explorer Teams.',
+    dialogues: [
+      {
+        speaker: 'King',
+        text: 'Both teams claim they are better. Prove it using data.'
+      },
+      {
+        speaker: 'Team Ginebra Captain',
+        text: 'We can score high points!'
+      },
+      {
+        speaker: 'Team TNT Captain',
+        text: 'We are always consistent!'
+      },
+      {
+        speaker: 'King',
+        text: 'Data Explorers, decide who is truly better.'
+      }
+    ],
+    dataCards: [
+      {
+        title: 'Scenario',
+        tone: 'secondary',
+        items: [
+          'Two basketball Teams claim superiority.',
+          'Team Ginebra Scores: 20, 22, 18, 25, 15',
+          'Team TNT Scores: 20, 20, 20, 20, 20'
+        ]
+      },
+      {
+        title: 'Task',
+        tone: 'accent',
+        items: [
+          '1. Compute Mean',
+          '2. Find Median',
+          '3. Identify Mode',
+          '4. Decide which team is more consistent'
+        ]
+      }
+    ],
+    task: {
+      mode: 'form',
+      title: 'Task / Quiz',
+      prompt: 'Compute each measure carefully. Use "No mode" if a team has no repeated score.',
+      submitLabel: 'Submit Quest 2',
+      fields: [
+        {
+          key: 'ginebraMean',
+          label: 'Team Ginebra Mean',
+          type: 'text',
+          placeholder: 'Enter the mean'
+        },
+        {
+          key: 'tntMean',
+          label: 'Team TNT Mean',
+          type: 'text',
+          placeholder: 'Enter the mean'
+        },
+        {
+          key: 'ginebraMedian',
+          label: 'Team Ginebra Median',
+          type: 'text',
+          placeholder: 'Enter the median'
+        },
+        {
+          key: 'tntMedian',
+          label: 'Team TNT Median',
+          type: 'text',
+          placeholder: 'Enter the median'
+        },
+        {
+          key: 'ginebraMode',
+          label: 'Team Ginebra Mode',
+          type: 'text',
+          placeholder: 'Enter the mode or No mode'
+        },
+        {
+          key: 'tntMode',
+          label: 'Team TNT Mode',
+          type: 'text',
+          placeholder: 'Enter the mode'
+        },
+        {
+          key: 'consistentTeam',
+          label: 'Which team is more consistent?',
+          type: 'radio',
+          options: ['Team Ginebra', 'Team TNT']
+        }
+      ]
+    },
+    completionText:
+      'Quest 2 complete. You used mean, median, mode, and consistency to show that Team TNT is the steadier team.'
+  },
+  {
+    id: 'quest-3',
+    type: 'quest',
+    order: 3,
+    title: 'Discussion Quest',
+    pageTitle: 'Discussion Quest Only',
+    subtitle: 'This stage is for reading and discussion only.',
+    description: 'Read the discussion space, then mark the quest as complete to unlock Quest 4.',
+    instruction:
+      'This quest is intentionally blank because it is discussion only. Leave the content area ready for discussion text.',
+    storyLead: 'Discussion content area',
+    dialogues: [
+      {
+        speaker: 'Guide',
+        text: 'Use this space for your class discussion, reading activity, or teacher-led conversation.'
+      }
+    ],
+    dataCards: [
+      {
+        title: 'Discussion / Reading Area',
+        tone: 'secondary',
+        items: [
+          'Discussion text goes here.',
+          'Reading notes, prompts, or teacher instructions can be added here later.'
+        ]
+      }
+    ],
+    task: {
+      mode: 'discussion',
+      title: 'Completion',
+      prompt: 'There is no graded quiz in this quest. Mark it complete after the discussion is done.',
+      submitLabel: 'Mark as Complete',
+      fields: []
+    },
+    completionText:
+      'Quest 3 complete. The discussion stage is finished and Quest 4 is now unlocked.'
+  },
+  {
+    id: 'quest-4',
+    type: 'quest',
+    order: 4,
+    title: 'THE SCHOOL OF TRUTH',
+    pageTitle: 'THE SCHOOL OF TRUTH',
+    subtitle: 'Compare the class scores carefully and decide which measure is fairest.',
+    description: 'Use mean, median, and reflection to judge two classes fairly.',
+    instruction:
+      'Study the data carefully and answer the questions on your own.',
+    storyLead: 'The wise mean says:',
+    dialogues: [
+      {
+        speaker: 'The wise mean',
+        text: 'Welcome, brave Data Explorer. Two classes stand before you, each claiming the title of "Best Class."'
+      },
+      {
+        speaker: 'The wise mean',
+        text: 'Observe their scores carefully. Some numbers are close together, while others are extreme.'
+      },
+      {
+        speaker: 'The wise mean',
+        text: 'Use your understanding of data wisely, for only the fairest measure can reveal the truth.'
+      },
+      {
+        speaker: 'King',
+        text: 'These classes both want the "Best Class Award." Who deserves it?'
+      },
+      {
+        speaker: 'Student from Section Euclid',
+        text: 'Our scores are close to each other.'
+      },
+      {
+        speaker: 'Student from Section Pascal',
+        text: 'We have very high scores!'
+      },
+      {
+        speaker: 'King',
+        text: 'Data Explorers, which measure will help me decide fairly?'
+      }
+    ],
+    dataCards: [
+      {
+        title: 'Class Data',
+        tone: 'secondary',
+        items: [
+          'Section Euclid: 85, 88, 90, 92, 9',
+          'Section Pascal: 60, 75, 80, 95, 100'
+        ]
+      },
+      {
+        title: 'Tasks',
+        tone: 'accent',
+        items: [
+          '1. What is the mean score of Section Euclid?',
+          '2. What is the mean score of Section Pascal?',
+          '3. What is the median score of Section Euclid?',
+          '4. What is the median score of Section Pascal?',
+          '5. Which measure best represents the performance of each class?'
+        ]
+      },
+      {
+        title: 'Reflection',
+        tone: 'accent',
+        items: ['Is average always fair?']
+      }
+    ],
+    task: {
+      mode: 'form',
+      title: 'Task / Quiz',
+      prompt: 'Solve the measures first, then explain which measure is fairest and why.',
+      submitLabel: 'Submit Quest 4',
+      fields: [
+        {
+          key: 'euclidMean',
+          label: '1. Mean score of Section Euclid',
+          type: 'text',
+          placeholder: 'Enter the mean'
+        },
+        {
+          key: 'pascalMean',
+          label: '2. Mean score of Section Pascal',
+          type: 'text',
+          placeholder: 'Enter the mean'
+        },
+        {
+          key: 'euclidMedian',
+          label: '3. Median score of Section Euclid',
+          type: 'text',
+          placeholder: 'Enter the median'
+        },
+        {
+          key: 'pascalMedian',
+          label: '4. Median score of Section Pascal',
+          type: 'text',
+          placeholder: 'Enter the median'
+        },
+        {
+          key: 'bestMeasure',
+          label: '5. Which measure best represents the performance of each class?',
+          type: 'textarea',
+          placeholder: 'Explain which measure is fairest for Euclid and Pascal.'
+        },
+        {
+          key: 'fairnessReflection',
+          label: 'Reflection: Is average always fair?',
+          type: 'textarea',
+          placeholder: 'Write a short reflection here.'
+        }
+      ]
+    },
+    completionText:
+      'Quest 4 complete. You found the correct means and medians, then used a fairer measure to judge the classes.'
+  },
+  {
+    id: 'quest-5',
+    type: 'quest',
+    order: 5,
+    title: 'ENRICHMENT: THE FINAL QUEST',
+    pageTitle: 'ENRICHMENT: THE FINAL QUEST',
+    subtitle: 'Decide when to trust the mean, when to trust the median, and create your own example.',
+    description: 'Interpret temperature data, invent a dataset, and reflect on choosing the right measure.',
+    instruction:
+      'Answer each question carefully, then submit your reasoning to unlock the END QUEST.',
+    storyLead: 'The king asks for one final act of data wisdom.',
+    dialogues: [
+      {
+        speaker: 'King',
+        text: 'The weather in our kingdom changes every day.'
+      },
+      {
+        speaker: 'King',
+        text: 'Data Explorers, help me understand the true temperature.'
+      }
+    ],
+    dataCards: [
+      {
+        title: 'Question 1',
+        tone: 'secondary',
+        items: [
+          'Daily temperature (deg C): 30, 31, 30, 32, 35',
+          'Which measure best represents the data? Explain.'
+        ]
+      },
+      {
+        title: 'Question 2',
+        tone: 'accent',
+        items: [
+          'Create your own dataset where:',
+          'Mean is high',
+          'Median is low'
+        ]
+      },
+      {
+        title: 'Question 3',
+        tone: 'accent',
+        items: [
+          'Write a short reflection:',
+          'When should we trust the mean?',
+          'When should we trust the median?'
+        ]
+      }
+    ],
+    task: {
+      mode: 'form',
+      title: 'Task / Quiz',
+      prompt: 'Use clear reasoning, provide your own dataset, and reflect on when each measure is useful.',
+      submitLabel: 'Submit Quest 5',
+      fields: [
+        {
+          key: 'temperatureMeasure',
+          label: 'Question 1: Which measure best represents the temperature data?',
+          type: 'radio',
+          options: ['Mean', 'Median']
+        },
+        {
+          key: 'temperatureExplanation',
+          label: 'Question 1: Explain your answer',
+          type: 'textarea',
+          placeholder: 'Explain why that measure best represents the data.'
+        },
+        {
+          key: 'customDataset',
+          label: 'Question 2: Create your own dataset',
+          type: 'text',
+          placeholder: 'Example: 2, 2, 3, 100'
+        },
+        {
+          key: 'trustMean',
+          label: 'Question 3: When should we trust the mean?',
+          type: 'textarea',
+          placeholder: 'Write a short reflection.'
+        },
+        {
+          key: 'trustMedian',
+          label: 'Question 3: When should we trust the median?',
+          type: 'textarea',
+          placeholder: 'Write a short reflection.'
+        }
+      ]
+    },
+    completionText:
+      'Quest 5 complete. You finished the enrichment challenge and unlocked the END QUEST.'
+  },
+  {
+    id: 'end-quest',
+    type: 'ending',
+    order: 6,
+    title: 'END QUEST',
+    pageTitle: 'END QUEST',
+    subtitle: 'Bring the journey together and claim your final result.',
+    description: 'Review your completed quests, celebrate your progress, and mark the journey as PASSED.'
+  }
+]
+
+export const MAIN_QUESTS = QUESTS.filter((quest) => quest.type === 'quest')
+
+export function getQuestById(questId) {
+  return QUESTS.find((quest) => quest.id === questId) || null
+}
+
+export function getNextQuest(questId) {
+  const currentQuest = getQuestById(questId)
+
+  if (!currentQuest || currentQuest.type !== 'quest') {
+    return null
+  }
+
+  return MAIN_QUESTS.find((quest) => quest.order === currentQuest.order + 1) || null
+}
