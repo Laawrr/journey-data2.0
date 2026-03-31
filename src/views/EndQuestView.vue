@@ -78,8 +78,8 @@ function wait(delay) {
   return new Promise((resolve) => window.setTimeout(resolve, delay))
 }
 
-onMounted(async () => {
-  await progressStore.startQuest('end-quest')
+onMounted(() => {
+  progressStore.startQuest('end-quest')
   showTransitionScene(getQuestEntryScene(getQuestById('end-quest')))
 })
 
@@ -103,7 +103,7 @@ async function finishJourney() {
   isFinishing.value = true
 
   try {
-    await progressStore.markJourneyPassed()
+    progressStore.markJourneyPassed()
     triggerCelebration('final', 2200)
     showBadge(getQuestMilestoneBadge('end-quest'))
     showBanner(getJourneyCompletionBanner(), 4600)

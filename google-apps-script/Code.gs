@@ -142,6 +142,7 @@ function doGet() {
       'saveQuestScore',
       'submitQuestAnswers',
       'markQuestComplete',
+      'syncUserJourney',
       'getQuestContent',
       'getFinalSummary',
       'getAllStudents',
@@ -189,6 +190,8 @@ function doPost(e) {
         return jsonResponse(submitQuestAnswers(payload))
       case 'markQuestComplete':
         return jsonResponse(markQuestComplete(payload))
+      case 'syncUserJourney':
+        return jsonResponse(syncUserJourney(payload))
       case 'getQuestContent':
         return jsonResponse(getQuestContent(payload))
       case 'getFinalSummary':
@@ -399,109 +402,227 @@ function getUserProgress(payload) {
   return response
 }
 
+function saveQuestProgressInternal(payload) {
+  var userId = String(payload.userId || '').trim()
+
+  if (!userId) {
+    throw new Error('userId is required.')
+  }
+
+  var progressRecord = sanitizeRecord(payload, HEADERS.progress)
+  progressRecord.userId = userId
+  progressRecord.lastUpdated = String(payload.lastUpdated || new Date().toISOString())
+  upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, progressRecord)
+  logStudentActivity(userId, 'progress_saved', progressRecord.currentQuest || 'Quest Progress', 'Quest progress updated.')
+
+  return {
+    success: true,
+    updatedAt: progressRecord.lastUpdated,
+    progress: progressRecord
+  }
+}
+
 function saveQuestProgress(payload) {
   return withDocumentLock(function () {
-    var userId = String(payload.userId || '').trim()
-
-    if (!userId) {
-      throw new Error('userId is required.')
-    }
-
-    var progressRecord = sanitizeRecord(payload, HEADERS.progress)
-    progressRecord.userId = userId
-    progressRecord.lastUpdated = String(payload.lastUpdated || new Date().toISOString())
-    upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, progressRecord)
-    logStudentActivity(userId, 'progress_saved', progressRecord.currentQuest || 'Quest Progress', 'Quest progress updated.')
-
-    return {
-      success: true,
-      updatedAt: progressRecord.lastUpdated
-    }
+    return saveQuestProgressInternal(payload)
   })
+}
+
+function saveQuestScoreInternal(payload) {
+  var userId = String(payload.userId || '').trim()
+
+  if (!userId) {
+    throw new Error('userId is required.')
+  }
+
+  var scoreRecord = sanitizeRecord(payload, HEADERS.scores)
+  scoreRecord.userId = userId
+  scoreRecord.lastUpdated = String(payload.lastUpdated || new Date().toISOString())
+  upsertByField(SHEETS.scores, HEADERS.scores, 'userId', userId, scoreRecord)
+  logStudentActivity(userId, 'score_saved', 'Scores', 'Quest scores updated.')
+
+  return {
+    success: true,
+    updatedAt: scoreRecord.lastUpdated,
+    scores: scoreRecord
+  }
 }
 
 function saveQuestScore(payload) {
   return withDocumentLock(function () {
-    var userId = String(payload.userId || '').trim()
+    return saveQuestScoreInternal(payload)
+  })
+}
+
+function submitQuestAnswersInternal(payload) {
+  var userId = String(payload.userId || '').trim()
+  var questName = String(payload.questName || '').trim()
+  var answers = Array.isArray(payload.answers) ? payload.answers : []
+  var submittedAt = String(payload.submittedAt || new Date().toISOString())
+
+  if (!userId || !questName) {
+    throw new Error('userId and questName are required.')
+  }
+
+  replaceQuestResponses(userId, questName, answers, submittedAt)
+  logStudentActivity(
+    userId,
+    'answers_submitted',
+    questName,
+    'Saved ' + answers.length + ' answer row(s).'
+  )
+
+  return {
+    success: true,
+    submittedAt: submittedAt,
+    responseCount: answers.length
+  }
+}
+
+function submitQuestAnswers(payload) {
+  return withDocumentLock(function () {
+    return submitQuestAnswersInternal(payload)
+  })
+}
+
+function markQuestCompleteInternal(payload) {
+  var userId = String(payload.userId || '').trim()
+  var questId = String(payload.questId || resolveQuestId(payload.questName) || '').trim()
+  var updatedAt = String(payload.lastUpdated || new Date().toISOString())
+
+  if (!userId || !questId) {
+    throw new Error('userId and questId are required.')
+  }
+
+  if (!QUEST_CONFIG[questId]) {
+    throw new Error('Unknown questId: ' + questId)
+  }
+
+  var progressRecord = getOrCreateProgressRecord(userId)
+  var progressField = QUEST_CONFIG[questId].progressField
+  progressRecord[progressField] = 'Completed'
+  progressRecord.currentQuest = String(payload.currentQuest || progressRecord.currentQuest || '')
+  progressRecord.overallStatus = String(payload.overallStatus || progressRecord.overallStatus || 'IN_PROGRESS')
+  progressRecord.lastUpdated = updatedAt
+
+  if (questId === 'end-quest' || progressRecord.overallStatus === 'PASSED') {
+    progressRecord.endQuestStatus = 'Completed'
+    progressRecord.overallStatus = 'PASSED'
+    progressRecord.currentQuest = 'summary'
+  }
+
+  upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, progressRecord)
+  logStudentActivity(userId, 'quest_completed', QUEST_CONFIG[questId].title, 'Quest marked as completed.')
+
+  return {
+    success: true,
+    updatedAt: updatedAt,
+    progress: progressRecord
+  }
+}
+
+function markQuestComplete(payload) {
+  return withDocumentLock(function () {
+    return markQuestCompleteInternal(payload)
+  })
+}
+
+function syncUserJourney(payload) {
+  return withDocumentLock(function () {
+    var userRecord = resolveUserRecord(payload)
+    var userId = String(
+      payload.userId ||
+        (payload.progress && payload.progress.userId) ||
+        (payload.scores && payload.scores.userId) ||
+        (userRecord && userRecord.userId) ||
+        ''
+    ).trim()
+    var progressPayload = payload.progress && typeof payload.progress === 'object' ? payload.progress : {}
+    var scorePayload = payload.scores && typeof payload.scores === 'object' ? payload.scores : {}
+    var completedQuests = Array.isArray(payload.completedQuests) ? payload.completedQuests : []
+    var updatedAt = String(
+      progressPayload.lastUpdated || scorePayload.lastUpdated || payload.lastUpdated || new Date().toISOString()
+    )
+    var syncedQuestIds = []
 
     if (!userId) {
       throw new Error('userId is required.')
     }
 
-    var scoreRecord = sanitizeRecord(payload, HEADERS.scores)
-    scoreRecord.userId = userId
-    scoreRecord.lastUpdated = String(payload.lastUpdated || new Date().toISOString())
-    upsertByField(SHEETS.scores, HEADERS.scores, 'userId', userId, scoreRecord)
-    logStudentActivity(userId, 'score_saved', 'Scores', 'Quest scores updated.')
+    saveQuestProgressInternal({
+      userId: userId,
+      quest1Status: progressPayload.quest1Status,
+      quest2Status: progressPayload.quest2Status,
+      quest3Status: progressPayload.quest3Status,
+      quest4Status: progressPayload.quest4Status,
+      quest5Status: progressPayload.quest5Status,
+      quest6Status: progressPayload.quest6Status,
+      endQuestStatus: progressPayload.endQuestStatus,
+      overallStatus: progressPayload.overallStatus,
+      currentQuest: progressPayload.currentQuest,
+      lastUpdated: progressPayload.lastUpdated || updatedAt
+    })
 
-    return {
+    saveQuestScoreInternal({
+      userId: userId,
+      quest1Score: scorePayload.quest1Score,
+      quest2Score: scorePayload.quest2Score,
+      quest4Score: scorePayload.quest4Score,
+      quest5Score: scorePayload.quest5Score,
+      quest6Score: scorePayload.quest6Score,
+      totalScore: scorePayload.totalScore,
+      passed: scorePayload.passed,
+      lastUpdated: scorePayload.lastUpdated || updatedAt
+    })
+
+    completedQuests.forEach(function (questSync) {
+      var questId = String(questSync.questId || resolveQuestId(questSync.questName) || '').trim()
+      var questName = String(questSync.questName || (QUEST_CONFIG[questId] && QUEST_CONFIG[questId].title) || '').trim()
+      var answers = Array.isArray(questSync.answers) ? questSync.answers : []
+
+      if (!questId || !QUEST_CONFIG[questId]) {
+        throw new Error('Unknown questId: ' + questId)
+      }
+
+      syncedQuestIds.push(questId)
+      logStudentActivity(userId, 'quest_completed', QUEST_CONFIG[questId].title, 'Quest marked as completed.')
+
+      if (answers.length) {
+        submitQuestAnswersInternal({
+          userId: userId,
+          questName: questName || QUEST_CONFIG[questId].title,
+          answers: answers,
+          submittedAt: String(questSync.submittedAt || updatedAt)
+        })
+      }
+    })
+
+    var response = {
       success: true,
-      updatedAt: scoreRecord.lastUpdated
-    }
-  })
-}
-
-function submitQuestAnswers(payload) {
-  return withDocumentLock(function () {
-    var userId = String(payload.userId || '').trim()
-    var questName = String(payload.questName || '').trim()
-    var answers = Array.isArray(payload.answers) ? payload.answers : []
-    var submittedAt = new Date().toISOString()
-
-    if (!userId || !questName) {
-      throw new Error('userId and questName are required.')
+      updatedAt: updatedAt,
+      syncedQuestIds: syncedQuestIds
     }
 
-    replaceQuestResponses(userId, questName, answers, submittedAt)
-    logStudentActivity(
-      userId,
-      'answers_submitted',
-      questName,
-      'Saved ' + answers.length + ' answer row(s).'
-    )
+    if (parseBooleanFlag(payload.includeFinalSummary, false)) {
+      if (!userRecord) {
+        userRecord = resolveUserRecord({
+          userId: userId,
+          email: payload.email
+        })
+      }
 
-    return {
-      success: true,
-      submittedAt: submittedAt,
-      responseCount: answers.length
-    }
-  })
-}
-
-function markQuestComplete(payload) {
-  return withDocumentLock(function () {
-    var userId = String(payload.userId || '').trim()
-    var questId = String(payload.questId || resolveQuestId(payload.questName) || '').trim()
-    var updatedAt = String(payload.lastUpdated || new Date().toISOString())
-
-    if (!userId || !questId) {
-      throw new Error('userId and questId are required.')
+      if (userRecord && normalizeRole(userRecord.role) === STUDENT_ROLE) {
+        var userState = getOrCreateUserState(userId)
+        response.finalSummary = buildFinalSummary(
+          userRecord,
+          userState.progress,
+          userState.scores,
+          userState.responses
+        )
+      }
     }
 
-    if (!QUEST_CONFIG[questId]) {
-      throw new Error('Unknown questId: ' + questId)
-    }
-
-    var progressRecord = getOrCreateProgressRecord(userId)
-    var progressField = QUEST_CONFIG[questId].progressField
-    progressRecord[progressField] = 'Completed'
-    progressRecord.currentQuest = String(payload.currentQuest || progressRecord.currentQuest || '')
-    progressRecord.overallStatus = String(payload.overallStatus || progressRecord.overallStatus || 'IN_PROGRESS')
-    progressRecord.lastUpdated = updatedAt
-
-    if (questId === 'end-quest' || progressRecord.overallStatus === 'PASSED') {
-      progressRecord.endQuestStatus = 'Completed'
-      progressRecord.overallStatus = 'PASSED'
-      progressRecord.currentQuest = 'summary'
-    }
-
-    upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, progressRecord)
-    logStudentActivity(userId, 'quest_completed', QUEST_CONFIG[questId].title, 'Quest marked as completed.')
-
-    return {
-      success: true,
-      updatedAt: updatedAt
-    }
+    return response
   })
 }
 

@@ -16,6 +16,7 @@ const pageShellClass = computed(() => ({
   'page-shell--fullscreen': Boolean(route.meta.fullscreenShell)
 }))
 const isStudentSession = computed(() => authStore.isAuthenticated && !authStore.isTeacher)
+const showBackgroundSaveBanner = computed(() => isStudentSession.value && progressStore.isSyncing)
 const showSessionRefreshBanner = computed(
   () => isStudentSession.value && progressStore.isRefreshingSession && !progressStore.syncPending
 )
@@ -44,14 +45,26 @@ const handleOffline = () => {
   isOnline.value = false
 }
 
+const handlePageHide = () => {
+  if (authStore.user && !authStore.isTeacher && progressStore.syncPending) {
+    void progressStore.syncProgress(authStore.user, {
+      requestOptions: {
+        keepalive: true
+      }
+    })
+  }
+}
+
 onMounted(() => {
   window.addEventListener('online', handleOnline)
   window.addEventListener('offline', handleOffline)
+  window.addEventListener('pagehide', handlePageHide)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('online', handleOnline)
   window.removeEventListener('offline', handleOffline)
+  window.removeEventListener('pagehide', handlePageHide)
 })
 </script>
 
@@ -63,6 +76,10 @@ onBeforeUnmount(() => {
 
     <div v-else-if="showSessionRefreshBanner" class="network-banner network-banner--soft">
       Refreshing your Google Sheets session in the background.
+    </div>
+
+    <div v-else-if="showBackgroundSaveBanner" class="network-banner network-banner--soft">
+      Saving your latest progress in the background.
     </div>
 
     <div v-else-if="isStudentSession && progressStore.syncPending" class="network-banner network-banner--soft">
