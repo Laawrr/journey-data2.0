@@ -76,8 +76,8 @@ npm install
 npm run dev
 ```
 
-If the URL is correct, the app uses the Google Apps Script backend when online. If not, it falls
-back to local cache mode.
+If the URL is correct, the app uses the Google Apps Script backend when online. If not, the app
+cannot load or save production data.
 
 ## 6. Seed the teacher account
 
@@ -154,7 +154,7 @@ If you change [`google-apps-script/Code.gs`](./google-apps-script/Code.gs):
 
 ### No data appears in Sheets
 
-- the app is still running in local fallback mode
 - the web app URL is wrong
 - the Apps Script execution failed
 - the deployment version was not updated after editing the script
+- the frontend is using an outdated environment variable during build

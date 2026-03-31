@@ -736,7 +736,7 @@ watch(
           <SummaryCard
             v-if="isCompleted"
             title="Saved submission"
-            description="Your latest completed response is stored in localStorage and synced when available."
+            description="Your latest completed response is loaded from your Google Sheets progress record."
             tone="accent"
           >
             <ul class="quest-list">

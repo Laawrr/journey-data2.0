@@ -8,7 +8,7 @@ import PresentationSlide from '@/components/intro/PresentationSlide.vue'
 import { useAudioManager } from '@/composables/useAudioManager'
 import { useNarration } from '@/composables/useNarration'
 import { INTRO_SLIDES } from '@/data/introSlides'
-import { markIntroSeen, resolvePostIntroRoute } from '@/services/introState'
+import { resolvePostIntroRoute } from '@/services/introState'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
@@ -314,7 +314,6 @@ async function startQuest() {
   clearMediaTimers()
   stopSpeaking()
   await playSfx('start')
-  markIntroSeen(authStore.user)
 
   const redirectPath =
     typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
