@@ -16,6 +16,16 @@ export const STORY_ASSETS = {
   wizard: '/story-assets/wizard.png'
 }
 
+export const QUEST_BANNERS = {
+  quest1: '/quest-banners/quest1_banner.png',
+  quest2: '/quest-banners/quest2_banner.png',
+  quest3: '/quest-banners/quest3_banner.png',
+  quest4: '/quest-banners/quest4_banner.png',
+  quest5: '/quest-banners/quest5_banner.png',
+  quest6: '/quest-banners/quest6_banner.png',
+  endQuest: '/quest-banners/end_banner.png'
+}
+
 export const INTRO_SCENES = {
   welcome: [
     {

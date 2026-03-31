@@ -1,10 +1,12 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DialogueBox from '@/components/DialogueBox.vue'
 import QuestThreeLesson from '@/components/quest/QuestThreeLesson.vue'
 import QuestLayout from '@/components/QuestLayout.vue'
 import QuestNarratorPanel from '@/components/quest/QuestNarratorPanel.vue'
+import QuestAssessmentPanel from '@/components/quest/QuestAssessmentPanel.vue'
+import QuestQuizLauncher from '@/components/quest/QuestQuizLauncher.vue'
 import QuestSolutionPanel from '@/components/quest/QuestSolutionPanel.vue'
 import QuestTutorialPanel from '@/components/quest/QuestTutorialPanel.vue'
 import QuizForm from '@/components/QuizForm.vue'
@@ -17,7 +19,14 @@ import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionO
 import { useQuestFeedback } from '@/composables/useQuestFeedback'
 import { getDialoguePresentation, getQuestCast } from '@/data/questDialogueCast'
 import { getQuestNarration, getQuestSolution, getQuestTutorial } from '@/data/questSupport'
-import { QUEST_THREE_SCENES } from '@/data/questThreeLesson'
+import {
+  QUEST_THREE_SCENES,
+  getQuestThreeCurrentSceneOrder,
+  getQuestThreeReadCount,
+  getQuestThreeSceneByOrder,
+  getQuestThreeSceneBySlug,
+  getQuestThreeSceneSlug
+} from '@/data/questThreeLesson'
 import {
   getForwardScene,
   getQuestCompletionBanner,
@@ -40,6 +49,9 @@ const submission = ref({})
 const feedback = ref('')
 const errorMessage = ref('')
 const isSubmitting = ref(false)
+const hasQuizStarted = ref(false)
+const isQuizLauncherOpen = ref(false)
+const taskContentRef = ref(null)
 const {
   transitionScene,
   resultModal,
@@ -62,12 +74,17 @@ const questStatus = computed(() => (quest.value ? progressStore.getQuestStatus(q
 const isCompleted = computed(() => Boolean(questRecord.value?.completed))
 const progressValue = computed(() => (quest.value ? progressStore.getQuestProgressValue(quest.value.id) : 0))
 const isQuestThree = computed(() => quest.value?.id === 'quest-3')
+const isAssessmentQuest = computed(() => quest.value?.task?.mode === 'assessment')
+const isQuizQuest = computed(() => ['form', 'assessment'].includes(quest.value?.task?.mode || ''))
 const dialogueScenes = computed(() =>
   (quest.value?.dialogues || []).map((item, index) => getDialoguePresentation(item, index))
 )
 const questCast = computed(() => getQuestCast(quest.value?.dialogues || []))
 const currentScene = ref(1)
-const questThreeScene = computed(() => QUEST_THREE_SCENES[currentScene.value - 1] || QUEST_THREE_SCENES[0])
+const questThreeScene = computed(() => getQuestThreeSceneByOrder(currentScene.value))
+const questThreeReadCount = computed(() =>
+  getQuestThreeReadCount(submission.value, Boolean(isCompleted.value))
+)
 const questTutorial = computed(() => getQuestTutorial(quest.value?.id))
 const questSolution = computed(() => getQuestSolution(quest.value?.id))
 const questNarration = computed(() =>
@@ -118,9 +135,83 @@ const completionPrimaryLabel = computed(() => {
 
   return `Go to ${nextQuest.value.title}`
 })
+const quizQuestionCount = computed(() => {
+  if (!quest.value?.task) {
+    return 0
+  }
+
+  if (isAssessmentQuest.value) {
+    return (quest.value.task.sections || []).reduce(
+      (count, section) => count + Number(section.questions?.length || 0),
+      0
+    )
+  }
+
+  return quest.value.task.fields?.length || 0
+})
+const quizFormatLabel = computed(() => {
+  if (!quest.value?.task) {
+    return 'Guided responses'
+  }
+
+  if (isAssessmentQuest.value) {
+    return 'Multiple choice, numeric, and true or false'
+  }
+
+  const fieldTypes = new Set((quest.value.task.fields || []).map((field) => field.type))
+  const hasChoice = fieldTypes.has('radio')
+  const hasShort = fieldTypes.has('text')
+  const hasLong = fieldTypes.has('textarea')
+
+  if (hasChoice && (hasShort || hasLong)) {
+    return 'Choice and written responses'
+  }
+
+  if (hasLong) {
+    return 'Written responses'
+  }
+
+  if (hasShort) {
+    return 'Short responses'
+  }
+
+  return 'Guided responses'
+})
+const quizLauncherSubtitle = computed(() =>
+  isAssessmentQuest.value
+    ? 'Test what you have learned before moving forward.'
+    : 'Review the challenge, then enter quiz mode when you are ready to answer.'
+)
+const quizLauncherReminder = computed(() =>
+  isAssessmentQuest.value
+    ? 'Answer every question before submitting. Your score and corrections appear after review.'
+    : 'Use the story, dialogue, and data cards above while answering each prompt.'
+)
+const hasSavedQuizProgress = computed(() => {
+  if (!isQuizQuest.value || !submission.value || typeof submission.value !== 'object') {
+    return false
+  }
+
+  return Object.entries(submission.value).some(
+    ([key, value]) => key !== 'assessmentResult' && hasSubmissionValue(value)
+  )
+})
+const showQuizLauncher = computed(() => isQuizQuest.value && !hasQuizStarted.value)
 
 function wait(delay) {
   return new Promise((resolve) => window.setTimeout(resolve, delay))
+}
+
+function hasSubmissionValue(value) {
+  if (Array.isArray(value)) {
+    return value.length > 0
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.entries(value).some(([key, item]) => key !== 'assessmentResult' && hasSubmissionValue(item))
+  }
+
+  return String(value || '').trim().length > 0
 }
 
 function scrollQuestTop() {
@@ -130,34 +221,51 @@ function scrollQuestTop() {
   })
 }
 
+function resolveQuestThreeRouteSceneOrder() {
+  const routeScene = getQuestThreeSceneBySlug(String(route.params.sceneSlug || ''))
+  if (routeScene) {
+    return routeScene.order
+  }
+
+  return getQuestThreeCurrentSceneOrder(submission.value, Boolean(isCompleted.value))
+}
+
 function hydrateQuestState() {
   if (!quest.value || !questRecord.value) {
     submission.value = {}
     feedback.value = ''
     errorMessage.value = ''
     currentScene.value = 1
+    hasQuizStarted.value = false
+    isQuizLauncherOpen.value = false
     return
   }
 
   submission.value = normalizeSubmission(quest.value, questRecord.value.answer)
-  feedback.value = questRecord.value.completed ? quest.value.completionText : ''
+  feedback.value = questRecord.value.completed
+    ? questRecord.value.answer?.assessmentResult?.message || quest.value.completionText
+    : ''
   errorMessage.value = ''
   if (isQuestThree.value) {
-    const savedScene = Number(submission.value.scenesRead || submission.value.currentScene || 1)
-    currentScene.value = Math.min(QUEST_THREE_SCENES.length, Math.max(1, savedScene))
+    currentScene.value = resolveQuestThreeRouteSceneOrder()
   } else {
     currentScene.value = 1
   }
+  hasQuizStarted.value = false
+  isQuizLauncherOpen.value = false
   closeResultModal()
 }
 
-function buildQuestThreeSubmission(sceneNumber, overrides = {}) {
+function buildQuestThreeSubmission(sceneNumber, scenesReadCount, overrides = {}) {
+  const safeSceneNumber = Math.min(QUEST_THREE_SCENES.length, Math.max(1, sceneNumber))
+  const safeReadCount = Math.min(QUEST_THREE_SCENES.length, Math.max(0, scenesReadCount))
+
   return {
-    currentScene: sceneNumber,
-    scenesRead: sceneNumber,
-    completedScenes: QUEST_THREE_SCENES.slice(0, sceneNumber).map((scene) => scene.title),
-    lessonRead: sceneNumber >= QUEST_THREE_SCENES.length,
-    finalHall: QUEST_THREE_SCENES[sceneNumber - 1]?.title || '',
+    currentScene: safeSceneNumber,
+    scenesRead: safeReadCount,
+    completedScenes: QUEST_THREE_SCENES.slice(0, safeReadCount).map((scene) => scene.title),
+    lessonRead: safeReadCount >= QUEST_THREE_SCENES.length,
+    finalHall: safeReadCount ? QUEST_THREE_SCENES[safeReadCount - 1]?.title || '' : '',
     ...overrides
   }
 }
@@ -191,7 +299,11 @@ function handleQuestSuccess(message) {
   triggerCelebration(nextQuest.value?.id === 'end-quest' ? 'final' : 'success')
   showResultModal({
     variant: 'success',
-    title: nextQuest.value?.id === 'end-quest' ? 'Quest Cleared!' : 'Correct Answer!',
+    title: quest.value?.task?.mode === 'assessment'
+      ? 'Assessment Submitted'
+      : nextQuest.value?.id === 'end-quest'
+        ? 'Quest Cleared!'
+        : 'Correct Answer!',
     message,
     primaryLabel: completionPrimaryLabel.value,
     secondaryLabel: 'Stay on this page'
@@ -221,6 +333,47 @@ async function handleSubmit() {
 
     const evaluation = evaluateQuestSubmission(quest.value, submission.value)
 
+    if (isAssessmentQuest.value) {
+      if (evaluation.isValid === false) {
+        progressStore.recordAttempt(quest.value.id, submission.value)
+        errorMessage.value = evaluation.message
+        showResultModal({
+          variant: 'retry',
+          title: 'Incomplete Assessment',
+          message: evaluation.message,
+          primaryLabel: 'Continue Answering',
+          secondaryLabel: 'Review the Task'
+        })
+        return
+      }
+
+      const answerPayload = {
+        ...submission.value,
+        assessmentResult: evaluation.result
+      }
+
+      submission.value = answerPayload
+
+      if (!evaluation.passed) {
+        progressStore.recordAttempt(quest.value.id, answerPayload)
+        errorMessage.value = evaluation.message
+        showResultModal({
+          variant: 'retry',
+          title: 'Assessment Not Yet Passed',
+          message: evaluation.message,
+          primaryLabel: 'Review Answers',
+          secondaryLabel: 'Stay on this page'
+        })
+        return
+      }
+
+      await progressStore.completeQuest(quest.value.id, answerPayload, {
+        passed: true
+      })
+      handleQuestSuccess(evaluation.message)
+      return
+    }
+
     if (!evaluation.passed) {
       progressStore.recordAttempt(quest.value.id, submission.value)
       errorMessage.value = evaluation.message
@@ -246,28 +399,74 @@ async function handleQuestThreeAdvance() {
     return
   }
 
-  if (isCompleted.value) {
-    moveForward()
+  if (currentScene.value >= QUEST_THREE_SCENES.length) {
     return
   }
 
-  const isFinalScene = currentScene.value >= QUEST_THREE_SCENES.length
+  const nextSceneNumber = currentScene.value + 1
 
-  if (!isFinalScene) {
-    const nextSceneNumber = currentScene.value + 1
-    isSubmitting.value = true
+  if (isCompleted.value) {
+    await router.push({
+      name: 'quest-scene',
+      params: {
+        questId: quest.value.id,
+        sceneSlug: getQuestThreeSceneSlug(nextSceneNumber)
+      }
+    })
+    return
+  }
 
-    try {
-      currentScene.value = nextSceneNumber
-      submission.value = buildQuestThreeSubmission(nextSceneNumber, {
-        lessonRead: false
-      })
-      await progressStore.saveQuestCheckpoint(quest.value.id, submission.value)
-      scrollQuestTop()
-    } finally {
-      isSubmitting.value = false
-    }
+  isSubmitting.value = true
 
+  try {
+    const readCount = Math.max(questThreeReadCount.value, currentScene.value)
+    const answerPayload = buildQuestThreeSubmission(nextSceneNumber, readCount, {
+      lessonRead: false
+    })
+
+    submission.value = answerPayload
+    await progressStore.saveQuestCheckpoint(quest.value.id, answerPayload)
+    await router.push({
+      name: 'quest-scene',
+      params: {
+        questId: quest.value.id,
+        sceneSlug: getQuestThreeSceneSlug(nextSceneNumber)
+      }
+    })
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+async function handleQuestThreeBack() {
+  if (!quest.value || !isQuestThree.value || currentScene.value <= 1 || isSubmitting.value) {
+    return
+  }
+
+  isSubmitting.value = true
+
+  try {
+    const previousSceneNumber = currentScene.value - 1
+    const answerPayload = buildQuestThreeSubmission(previousSceneNumber, questThreeReadCount.value, {
+      lessonRead: false
+    })
+
+    submission.value = answerPayload
+    await progressStore.saveQuestCheckpoint(quest.value.id, answerPayload)
+    await router.push({
+      name: 'quest-scene',
+      params: {
+        questId: quest.value.id,
+        sceneSlug: getQuestThreeSceneSlug(previousSceneNumber)
+      }
+    })
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+async function handleQuestThreeFinish() {
+  if (!quest.value || !isQuestThree.value || isSubmitting.value || isCompleted.value) {
     return
   }
 
@@ -276,12 +475,14 @@ async function handleQuestThreeAdvance() {
   isSubmitting.value = true
 
   try {
-    submission.value = buildQuestThreeSubmission(QUEST_THREE_SCENES.length, {
+    const answerPayload = buildQuestThreeSubmission(QUEST_THREE_SCENES.length, QUEST_THREE_SCENES.length, {
       lessonRead: true,
-      lessonSummary: 'Completed the Royal Hall of Knowledge lesson.'
+      lessonSummary: 'Completed the Royal Hall of Knowledge lesson.',
+      finalHall: questThreeScene.value?.title || QUEST_THREE_SCENES[QUEST_THREE_SCENES.length - 1]?.title || ''
     })
-    await progressStore.completeQuest(quest.value.id, submission.value)
-    scrollQuestTop()
+
+    submission.value = answerPayload
+    await progressStore.completeQuest(quest.value.id, answerPayload)
     handleQuestSuccess(quest.value.completionText)
   } finally {
     isSubmitting.value = false
@@ -290,6 +491,28 @@ async function handleQuestThreeAdvance() {
 
 function returnToDashboard() {
   router.push({ name: 'dashboard' })
+}
+
+function openQuizLauncher() {
+  if (!isQuizQuest.value) {
+    return
+  }
+
+  isQuizLauncherOpen.value = true
+}
+
+function closeQuizLauncher() {
+  isQuizLauncherOpen.value = false
+}
+
+async function beginQuiz() {
+  hasQuizStarted.value = true
+  isQuizLauncherOpen.value = false
+  await nextTick()
+  taskContentRef.value?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start'
+  })
 }
 
 function handleQuestThreeContinue() {
@@ -345,6 +568,19 @@ watch(
     await bootstrapQuest()
   }
 )
+
+watch(
+  () => route.params.sceneSlug,
+  () => {
+    if (!isQuestThree.value) {
+      return
+    }
+
+    currentScene.value = resolveQuestThreeRouteSceneOrder()
+    errorMessage.value = ''
+    scrollQuestTop()
+  }
+)
 </script>
 
 <template>
@@ -353,8 +589,11 @@ watch(
       v-if="isQuestThree"
       :quest="quest"
       :scene="questThreeScene"
+      :scenes="QUEST_THREE_SCENES"
       :current-scene="currentScene"
       :total-scenes="QUEST_THREE_SCENES.length"
+      :read-scenes-count="questThreeReadCount"
+      :attempts="questRecord?.attempts || 0"
       :status="questStatus"
       :progress-value="progressValue"
       :is-completed="isCompleted"
@@ -363,7 +602,9 @@ watch(
       :narrator="questNarration"
       :tutorial="questTutorial"
       :solution="questSolution"
+      @back="handleQuestThreeBack"
       @advance="handleQuestThreeAdvance"
+      @finish="handleQuestThreeFinish"
       @dashboard="returnToDashboard"
       @continue="handleQuestThreeContinue"
     />
@@ -434,7 +675,7 @@ watch(
       </template>
 
       <template #task>
-        <div class="stack-md">
+        <div ref="taskContentRef" class="stack-md">
           <SummaryCard
             v-if="quest.task.mode === 'discussion'"
             title="Discussion-ready content area"
@@ -446,10 +687,34 @@ watch(
             </div>
           </SummaryCard>
 
+          <QuestQuizLauncher
+            v-else-if="showQuizLauncher"
+            :open="isQuizLauncherOpen"
+            :quest-label="quest.title"
+            :subtitle="quizLauncherSubtitle"
+            :question-count="quizQuestionCount"
+            :format-label="quizFormatLabel"
+            :reminder="quizLauncherReminder"
+            :has-saved-progress="hasSavedQuizProgress"
+            @open="openQuizLauncher"
+            @close="closeQuizLauncher"
+            @start="beginQuiz"
+          />
+
           <QuizForm
-            v-else
+            v-else-if="!isAssessmentQuest"
             v-model="submission"
             :fields="quest.task.fields"
+            :disabled="isSubmitting || isCompleted"
+            :submit-label="submitLabel"
+            @submit="handleSubmit"
+          />
+
+          <QuestAssessmentPanel
+            v-else
+            v-model="submission"
+            :task="quest.task"
+            :result="questRecord?.answer?.assessmentResult || submission.assessmentResult || null"
             :disabled="isSubmitting || isCompleted"
             :submit-label="submitLabel"
             @submit="handleSubmit"
@@ -575,6 +840,7 @@ watch(
 .quest-story__support-grid {
   display: grid;
   gap: 1rem;
+  align-items: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 

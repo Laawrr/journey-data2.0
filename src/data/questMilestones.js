@@ -25,6 +25,11 @@ export function getQuestMilestoneBadge(questId) {
       title: 'Center Finder',
       description: 'You judged when to trust the mean and when to trust the median.'
     },
+    'quest-6': {
+      emblem: 'TRIAL',
+      title: 'Royal Defender',
+      description: 'You completed the final assessment and defended the truth before the king.'
+    },
     'end-quest': {
       emblem: 'FINAL',
       title: 'Quest Conqueror',

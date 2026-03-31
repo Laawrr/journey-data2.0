@@ -84,6 +84,7 @@ const buttonLabel = computed(() => {
   display: grid;
   gap: 0.18rem;
   min-width: 132px;
+  max-width: calc(100vw - 2rem);
   padding: 0.8rem 1rem;
   border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 20px;
@@ -148,7 +149,7 @@ const buttonLabel = computed(() => {
 
 @media (max-width: 640px) {
   .floating-audio-button {
-    min-width: 120px;
+    min-width: 0;
     padding: 0.72rem 0.88rem;
   }
 }

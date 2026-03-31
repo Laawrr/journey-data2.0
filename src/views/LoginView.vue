@@ -131,6 +131,23 @@ async function handleSubmit() {
 </template>
 
 <style scoped>
+.auth-shell :deep(.split-layout) {
+  align-items: stretch;
+}
+
+.hero-panel,
+.form-shell {
+  min-height: 100%;
+}
+
+.hero-panel {
+  justify-content: center;
+}
+
+.form-shell {
+  align-content: start;
+}
+
 .link-inline {
   color: var(--color-primary);
   font-weight: 800;
@@ -151,8 +168,11 @@ async function handleSubmit() {
   display: grid;
   gap: 0.35rem;
   padding: 0.95rem 1rem;
-  border-radius: var(--radius-md);
-  background: rgba(167, 210, 203, 0.2);
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(135, 76, 98, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(247, 251, 250, 0.76)),
+    rgba(167, 210, 203, 0.18);
   color: var(--color-text-soft);
   font-size: 0.92rem;
 }

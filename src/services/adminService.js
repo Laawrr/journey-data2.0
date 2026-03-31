@@ -33,6 +33,7 @@ const QUEST_STATUS_FIELDS = {
   'quest-3': 'quest3Status',
   'quest-4': 'quest4Status',
   'quest-5': 'quest5Status',
+  'quest-6': 'quest6Status',
   'end-quest': 'endQuestStatus'
 }
 
@@ -40,7 +41,8 @@ const GRADED_QUEST_FIELDS = {
   'quest-1': 'quest1Score',
   'quest-2': 'quest2Score',
   'quest-4': 'quest4Score',
-  'quest-5': 'quest5Score'
+  'quest-5': 'quest5Score',
+  'quest-6': 'quest6Score'
 }
 
 function isOnline() {
@@ -135,6 +137,7 @@ function buildEmptyAppState() {
       quest2Score: 0,
       quest4Score: 0,
       quest5Score: 0,
+      quest6Score: 0,
       totalScore: 0,
       passed: false,
       lastUpdated: ''
@@ -270,6 +273,7 @@ function buildScoreRecord(appState) {
     quest2Score: Number(scores.quest2Score || 0),
     quest4Score: Number(scores.quest4Score || 0),
     quest5Score: Number(scores.quest5Score || 0),
+    quest6Score: Number(scores.quest6Score || 0),
     totalScore: Number(scores.totalScore || 0),
     passed: Boolean(scores.passed || appState?.overallStatus === 'PASSED'),
     lastUpdated: scores.lastUpdated || appState?.lastUpdatedAt || ''
@@ -358,6 +362,7 @@ function buildStudentDetail(user, appState, responses = []) {
       quest3Status: progress.quest3Status,
       quest4Status: progress.quest4Status,
       quest5Status: progress.quest5Status,
+      quest6Status: progress.quest6Status,
       endQuestStatus: progress.endQuestStatus,
       overallStatus: progress.overallStatus,
       currentQuest: progress.currentQuest,
@@ -369,6 +374,7 @@ function buildStudentDetail(user, appState, responses = []) {
       quest2Score: scores.quest2Score,
       quest4Score: scores.quest4Score,
       quest5Score: scores.quest5Score,
+      quest6Score: scores.quest6Score,
       totalScore: scores.totalScore,
       passed: scores.passed,
       lastUpdated: scores.lastUpdated

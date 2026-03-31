@@ -25,6 +25,9 @@ defineProps({
   display: grid;
   gap: 1rem;
   padding: 1.1rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(247, 251, 250, 0.82)),
+    rgba(255, 255, 255, 0.76);
 }
 
 .section-summary-card__grid {

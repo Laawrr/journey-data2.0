@@ -1,6 +1,6 @@
 <script setup>
-import ProgressBar from './ProgressBar.vue'
-import StatusBadge from './StatusBadge.vue'
+import QuestLabelCapsule from './QuestLabelCapsule.vue'
+import QuestMetaBadges from './QuestMetaBadges.vue'
 import SummaryCard from './SummaryCard.vue'
 
 defineProps({
@@ -26,23 +26,26 @@ defineProps({
 <template>
   <section class="page-grid quest-layout">
     <section class="page-card section-card split-layout quest-layout__hero animate-fade-up" style="--delay: 0.02s">
-      <div class="stack-md">
-        <span class="eyebrow">Quest {{ quest.order }}</span>
+      <div class="quest-layout__hero-copy">
+        <QuestLabelCapsule :label="`Quest ${quest.order}`" />
         <div class="stack-sm">
-          <h1 class="heading-lg">{{ quest.pageTitle || quest.title }}</h1>
-          <p class="text-soft">{{ quest.subtitle }}</p>
+          <h1 class="heading-lg quest-layout__title">{{ quest.pageTitle || quest.title }}</h1>
+          <p class="quest-layout__subtitle">{{ quest.subtitle }}</p>
+          <p class="quest-layout__description">{{ quest.description }}</p>
         </div>
-        <p class="quest-layout__description">{{ quest.description }}</p>
-        <div class="pill-row">
-          <StatusBadge :status="status" />
-          <span class="quest-layout__meta-pill">{{ attempts }} attempt{{ attempts === 1 ? '' : 's' }}</span>
-          <span class="quest-layout__meta-pill">{{ Math.round(progressValue) }}% complete</span>
-        </div>
+        <QuestMetaBadges :status="status" :attempts="attempts" :progress-value="progressValue" />
       </div>
 
-      <div class="stack-md">
-        <div v-if="quest.heroArtwork?.length" class="quest-layout__art-stage" aria-hidden="true">
+      <div class="quest-layout__hero-side">
+        <div v-if="quest.cardImage || quest.heroArtwork?.length" class="quest-layout__art-stage" aria-hidden="true">
           <img
+            v-if="quest.cardImage"
+            class="quest-layout__banner"
+            :src="quest.cardImage"
+            :alt="quest.title"
+          />
+          <img
+            v-else
             v-for="item in quest.heroArtwork"
             :key="`${quest.id}-${item.src}-${item.className}`"
             class="quest-layout__art"
@@ -52,11 +55,6 @@ defineProps({
           />
         </div>
         <SummaryCard title="Instruction" :description="quest.instruction" />
-        <div class="stat-card stack-sm quest-layout__progress-card">
-          <strong>Quest Progress</strong>
-          <ProgressBar :value="progressValue" label="Current state" />
-          <p class="text-soft">{{ attempts }} recorded attempts</p>
-        </div>
       </div>
     </section>
 
@@ -87,10 +85,12 @@ defineProps({
 .quest-layout__hero {
   position: relative;
   overflow: hidden;
+  align-items: stretch;
   background:
-    radial-gradient(circle at top right, rgba(242, 211, 136, 0.28), transparent 26%),
-    radial-gradient(circle at bottom left, rgba(167, 210, 203, 0.26), transparent 32%),
-    rgba(247, 251, 250, 0.92);
+    radial-gradient(circle at top right, rgba(242, 211, 136, 0.22), transparent 26%),
+    radial-gradient(circle at bottom left, rgba(167, 210, 203, 0.18), transparent 34%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(247, 251, 250, 0.86)),
+    rgba(255, 255, 255, 0.72);
 }
 
 .quest-layout__hero::after {
@@ -103,10 +103,37 @@ defineProps({
   background: rgba(242, 211, 136, 0.18);
 }
 
-.quest-layout__progress-card {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(247, 251, 250, 0.72)),
-    radial-gradient(circle at top right, rgba(242, 211, 136, 0.12), transparent 40%);
+.quest-layout__hero-copy,
+.quest-layout__hero-side {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.quest-layout__hero-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.35rem;
+}
+
+.quest-layout__hero-side {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.quest-layout__title {
+  max-width: 14ch;
+  text-wrap: balance;
+}
+
+.quest-layout__subtitle {
+  margin: 0;
+  max-width: 40ch;
+  color: var(--color-text-soft);
+  font-size: clamp(1.02rem, 2.1vw, 1.22rem);
+  line-height: 1.7;
 }
 
 .quest-layout__description {
@@ -130,16 +157,23 @@ defineProps({
 
 .quest-layout__art-stage {
   position: relative;
-  min-height: 220px;
+  min-height: 260px;
   overflow: hidden;
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: clamp(24px, 3vw, 30px);
+  border: 1px solid rgba(135, 76, 98, 0.08);
   background:
-    radial-gradient(circle at top center, rgba(255, 255, 255, 0.64), rgba(247, 251, 250, 0.34)),
-    linear-gradient(180deg, rgba(167, 210, 203, 0.14), rgba(255, 255, 255, 0.12)),
-    rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(16px) saturate(135%);
-  -webkit-backdrop-filter: blur(16px) saturate(135%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(247, 251, 250, 0.76)),
+    rgba(255, 255, 255, 0.56);
+  box-shadow: 0 18px 34px rgba(89, 122, 116, 0.1);
+}
+
+.quest-layout__banner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 260px;
+  object-fit: cover;
+  object-position: center;
 }
 
 .quest-layout__art {
@@ -259,7 +293,11 @@ defineProps({
 
 @media (max-width: 640px) {
   .quest-layout__art-stage {
-    min-height: 160px;
+    min-height: 180px;
+  }
+
+  .quest-layout__banner {
+    min-height: 180px;
   }
 
   .quest-layout__art--ring,

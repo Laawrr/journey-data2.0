@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="page-grid">
     <section class="page-card section-card stack-md">
-      <div class="admin-dashboard__top">
+      <div class="admin-dashboard__top page-head">
         <div class="stack-sm">
           <span class="eyebrow">Admin Overview</span>
           <h2 class="heading-md">Classroom monitoring at a glance</h2>

@@ -96,14 +96,14 @@ async function handleInstall() {
   position: sticky;
   top: 0;
   z-index: 20;
-  padding: 1rem 0;
+  padding: 0.85rem 0;
   background: rgba(222, 241, 238, 0.78);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(135, 76, 98, 0.1);
 }
 
 .navbar__inner {
-  width: min(1180px, calc(100% - 2rem));
+  width: min(var(--page-max-width), calc(100% - 2rem));
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -115,6 +115,8 @@ async function handleInstall() {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .navbar__brand strong,
@@ -124,10 +126,12 @@ async function handleInstall() {
 
 .navbar__brand strong {
   color: var(--color-primary);
+  line-height: 1.15;
 }
 
 .navbar__brand small {
   color: var(--color-text-soft);
+  line-height: 1.35;
 }
 
 .navbar__actions {
@@ -136,6 +140,7 @@ async function handleInstall() {
   gap: 0.7rem;
   flex-wrap: wrap;
   justify-content: flex-end;
+  min-width: 0;
 }
 
 .navbar__role {
@@ -167,6 +172,10 @@ async function handleInstall() {
   .navbar__actions {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .navbar__actions > * {
+    flex: 1 1 160px;
   }
 }
 </style>

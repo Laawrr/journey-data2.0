@@ -43,7 +43,7 @@ const emit = defineEmits(['close'])
 <style scoped>
 .quest-banner {
   position: fixed;
-  top: 1.1rem;
+  top: max(5rem, calc(env(safe-area-inset-top) + 4.5rem));
   left: 50%;
   z-index: 62;
   width: min(560px, calc(100% - 1.5rem));
@@ -107,8 +107,10 @@ const emit = defineEmits(['close'])
 
 @media (max-width: 640px) {
   .quest-banner {
-    top: 0.75rem;
+    top: max(4.6rem, calc(env(safe-area-inset-top) + 4rem));
     align-items: flex-start;
+    padding: 0.95rem 1rem;
+    border-radius: 20px;
   }
 }
 

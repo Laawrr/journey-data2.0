@@ -1,39 +1,54 @@
 <script setup>
-defineProps({
+import { computed } from 'vue'
+
+const props = defineProps({
   scores: {
     type: Object,
     required: true
   }
 })
+
+const questScores = computed(() =>
+  [
+    {
+      label: 'Quest 1',
+      value: props.scores.quest1Score
+    },
+    {
+      label: 'Quest 2',
+      value: props.scores.quest2Score
+    },
+    {
+      label: 'Quest 4',
+      value: props.scores.quest4Score
+    },
+    {
+      label: 'Quest 5',
+      value: props.scores.quest5Score
+    },
+    {
+      label: 'Quest 6',
+      value: props.scores.quest6Score
+    }
+  ].filter((item) => item.value !== undefined)
+)
 </script>
 
 <template>
   <article class="page-card score-summary-card">
     <span class="eyebrow">Score Summary</span>
     <div class="score-summary-card__grid">
-      <div>
-        <strong>Quest 1</strong>
-        <p>{{ scores.quest1Score }}</p>
-      </div>
-      <div>
-        <strong>Quest 2</strong>
-        <p>{{ scores.quest2Score }}</p>
-      </div>
-      <div>
-        <strong>Quest 4</strong>
-        <p>{{ scores.quest4Score }}</p>
-      </div>
-      <div>
-        <strong>Quest 5</strong>
-        <p>{{ scores.quest5Score }}</p>
+      <div v-for="item in questScores" :key="item.label">
+        <strong>{{ item.label }}</strong>
+        <p>{{ item.value }}</p>
       </div>
       <div>
         <strong>Total Score</strong>
-        <p>{{ scores.totalScore }}</p>
+        <p>{{ props.scores.totalScore }}</p>
       </div>
       <div>
         <strong>Passed</strong>
-        <p>{{ scores.passed ? 'Yes' : 'No' }}</p>
+        <p>{{ props.scores.passed ? 'Yes' : 'No' }}</p>
       </div>
     </div>
   </article>
@@ -44,6 +59,9 @@ defineProps({
   display: grid;
   gap: 1rem;
   padding: 1.2rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(247, 251, 250, 0.82)),
+    rgba(255, 255, 255, 0.76);
 }
 
 .score-summary-card__grid {

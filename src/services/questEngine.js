@@ -75,6 +75,8 @@ export function evaluateQuestSubmission(quest, submission) {
       return evaluateQuestFour(submission, quest.completionText)
     case 'quest-5':
       return evaluateQuestFive(submission, quest.completionText)
+    case 'quest-6':
+      return evaluateQuestSix(quest, submission)
     default:
       return {
         passed: false,
@@ -342,6 +344,79 @@ function evaluateQuestFive(submission = {}, successMessage) {
   }
 }
 
+function evaluateQuestSix(quest, submission = {}) {
+  const sections = quest?.task?.sections || []
+  const questions = sections.flatMap((section) =>
+    (section.questions || []).map((question) => ({
+      ...question,
+      sectionId: section.id,
+      sectionTitle: section.title
+    }))
+  )
+
+  if (questions.some((question) => !hasResponse(submission[question.key]))) {
+    return {
+      passed: false,
+      isValid: false,
+      message: 'Answer every question in The Royal Trial before submitting.'
+    }
+  }
+
+  let correctCount = 0
+  const questionResults = {}
+  const sectionScoreMap = {}
+
+  questions.forEach((question) => {
+    const isCorrect = isAssessmentAnswerCorrect(question, submission[question.key])
+
+    if (isCorrect) {
+      correctCount += 1
+      sectionScoreMap[question.sectionId] = Number(sectionScoreMap[question.sectionId] || 0) + 1
+    }
+
+    questionResults[question.key] = {
+      prompt: question.prompt,
+      sectionTitle: question.sectionTitle,
+      correct: isCorrect,
+      userAnswer: formatAssessmentAnswer(submission[question.key], question),
+      correctAnswer: formatAssessmentAnswer(question.correctAnswer, question),
+      explanation: question.explanation || ''
+    }
+  })
+
+  const sectionResults = sections.map((section) => ({
+    id: section.id,
+    title: section.title,
+    correctCount: Number(sectionScoreMap[section.id] || 0),
+    totalQuestions: section.questions?.length || 0
+  }))
+
+  const totalQuestions = questions.length
+  const scorePercent = totalQuestions ? Math.round((correctCount / totalQuestions) * 100) : 0
+  const passScore = Number(quest?.task?.passScore || 70)
+  const passed = scorePercent >= passScore
+  const message = passed
+    ? `The Royal Trial is complete. You scored ${correctCount}/${totalQuestions} (${scorePercent}%). END QUEST is now unlocked.`
+    : `You scored ${correctCount}/${totalQuestions} (${scorePercent}%). Review the correct answers below and try The Royal Trial again to unlock END QUEST.`
+
+  return {
+    isValid: true,
+    completed: true,
+    passed,
+    message,
+    result: {
+      correctCount,
+      totalQuestions,
+      scorePercent,
+      passScore,
+      passed,
+      sectionResults,
+      questionResults,
+      message
+    }
+  }
+}
+
 function parseNumberList(value) {
   return String(value || '')
     .split(',')
@@ -363,6 +438,27 @@ function calculateMedian(values) {
 function normalizeNumber(value) {
   const parsedNumber = Number(String(value || '').trim())
   return Number.isFinite(parsedNumber) ? parsedNumber : NaN
+}
+
+function hasResponse(value) {
+  return String(value || '').trim().length > 0
+}
+
+function isAssessmentAnswerCorrect(question, value) {
+  if (question?.input === 'number') {
+    return normalizeNumber(value) === Number(question.correctAnswer)
+  }
+
+  return normalizeCompactText(value) === normalizeCompactText(question.correctAnswer)
+}
+
+function formatAssessmentAnswer(value, question = {}) {
+  if (question?.input === 'number') {
+    const numericValue = normalizeNumber(value)
+    return Number.isFinite(numericValue) ? String(numericValue) : 'No answer'
+  }
+
+  return normalizeText(value) || 'No answer'
 }
 
 export function getQuestSubmissionSummary(quest, savedAnswer) {
@@ -387,7 +483,8 @@ export function getQuestSubmissionSummary(quest, savedAnswer) {
       ]
     case 'quest-3':
       return [
-        `Scenes read: ${submission.scenesRead || submission.currentScene || 0}/3`,
+        `Current scene: ${submission.currentScene || 1}/3`,
+        `Scenes completed: ${submission.scenesRead || 0}/3`,
         `Lesson read: ${submission.lessonRead ? 'Yes' : 'No'}`,
         `Final hall: ${submission.finalHall || 'Not finished yet'}`
       ]
@@ -408,6 +505,19 @@ export function getQuestSubmissionSummary(quest, savedAnswer) {
         `Trust mean: ${submission.trustMean || 'No saved answer'}`,
         `Trust median: ${submission.trustMedian || 'No saved answer'}`
       ]
+    case 'quest-6': {
+      const result = submission.assessmentResult || {}
+      const sectionLines = (result.sectionResults || []).map(
+        (section) => `${section.title}: ${section.correctCount}/${section.totalQuestions}`
+      )
+
+      return [
+        `Score: ${result.correctCount || 0}/${result.totalQuestions || 10} (${result.scorePercent || 0}%)`,
+        `Assessment result: ${result.passed ? 'Passed' : 'Completed for review'}`,
+        ...sectionLines,
+        'All ten answers were submitted to the royal assessment.'
+      ]
+    }
     case 'end-quest':
       return [`Final status: ${submission.finalStatus || 'Not completed yet'}`]
     default:

@@ -49,6 +49,16 @@ export const QUEST_TUTORIALS = {
       'Explain when the mean is trustworthy and when the median is safer to use.'
     ]
   },
+  'quest-6': {
+    eyebrow: 'Tutorial',
+    title: 'How to clear The Royal Trial',
+    description: 'Answer every assessment item, then use the feedback to review your mastery.',
+    steps: [
+      'Complete all multiple choice, numeric, and true-or-false items before submitting.',
+      'Use what you learned about mean, median, and mode to avoid rushing the conceptual questions.',
+      'After submitting, read the correction notes before you continue to END QUEST.'
+    ]
+  },
   'end-quest': {
     eyebrow: 'Tutorial',
     title: 'How to finish the journey',
@@ -177,6 +187,33 @@ export const QUEST_SOLUTIONS = {
         ]
       }
     ]
+  },
+  'quest-6': {
+    eyebrow: 'Correct Answers',
+    title: 'The Royal Trial answer key',
+    description: 'Use this guide to review the final assessment before entering END QUEST.',
+    sections: [
+      {
+        title: 'Part 1 answers',
+        lines: [
+          '1. Mean uses all values.',
+          '2. Median is least affected by outliers.',
+          '3. Mode is the most frequent value.',
+          '4. The mean of 8, 10, 12, 14, 16 is 12.',
+          '5. The mode of 2, 3, 3, 4, 5, 3, 6 is 3.'
+        ]
+      },
+      {
+        title: 'Part 2 answers',
+        lines: [
+          '1. True: mean is affected by extreme values.',
+          '2. True: median requires data to be arranged.',
+          '3. True: some datasets have no mode.',
+          '4. False: central tendency describes the center, not the spread.',
+          '5. True: two datasets can share a mean while having different distributions.'
+        ]
+      }
+    ]
   }
 }
 
@@ -185,31 +222,37 @@ const QUEST_NARRATION = {
     label: 'Royal narrator',
     title: 'Gate of Curiosity narration',
     script:
-      'In the Gate of Curiosity, the king compares two merchants. Merchant B has the higher average, but one extreme sales day changes the story. Look beyond the mean and explain what the average hides.'
+      'Welcome to the Gate of Curiosity. The king compares Merchant A and Merchant B and asks who tells the truth. Read the sales data carefully. Merchant B has the higher mean, but one extreme sales day changes the story. Use the guide questions to explain what the average hides.'
   },
   'quest-2': {
     label: 'Royal narrator',
     title: 'Marketplace Challenge narration',
     script:
-      'In the marketplace challenge, two basketball teams argue about who performs better. Compute the mean, median, and mode for each team, then decide which team is truly more consistent.'
+      'Welcome to the Marketplace Challenge. Two basketball teams argue about which team performs better. Read each score list, compare the mean, median, and mode, and decide which team is more consistent. Use the data cards before answering the final question.'
   },
   'quest-4': {
     label: 'Royal narrator',
     title: 'School of Truth narration',
     script:
-      'In the School of Truth, you compare Section Euclid and Section Pascal. Calculate the mean and median carefully, watch for the outlier in Euclid, and choose the fairest measure for each class.'
+      'Welcome to the School of Truth. Compare Section Euclid and Section Pascal carefully. Calculate the mean and median for both sections, notice the outlier in Euclid, and decide which measure is fairer for describing each class.'
   },
   'quest-5': {
     label: 'Royal narrator',
     title: 'Final Quest narration',
     script:
-      'In the final quest, the king asks you to decide when to trust the mean and when to trust the median. Justify the best measure for the temperature data, create your own dataset, and explain your reasoning clearly.'
+      'Welcome to the Final Quest. The king asks when the mean should be trusted and when the median should be trusted. Review the temperature data, justify the best measure, create your own dataset, and explain your reasoning clearly in every response.'
+  },
+  'quest-6': {
+    label: 'Royal narrator',
+    title: 'Royal Trial narration',
+    script:
+      'Welcome to the Royal Trial. You must now defend the truth before the king. This assessment checks your understanding of mean, median, and mode through multiple choice, number response, and true or false questions. Answer every question carefully, then review the score and corrections after submission.'
   },
   'end-quest': {
     label: 'Royal narrator',
     title: 'End Quest narration',
     script:
-      'The journey is almost complete. Review each completed quest, confirm the final progress summary, and then mark the entire learning path as passed.'
+      'Welcome to End Quest. The journey is almost complete. Review each completed quest, confirm the final score and progress summary, and use the final action button to mark the full learning path as passed.'
   }
 }
 
@@ -218,19 +261,19 @@ const QUEST_THREE_NARRATION = {
     label: 'Temple narrator',
     title: 'Temple of the Mean narration',
     script:
-      'Welcome to the Temple of the Mean. Mean uses every value in the dataset. As you drag the points in the mean lab, the royal marker moves to the balance point of all the numbers together.'
+      'Welcome to the Temple of the Mean. Mean uses every value in the dataset. Study the formula, follow the worked example, and notice in the mean lab how every point moves the balance point of the data.'
   },
   'hall-of-median': {
     label: 'Hall narrator',
     title: 'Hall of Median narration',
     script:
-      'Welcome to the Hall of Median. Arrange the numbers from least to greatest, then find the middle. Median stays steady even when one number becomes unusually large or unusually small.'
+      'Welcome to the Hall of Median. Arrange the numbers from least to greatest, then find the middle value. Median stays steady even when one number becomes unusually large or unusually small. Read the example and focus on why the middle matters more than the extremes.'
   },
   'chamber-of-the-mode': {
     label: 'Chamber narrator',
     title: 'Chamber of the Mode narration',
     script:
-      'Welcome to the Chamber of the Mode. Mode reveals the value that appears most often. It is useful when you want to identify repetition, popularity, or the most common result.'
+      'Welcome to the Chamber of the Mode. Mode reveals the value that appears most often. Read the patterns in the example and focus on repetition, popularity, and the most common result before finishing Quest 3.'
   }
 }
 

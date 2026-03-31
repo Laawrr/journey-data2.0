@@ -379,7 +379,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="page-grid">
     <section class="page-card section-card stack-md">
-      <div class="admin-students__top">
+      <div class="admin-students__top page-head">
         <div class="stack-sm">
           <span class="eyebrow">Student Monitoring</span>
           <h2 class="heading-md">Teacher-ready student management</h2>
@@ -392,7 +392,7 @@ onBeforeUnmount(() => {
           <p v-else-if="actionMessage" class="success-text">{{ actionMessage }}</p>
         </div>
 
-        <div class="admin-students__top-actions">
+        <div class="admin-students__top-actions page-actions no-print">
           <button class="button button-primary no-print" type="button" @click="openCreateStudentModal">
             Create Student
           </button>

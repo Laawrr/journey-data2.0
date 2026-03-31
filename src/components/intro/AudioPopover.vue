@@ -126,7 +126,9 @@ defineProps({
   top: max(5.5rem, calc(env(safe-area-inset-top) + 4.9rem));
   right: max(1rem, calc(env(safe-area-inset-right) + 1rem));
   z-index: 34;
-  width: min(360px, calc(100vw - 2rem));
+  width: min(380px, calc(100vw - 2rem));
+  max-height: min(70vh, 32rem);
+  overflow: auto;
   display: grid;
   gap: 0.9rem;
   padding: 1rem;
@@ -220,6 +222,15 @@ defineProps({
 }
 
 @media (max-width: 640px) {
+  .audio-popover {
+    top: max(4.8rem, calc(env(safe-area-inset-top) + 4.2rem));
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+    max-height: min(62vh, 28rem);
+    border-radius: 24px;
+  }
+
   .audio-popover__header {
     flex-direction: column;
   }

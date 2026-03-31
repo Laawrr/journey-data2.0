@@ -45,6 +45,15 @@ function createBaseQuests() {
       startedAt: '',
       completedAt: ''
     },
+    'quest-6': {
+      started: false,
+      completed: false,
+      passed: false,
+      attempts: 0,
+      answer: '',
+      startedAt: '',
+      completedAt: ''
+    },
     'end-quest': {
       started: false,
       completed: false,
@@ -84,6 +93,7 @@ function buildPassedStudentAppState() {
       quest2Score: 100,
       quest4Score: 100,
       quest5Score: 100,
+      quest6Score: 100,
       totalScore: 100,
       passed: true,
       lastUpdated: completedAt
@@ -146,7 +156,8 @@ function buildInProgressStudentAppState() {
       quest2Score: 100,
       quest4Score: 0,
       quest5Score: 0,
-      totalScore: 50,
+      quest6Score: 0,
+      totalScore: 40,
       passed: false,
       lastUpdated: '2026-03-24T07:20:00.000Z'
     },
@@ -184,6 +195,7 @@ function buildEarlyStudentAppState() {
       quest2Score: 0,
       quest4Score: 0,
       quest5Score: 0,
+      quest6Score: 0,
       totalScore: 0,
       passed: false,
       lastUpdated: '2026-03-25T06:54:00.000Z'

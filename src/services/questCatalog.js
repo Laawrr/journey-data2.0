@@ -1,15 +1,135 @@
-import { STORY_ASSETS } from '@/data/storyArtwork'
+import { QUEST_BANNERS, STORY_ASSETS } from '@/data/storyArtwork'
+
+const ROYAL_TRIAL_SECTIONS = [
+  {
+    id: 'part-1',
+    title: 'Part 1: Multiple Choice',
+    instruction: 'Read each statement carefully. Choose the letter of the correct answer.',
+    questions: [
+      {
+        number: 1,
+        key: 'usesAllValues',
+        prompt: 'Which measure uses all values?',
+        input: 'radio',
+        options: ['Mode', 'Median', 'Mean', 'Range'],
+        correctAnswer: 'Mean',
+        explanation: 'Mean is computed using every value in the dataset.'
+      },
+      {
+        number: 2,
+        key: 'leastAffectedByOutliers',
+        prompt: 'Which measure is least affected by outliers?',
+        input: 'radio',
+        options: ['Mean', 'Median', 'Mode', 'Range'],
+        correctAnswer: 'Median',
+        explanation: 'Median stays more stable because it depends on the middle position, not every distance.'
+      },
+      {
+        number: 3,
+        key: 'mostFrequentValue',
+        prompt: 'The most frequent value is called:',
+        input: 'radio',
+        options: ['Mean', 'Median', 'Mode', 'Center'],
+        correctAnswer: 'Mode',
+        explanation: 'Mode identifies the value that appears most often.'
+      },
+      {
+        number: 4,
+        key: 'meanOfSet',
+        prompt: 'Find the mean of the following data: 8, 10, 12, 14, 16',
+        input: 'number',
+        inputMode: 'numeric',
+        placeholder: 'Type your answer',
+        correctAnswer: 12,
+        explanation: 'Add the numbers to get 60, then divide by 5 to get 12.'
+      },
+      {
+        number: 5,
+        key: 'modeOfBooks',
+        prompt: 'The number of books read by students are: 2, 3, 3, 4, 5, 3, 6. What is the mode?',
+        input: 'number',
+        inputMode: 'numeric',
+        placeholder: 'Type your answer',
+        correctAnswer: 3,
+        explanation: 'The value 3 appears most often, so it is the mode.'
+      }
+    ]
+  },
+  {
+    id: 'part-2',
+    title: 'Part 2: True or False',
+    instruction: 'Choose whether each statement is True or False.',
+    questions: [
+      {
+        number: 1,
+        key: 'meanExtremeValues',
+        prompt: 'Mean is affected by extreme values.',
+        input: 'radio',
+        options: ['True', 'False'],
+        correctAnswer: 'True',
+        explanation: 'Extreme values can pull the mean upward or downward.'
+      },
+      {
+        number: 2,
+        key: 'medianArrangingData',
+        prompt: 'Median requires arranging data.',
+        input: 'radio',
+        options: ['True', 'False'],
+        correctAnswer: 'True',
+        explanation: 'You must order the data first to locate the middle value.'
+      },
+      {
+        number: 3,
+        key: 'modeMayNotExist',
+        prompt: 'Mode may not exist.',
+        input: 'radio',
+        options: ['True', 'False'],
+        correctAnswer: 'True',
+        explanation: 'If no value repeats, the dataset has no mode.'
+      },
+      {
+        number: 4,
+        key: 'centralTendencySpread',
+        prompt: 'Central tendency describes the spread of data.',
+        input: 'radio',
+        options: ['True', 'False'],
+        correctAnswer: 'False',
+        explanation: 'Central tendency describes the center, while spread describes how far values vary.'
+      },
+      {
+        number: 5,
+        key: 'sameMeanDifferentDistributions',
+        prompt: 'Two datasets can have the same mean but different distributions.',
+        input: 'radio',
+        options: ['True', 'False'],
+        correctAnswer: 'True',
+        explanation: 'Datasets can share one average while still being spread out in different ways.'
+      }
+    ]
+  }
+]
+
+const ROYAL_TRIAL_FIELDS = ROYAL_TRIAL_SECTIONS.flatMap((section) =>
+  section.questions.map((question) => ({
+    key: question.key,
+    label: question.prompt,
+    type: question.input === 'radio' ? 'radio' : 'text',
+    placeholder: question.placeholder || '',
+    options: question.options || []
+  }))
+)
 
 export const QUESTS = [
   {
     id: 'quest-1',
     type: 'quest',
     order: 1,
+    isGraded: true,
     title: 'THE GATE OF CURIOSITY',
     pageTitle: 'Engage: THE GATE OF CURIOSITY',
     subtitle: 'Study the numbers, question the claim, and explain what the king should notice.',
     description: 'Compare Merchant A and Merchant B, then explain what the average hides.',
-    cardImage: STORY_ASSETS.merchantA,
+    cardImage: QUEST_BANNERS.quest1,
     heroArtwork: [
       {
         src: STORY_ASSETS.kingSword,
@@ -99,11 +219,12 @@ export const QUESTS = [
     id: 'quest-2',
     type: 'quest',
     order: 2,
+    isGraded: true,
     title: 'THE MARKETPLACE CHALLENGE',
     pageTitle: 'THE MARKETPLACE CHALLENGE',
     subtitle: 'Compute the measures and decide which team is stronger by data, not by noise.',
     description: 'Compute mean, median, mode, and consistency for two basketball teams.',
-    cardImage: STORY_ASSETS.teamA,
+    cardImage: QUEST_BANNERS.quest2,
     heroArtwork: [
       {
         src: STORY_ASSETS.teamA,
@@ -224,7 +345,7 @@ export const QUESTS = [
     pageTitle: 'STATION 3: THE GATE OF CURIOSITY',
     subtitle: 'Travel through the Temple of the Mean, the Hall of Median, and the Chamber of the Mode.',
     description: 'Read the three temple scenes in order and complete the lesson to unlock Quest 4.',
-    cardImage: STORY_ASSETS.wiseMean,
+    cardImage: QUEST_BANNERS.quest3,
     heroArtwork: [
       {
         src: STORY_ASSETS.wiseMean,
@@ -276,11 +397,12 @@ export const QUESTS = [
     id: 'quest-4',
     type: 'quest',
     order: 4,
+    isGraded: true,
     title: 'THE SCHOOL OF TRUTH',
     pageTitle: 'THE SCHOOL OF TRUTH',
     subtitle: 'Compare the class scores carefully and decide which measure is fairest.',
     description: 'Use mean, median, and reflection to judge two classes fairly.',
-    cardImage: STORY_ASSETS.wiseMean,
+    cardImage: QUEST_BANNERS.quest4,
     heroArtwork: [
       {
         src: STORY_ASSETS.wiseMean,
@@ -403,15 +525,16 @@ export const QUESTS = [
     id: 'quest-5',
     type: 'quest',
     order: 5,
+    isGraded: true,
     title: 'ENRICHMENT: THE FINAL QUEST',
     pageTitle: 'ENRICHMENT: THE FINAL QUEST',
     subtitle: 'Decide when to trust the mean, when to trust the median, and create your own example.',
     description: 'Interpret temperature data, invent a dataset, and reflect on choosing the right measure.',
-    cardImage: STORY_ASSETS.wizard,
+    cardImage: QUEST_BANNERS.quest5,
     heroArtwork: [
       {
         src: STORY_ASSETS.wizard,
-        alt: 'The final wizard guide',
+        alt: 'The wizard guide',
         className: 'quest-layout__art--wizard'
       },
       {
@@ -426,8 +549,8 @@ export const QUESTS = [
       }
     ],
     instruction:
-      'Answer each question carefully, then submit your reasoning to unlock the END QUEST.',
-    storyLead: 'The king asks for one final act of data wisdom.',
+      'Answer each question carefully, then submit your reasoning to unlock The Royal Trial.',
+    storyLead: 'The king asks for one more act of data wisdom.',
     dialogues: [
       {
         speaker: 'King',
@@ -505,21 +628,104 @@ export const QUESTS = [
       ]
     },
     completionText:
-      'Quest 5 complete. You finished the enrichment challenge and unlocked the END QUEST.'
+      'Quest 5 complete. You finished the enrichment challenge and unlocked The Royal Trial.'
+  },
+  {
+    id: 'quest-6',
+    type: 'quest',
+    order: 6,
+    isGraded: true,
+    title: 'THE ROYAL TRIAL',
+    pageTitle: 'THE ROYAL TRIAL',
+    subtitle: 'Stand before the throne, answer with precision, and prove your mastery of mean, median, and mode.',
+    description: 'Complete the final assessment on mean, median, and mode before the END QUEST opens.',
+    cardImage: QUEST_BANNERS.quest6,
+    heroArtwork: [
+      {
+        src: STORY_ASSETS.wiseMean,
+        alt: 'The Wise Mean guardian',
+        className: 'quest-layout__art--wise-mean'
+      },
+      {
+        src: STORY_ASSETS.kingSword,
+        alt: 'The king awaiting your defense',
+        className: 'quest-layout__art--king'
+      },
+      {
+        src: STORY_ASSETS.repeatingMode,
+        alt: 'The Repeating Mode guardian',
+        className: 'quest-layout__art--mode'
+      }
+    ],
+    instruction:
+      'Complete every assessment item carefully. Submit once to reveal your score, review the correct answers, and unlock the END QUEST.',
+    storyLead: 'You must now defend the truth before the King.',
+    dialogues: [
+      {
+        speaker: 'King',
+        text: 'You have learned the secrets of Mean, Median, and Mode. Now prove your knowledge.'
+      },
+      {
+        speaker: 'King',
+        text: 'Read each challenge with care. The truth must be defended with correct reasoning.'
+      },
+      {
+        speaker: 'You',
+        text: 'I am ready to answer, Your Majesty.'
+      }
+    ],
+    dataCards: [
+      {
+        title: 'Evaluating Learning',
+        tone: 'secondary',
+        items: [
+          'Part 1: Multiple Choice',
+          'Part 2: True or False',
+          'Answer every question before you submit.'
+        ]
+      },
+      {
+        title: 'Royal Reminder',
+        tone: 'accent',
+        items: [
+          'Mean uses all values.',
+          'Median is the middle value after arranging the data.',
+          'Mode is the value that appears most often.'
+        ]
+      }
+    ],
+    task: {
+      mode: 'assessment',
+      title: 'Evaluating Learning',
+      prompt:
+        'Read each statement carefully, answer all ten items, and submit to reveal your score and the correct answers.',
+      introEyebrow: 'Before The Throne',
+      introLines: [
+        'You must now defend the truth before the King',
+        'You have learned the secrets of Mean, Median, and Mode. Now prove your knowledge.'
+      ],
+      submitLabel: 'Submit Answers',
+      passScore: 70,
+      sections: ROYAL_TRIAL_SECTIONS,
+      fields: ROYAL_TRIAL_FIELDS
+    },
+    completionText:
+      'The Royal Trial is complete. Your assessment has been recorded and the END QUEST is now unlocked.'
   },
   {
     id: 'end-quest',
     type: 'ending',
-    order: 6,
+    order: 7,
     title: 'END QUEST',
     pageTitle: 'END QUEST',
     subtitle: 'Bring the journey together and claim your final result.',
     description: 'Review your completed quests, celebrate your progress, and mark the journey as PASSED.',
-    cardImage: STORY_ASSETS.castle
+    cardImage: QUEST_BANNERS.endQuest
   }
 ]
 
 export const MAIN_QUESTS = QUESTS.filter((quest) => quest.type === 'quest')
+export const GRADED_QUESTS = QUESTS.filter((quest) => quest.isGraded)
 
 export function getQuestById(questId) {
   return QUESTS.find((quest) => quest.id === questId) || null

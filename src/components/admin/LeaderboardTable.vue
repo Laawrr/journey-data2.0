@@ -17,8 +17,9 @@ defineProps({
 
 <template>
   <div class="page-card leaderboard-table">
-    <div class="leaderboard-table__scroll">
-      <table>
+    <div class="leaderboard-table__scroll data-table-shell">
+      <div class="data-table-scroll">
+      <table class="data-table">
         <thead>
           <tr>
             <th>Rank</th>
@@ -41,10 +42,11 @@ defineProps({
             <td>{{ formatDate(entry.lastUpdated) }}</td>
           </tr>
           <tr v-if="!entries.length">
-            <td colspan="7" class="leaderboard-table__empty">No leaderboard entries available.</td>
+            <td colspan="7" class="data-table__empty">No leaderboard entries available.</td>
           </tr>
         </tbody>
       </table>
+      </div>
     </div>
   </div>
 </template>
@@ -56,31 +58,6 @@ defineProps({
 }
 
 .leaderboard-table__scroll {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  min-width: 720px;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 0.85rem;
-  border-bottom: 1px solid rgba(135, 76, 98, 0.08);
-  text-align: left;
-}
-
-th {
-  color: var(--color-primary);
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.leaderboard-table__empty {
-  text-align: center;
-  color: var(--color-text-soft);
+  min-width: 0;
 }
 </style>

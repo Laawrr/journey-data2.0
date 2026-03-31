@@ -35,6 +35,7 @@ const questCards = computed(() =>
       status,
       locked,
       actionLabel,
+      attempts: progressStore.progress.quests[quest.id]?.attempts || 0,
       progressValue: progressStore.getQuestProgressValue(quest.id)
     }
   })
@@ -158,6 +159,7 @@ async function installOfflineApp() {
           :key="card.quest.id"
           :quest="card.quest"
           :status="card.status"
+          :attempts="card.attempts"
           :progress-value="card.progressValue"
           :action-label="card.actionLabel"
           :locked="card.locked"

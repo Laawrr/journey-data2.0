@@ -27,6 +27,7 @@ var HEADERS = {
     'quest3Status',
     'quest4Status',
     'quest5Status',
+    'quest6Status',
     'endQuestStatus',
     'overallStatus',
     'currentQuest',
@@ -38,6 +39,7 @@ var HEADERS = {
     'quest2Score',
     'quest4Score',
     'quest5Score',
+    'quest6Score',
     'totalScore',
     'passed',
     'lastUpdated'
@@ -72,6 +74,11 @@ var QUEST_CONFIG = {
     progressField: 'quest5Status',
     scoreField: 'quest5Score'
   },
+  'quest-6': {
+    title: 'THE ROYAL TRIAL',
+    progressField: 'quest6Status',
+    scoreField: 'quest6Score'
+  },
   'end-quest': {
     title: 'END QUEST',
     progressField: 'endQuestStatus',
@@ -79,7 +86,7 @@ var QUEST_CONFIG = {
   }
 }
 
-var QUEST_SEQUENCE = ['quest-1', 'quest-2', 'quest-3', 'quest-4', 'quest-5', 'end-quest']
+var QUEST_SEQUENCE = ['quest-1', 'quest-2', 'quest-3', 'quest-4', 'quest-5', 'quest-6', 'end-quest']
 var STUDENT_ROLE = 'student'
 var ADMIN_ROLES = {
   teacher: true,
@@ -833,6 +840,7 @@ function buildStudentDetail(userRecord, progressRecord, scoreRecord, responseRow
       quest3Status: String(progressRecord.quest3Status || 'Locked'),
       quest4Status: String(progressRecord.quest4Status || 'Locked'),
       quest5Status: String(progressRecord.quest5Status || 'Locked'),
+      quest6Status: String(progressRecord.quest6Status || 'Locked'),
       endQuestStatus: String(progressRecord.endQuestStatus || 'Locked'),
       overallStatus: String(progressRecord.overallStatus || 'NOT_STARTED'),
       currentQuest: String(progressRecord.currentQuest || ''),
@@ -844,6 +852,7 @@ function buildStudentDetail(userRecord, progressRecord, scoreRecord, responseRow
       quest2Score: asNumber(scoreRecord.quest2Score),
       quest4Score: asNumber(scoreRecord.quest4Score),
       quest5Score: asNumber(scoreRecord.quest5Score),
+      quest6Score: asNumber(scoreRecord.quest6Score),
       totalScore: asNumber(scoreRecord.totalScore),
       passed: String(scoreRecord.passed || 'NO') === 'YES',
       lastUpdated: scoreRecord.lastUpdated || ''

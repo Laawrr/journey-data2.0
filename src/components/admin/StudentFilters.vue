@@ -158,7 +158,7 @@ function updateField(field, value) {
   flex: 1 1 960px;
   display: grid;
   gap: 0.85rem;
-  grid-template-columns: minmax(250px, 2.2fr) repeat(7, minmax(120px, 1fr));
+  grid-template-columns: repeat(4, minmax(180px, 1fr));
 }
 
 .student-filters__actions {
@@ -169,7 +169,7 @@ function updateField(field, value) {
 }
 
 .student-filters__search {
-  grid-column: span 2;
+  grid-column: 1 / -1;
 }
 
 .student-filters__control,
@@ -246,10 +246,6 @@ function updateField(field, value) {
   .student-filters__grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-
-  .student-filters__search {
-    grid-column: span 4;
-  }
 }
 
 @media (max-width: 760px) {
@@ -258,7 +254,7 @@ function updateField(field, value) {
   }
 
   .student-filters__search {
-    grid-column: span 2;
+    grid-column: 1 / -1;
   }
 }
 

@@ -1,4 +1,6 @@
 <script setup>
+import { computed } from 'vue'
+
 const props = defineProps({
   value: {
     type: Number,
@@ -9,16 +11,26 @@ const props = defineProps({
     default: 'Progress'
   }
 })
+
+const normalizedValue = computed(() => {
+  const parsedValue = Number(props.value || 0)
+
+  if (!Number.isFinite(parsedValue)) {
+    return 0
+  }
+
+  return Math.min(100, Math.max(0, parsedValue))
+})
 </script>
 
 <template>
   <div class="progress-wrapper">
     <div class="progress-head">
       <span>{{ label }}</span>
-      <strong>{{ Math.round(value) }}%</strong>
+      <strong>{{ Math.round(normalizedValue) }}%</strong>
     </div>
     <div class="progress-track">
-      <span class="progress-fill" :style="{ width: `${value}%` }"></span>
+      <span class="progress-fill" :style="{ width: `${normalizedValue}%` }"></span>
     </div>
   </div>
 </template>
@@ -52,4 +64,3 @@ const props = defineProps({
   transition: width var(--transition-base);
 }
 </style>
-

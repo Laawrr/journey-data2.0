@@ -3,6 +3,7 @@ import { STORY_ASSETS } from '@/data/storyArtwork'
 export const QUEST_THREE_SCENES = [
   {
     id: 'temple-of-the-mean',
+    routeSlug: 'scene-1',
     order: 1,
     eyebrow: 'The Royal Hall of Knowledge',
     kicker: 'STATION 3: THE GATE OF CURIOSITY',
@@ -44,6 +45,7 @@ export const QUEST_THREE_SCENES = [
   },
   {
     id: 'hall-of-median',
+    routeSlug: 'scene-2',
     order: 2,
     eyebrow: 'The Royal Hall of Knowledge',
     kicker: 'STATION 3: THE GATE OF CURIOSITY',
@@ -80,6 +82,7 @@ export const QUEST_THREE_SCENES = [
   },
   {
     id: 'chamber-of-the-mode',
+    routeSlug: 'scene-3',
     order: 3,
     eyebrow: 'The Royal Hall of Knowledge',
     kicker: 'STATION 3: THE GATE OF CURIOSITY',
@@ -113,3 +116,62 @@ export const QUEST_THREE_SCENES = [
     ]
   }
 ]
+
+const QUEST_THREE_SCENE_TOTAL = QUEST_THREE_SCENES.length
+
+function clampSceneOrder(value) {
+  const parsedValue = Number(value || 1)
+  if (!Number.isFinite(parsedValue)) {
+    return 1
+  }
+
+  return Math.min(QUEST_THREE_SCENE_TOTAL, Math.max(1, Math.round(parsedValue)))
+}
+
+function clampReadCount(value, isCompleted = false) {
+  if (isCompleted) {
+    return QUEST_THREE_SCENE_TOTAL
+  }
+
+  const parsedValue = Number(value || 0)
+  if (!Number.isFinite(parsedValue)) {
+    return 0
+  }
+
+  return Math.min(QUEST_THREE_SCENE_TOTAL - 1, Math.max(0, Math.round(parsedValue)))
+}
+
+export function getQuestThreeSceneByOrder(order) {
+  return QUEST_THREE_SCENES.find((scene) => scene.order === clampSceneOrder(order)) || QUEST_THREE_SCENES[0]
+}
+
+export function getQuestThreeSceneBySlug(sceneSlug = '') {
+  return QUEST_THREE_SCENES.find((scene) => scene.routeSlug === String(sceneSlug || '').trim()) || null
+}
+
+export function getQuestThreeSceneSlug(order) {
+  return getQuestThreeSceneByOrder(order)?.routeSlug || QUEST_THREE_SCENES[0].routeSlug
+}
+
+export function getQuestThreeCurrentSceneOrder(savedAnswer = {}, isCompleted = false) {
+  if (isCompleted) {
+    return QUEST_THREE_SCENE_TOTAL
+  }
+
+  return clampSceneOrder(savedAnswer?.currentScene || 1)
+}
+
+export function getQuestThreeReadCount(savedAnswer = {}, isCompleted = false) {
+  return clampReadCount(savedAnswer?.scenesRead || 0, isCompleted)
+}
+
+export function getQuestThreeAccessibleSceneOrder(savedAnswer = {}, isCompleted = false) {
+  if (isCompleted) {
+    return QUEST_THREE_SCENE_TOTAL
+  }
+
+  const currentSceneOrder = getQuestThreeCurrentSceneOrder(savedAnswer, false)
+  const readCount = getQuestThreeReadCount(savedAnswer, false)
+
+  return Math.min(QUEST_THREE_SCENE_TOTAL, Math.max(1, currentSceneOrder, readCount + 1))
+}

@@ -470,18 +470,6 @@ function isNarrationActive(blockId) {
   justify-items: center;
   gap: clamp(1rem, 2vw, 1.4rem);
   padding: clamp(1.6rem, 4vw, 3.1rem);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: clamp(28px, 4vw, 40px);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02)),
-    radial-gradient(circle at top left, rgba(255, 255, 255, 0.08), transparent 42%),
-    rgba(239, 248, 247, 0.01);
-  box-shadow:
-    0 20px 44px rgba(49, 37, 42, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(12px) saturate(125%);
-  -webkit-backdrop-filter: blur(12px) saturate(125%);
 }
 
 .presentation-slide__stack--artwork::before,

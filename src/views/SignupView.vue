@@ -162,13 +162,30 @@ async function handleSubmit() {
 </template>
 
 <style scoped>
+.auth-shell :deep(.split-layout) {
+  align-items: stretch;
+}
+
+.hero-panel,
+.form-shell {
+  min-height: 100%;
+}
+
+.hero-panel {
+  justify-content: center;
+}
+
+.form-shell {
+  align-content: start;
+}
+
 .link-inline {
   color: var(--color-primary);
   font-weight: 800;
 }
 
 .signup-header {
-  text-align: center;
-  justify-items: center;
+  text-align: left;
+  justify-items: start;
 }
 </style>

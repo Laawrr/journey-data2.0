@@ -20,7 +20,7 @@ import {
   getQuestMilestoneBadge,
   getSummaryScene
 } from '@/data/questMilestones'
-import { getQuestById, QUESTS } from '@/services/questCatalog'
+import { GRADED_QUESTS, MAIN_QUESTS, getQuestById, QUESTS } from '@/services/questCatalog'
 import { getQuestSubmissionSummary } from '@/services/questEngine'
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
@@ -61,13 +61,17 @@ const allQuestResults = computed(() =>
 const overallResultLabel = computed(() =>
   progressStore.hasPassedJourney ? 'PASSED' : 'Ready for final approval'
 )
+const mainQuestRangeLabel = computed(() => `Quest 1 to Quest ${MAIN_QUESTS[MAIN_QUESTS.length - 1]?.order || 1}`)
+const gradedQuestLabel = computed(() =>
+  GRADED_QUESTS.map((quest) => `Quest ${quest.order}`).join(', ')
+)
 const endQuestNarration = computed(() => getQuestNarration('end-quest'))
 const endQuestTutorial = computed(() => getQuestTutorial('end-quest'))
 
 const endQuestMessage = computed(() =>
   progressStore.hasPassedJourney
     ? 'END QUEST completed. The full journey is now marked as PASSED.'
-    : `${authStore.user?.fullName || 'Learner'}, you completed Quest 1 to Quest 5. Review the full journey, then complete END QUEST to mark the overall result as PASSED.`
+    : `${authStore.user?.fullName || 'Learner'}, you completed ${mainQuestRangeLabel.value}. Review the full journey, then complete END QUEST to mark the overall result as PASSED.`
 )
 
 function wait(delay) {
@@ -173,13 +177,13 @@ async function finishJourney() {
       </div>
 
       <div class="summary-grid">
-        <SummaryCard title="Main Quest Score" description="Quest 1 to Quest 5">
+        <SummaryCard title="Main Quest Score" :description="mainQuestRangeLabel">
           <ProgressBar
             :value="progressStore.progress.journeySummary.mainQuestPercent"
             label="Main quest score"
           />
         </SummaryCard>
-        <SummaryCard title="Score Summary" description="Graded quests only">
+        <SummaryCard title="Score Summary" :description="gradedQuestLabel">
           <p class="text-soft">Total score: {{ progressStore.progress.scores.totalScore }}</p>
           <p class="text-soft">Passed flag: {{ progressStore.progress.scores.passed ? 'YES' : 'NO' }}</p>
         </SummaryCard>
@@ -324,7 +328,7 @@ async function finishJourney() {
   display: grid;
   gap: 1rem;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: start;
 }
 
 .end-hero__text {
@@ -336,14 +340,14 @@ async function finishJourney() {
 .end-badge {
   display: inline-grid;
   place-items: center;
-  min-width: 180px;
-  min-height: 180px;
+  min-width: clamp(132px, 19vw, 170px);
+  min-height: clamp(132px, 19vw, 170px);
   padding: 1rem;
-  border-radius: 50%;
+  border-radius: 32px;
   background: rgba(242, 211, 136, 0.92);
   color: #5f4512;
   font-family: var(--font-heading);
-  font-size: 1.6rem;
+  font-size: clamp(1.15rem, 2.2vw, 1.45rem);
   text-align: center;
   box-shadow: 0 18px 40px rgba(41, 26, 33, 0.22);
 }
@@ -410,6 +414,7 @@ async function finishJourney() {
 .end-quest__support-grid {
   display: grid;
   gap: 1rem;
+  align-items: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -422,7 +427,7 @@ async function finishJourney() {
 
 .end-quest__badges {
   position: fixed;
-  top: 5.8rem;
+  top: max(5.8rem, calc(env(safe-area-inset-top) + 5.2rem));
   right: 1rem;
   z-index: 63;
   width: min(360px, calc(100% - 1.5rem));
@@ -453,9 +458,7 @@ async function finishJourney() {
   }
 
   .end-badge {
-    min-width: 138px;
-    min-height: 138px;
-    font-size: 1.2rem;
+    justify-self: start;
   }
 
   .end-hero__scene {

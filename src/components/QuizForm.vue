@@ -29,7 +29,7 @@ function updateField(key, value) {
 </script>
 
 <template>
-  <form class="stack-md" @submit.prevent="emit('submit')">
+  <form class="quiz-form stack-md" @submit.prevent="emit('submit')">
     <TransitionGroup name="quiz-field" tag="div" class="quiz-form__fields">
       <div v-for="field in fields" :key="field.key" class="field-group quiz-field">
         <span class="field-label">{{ field.label }}</span>
@@ -81,6 +81,21 @@ function updateField(key, value) {
 </template>
 
 <style scoped>
+.quiz-form__fields {
+  display: grid;
+  gap: 1rem;
+}
+
+.quiz-field {
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(135, 76, 98, 0.1);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(247, 251, 250, 0.74)),
+    rgba(255, 255, 255, 0.56);
+  box-shadow: 0 10px 24px rgba(89, 122, 116, 0.06);
+}
+
 .quiz-option {
   display: flex;
   gap: 0.85rem;
@@ -140,5 +155,11 @@ function updateField(key, value) {
 .quiz-field-leave-to {
   opacity: 0;
   transform: translateY(8px);
+}
+
+@media (max-width: 640px) {
+  .quiz-field {
+    padding: 0.9rem;
+  }
 }
 </style>

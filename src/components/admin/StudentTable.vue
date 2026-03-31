@@ -134,8 +134,9 @@ onBeforeUnmount(() => {
       </article>
     </div>
 
-    <div class="student-table__scroll">
-      <table>
+    <div class="student-table__scroll data-table-shell">
+      <div class="data-table-scroll">
+      <table class="data-table">
         <thead>
           <tr>
             <th>Full Name</th>
@@ -209,12 +210,13 @@ onBeforeUnmount(() => {
             </td>
           </tr>
           <tr v-if="!students.length">
-            <td colspan="11" class="student-table__empty">
+            <td colspan="11" class="data-table__empty">
               No student records match the current filters.
             </td>
           </tr>
         </tbody>
       </table>
+      </div>
     </div>
   </div>
 </template>
@@ -264,28 +266,7 @@ onBeforeUnmount(() => {
 }
 
 .student-table__scroll {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 1140px;
-}
-
-th,
-td {
-  padding: 0.85rem;
-  border-bottom: 1px solid rgba(135, 76, 98, 0.08);
-  text-align: left;
-  vertical-align: top;
-}
-
-th {
-  color: var(--color-primary);
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  min-width: 0;
 }
 
 .student-table__status {
@@ -371,11 +352,6 @@ th {
 
 .student-table__menu-item--danger {
   color: #8f2436;
-}
-
-.student-table__empty {
-  text-align: center;
-  color: var(--color-text-soft);
 }
 
 @media (max-width: 960px) {
