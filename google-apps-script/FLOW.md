@@ -123,8 +123,9 @@ Admin read actions:
 - `getSectionSummary`
 - `getStudentResponses`
 - `generateStudentReportData`
+- `getAdminActivityLogs`
+- `getStudentSubmissionRecords`
 - `getPassedStudents`
-- `getCertificateData`
 
 Admin write actions:
 
@@ -186,7 +187,7 @@ That lets the backend rebuild answer objects later when the frontend logs in aga
 
 ### `ActivityLogs`
 
-Stores signup, login, progress, score, completion, and certificate-related activity.
+Stores signup, login, progress, score, completion, and student-management activity.
 
 ## 5. How To Build It From Scratch
 
@@ -281,7 +282,6 @@ Open the deployed web app URL in the browser. You should receive JSON from `doGe
    - student list
    - leaderboard
    - reports
-   - certificates
 
 ## 7. Maintenance Notes
 

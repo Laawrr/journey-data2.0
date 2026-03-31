@@ -1,20 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import AdminCertificatesView from '@/views/AdminCertificatesView.vue'
-import AdminDashboardView from '@/views/AdminDashboardView.vue'
-import AdminLayout from '@/views/AdminLayout.vue'
-import AdminLeaderboardView from '@/views/AdminLeaderboardView.vue'
-import AdminReportsView from '@/views/AdminReportsView.vue'
-import AdminStudentDetailView from '@/views/AdminStudentDetailView.vue'
-import AdminStudentsView from '@/views/AdminStudentsView.vue'
-import CertificateView from '@/views/CertificateView.vue'
-import DashboardView from '@/views/DashboardView.vue'
-import EndQuestView from '@/views/EndQuestView.vue'
-import IntroStoryView from '@/views/IntroStoryView.vue'
-import LoginView from '@/views/LoginView.vue'
-import NotFoundView from '@/views/NotFoundView.vue'
-import QuestView from '@/views/QuestView.vue'
-import SignupView from '@/views/SignupView.vue'
-import SummaryView from '@/views/SummaryView.vue'
 import {
   getQuestThreeAccessibleSceneOrder,
   getQuestThreeSceneBySlug,
@@ -25,6 +9,21 @@ import { resolveDefaultRouteForUser } from '@/services/roles'
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
 import { getQuestById } from '@/services/questCatalog'
+
+const LoginView = () => import('@/views/LoginView.vue')
+const SignupView = () => import('@/views/SignupView.vue')
+const DashboardView = () => import('@/views/DashboardView.vue')
+const IntroStoryView = () => import('@/views/IntroStoryView.vue')
+const QuestView = () => import('@/views/QuestView.vue')
+const EndQuestView = () => import('@/views/EndQuestView.vue')
+const SummaryView = () => import('@/views/SummaryView.vue')
+const AdminLayout = () => import('@/views/AdminLayout.vue')
+const AdminDashboardView = () => import('@/views/AdminDashboardView.vue')
+const AdminStudentsView = () => import('@/views/AdminStudentsView.vue')
+const AdminStudentDetailView = () => import('@/views/AdminStudentDetailView.vue')
+const AdminLeaderboardView = () => import('@/views/AdminLeaderboardView.vue')
+const AdminReportsView = () => import('@/views/AdminReportsView.vue')
+const NotFoundView = () => import('@/views/NotFoundView.vue')
 
 const routes = [
   {
@@ -139,16 +138,6 @@ const routes = [
         path: 'reports',
         name: 'admin-reports',
         component: AdminReportsView
-      },
-      {
-        path: 'certificates',
-        name: 'admin-certificates',
-        component: AdminCertificatesView
-      },
-      {
-        path: 'certificates/:id',
-        name: 'admin-certificate',
-        component: CertificateView
       }
     ]
   },
@@ -183,15 +172,32 @@ export function createAppRouter(pinia) {
 
     if (!authStore.sessionRestored) {
       await authStore.restoreSession()
+    }
 
-      if (authStore.user && !authStore.isTeacher && !progressStore.loadedEmail) {
-        await progressStore.loadUserProgress(authStore.user)
-      }
+    if (authStore.user && !authStore.isTeacher && !progressStore.hasHydratedProgressFor(authStore.user)) {
+      progressStore.restoreSessionSnapshot(authStore.user)
+    }
+
+    if (
+      authStore.user &&
+      !authStore.isTeacher &&
+      (to.meta.requiresAuth || to.meta.guestOnly) &&
+      !progressStore.hasHydratedProgressFor(authStore.user)
+    ) {
+      await progressStore.loadUserProgress(authStore.user, {
+        force: true,
+        includeFinalSummary: false
+      })
     }
 
     if (to.meta.guestOnly && authStore.isAuthenticated) {
       const redirectPath = typeof to.query.redirect === 'string' ? to.query.redirect : '/dashboard'
-      return resolvePostAuthRoute(authStore.user, progressStore.progress, redirectPath)
+      return resolvePostAuthRoute(
+        authStore.user,
+        progressStore.progress,
+        redirectPath,
+        progressStore.introCompleted
+      )
     }
 
     if (to.meta.requiresAuth && !authStore.isAuthenticated) {
@@ -211,8 +217,17 @@ export function createAppRouter(pinia) {
       return resolveDefaultRouteForUser(authStore.user)
     }
 
-    if (to.meta.studentOnly && to.name !== 'intro' && !hasSeenIntro(progressStore.progress)) {
-      return resolvePostAuthRoute(authStore.user, progressStore.progress, to.fullPath)
+    if (
+      to.meta.studentOnly &&
+      to.name !== 'intro' &&
+      !hasSeenIntro(progressStore.progress, progressStore.introCompleted)
+    ) {
+      return resolvePostAuthRoute(
+        authStore.user,
+        progressStore.progress,
+        to.fullPath,
+        progressStore.introCompleted
+      )
     }
 
     if (to.name === 'quest' || to.name === 'quest-scene') {

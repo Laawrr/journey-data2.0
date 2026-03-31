@@ -182,7 +182,7 @@ onBeforeUnmount(() => {
           <h2 class="heading-md">Section Summary</h2>
           <p class="text-soft">
             Compare how sections are performing, which groups are still in progress, and where
-            certificates are already available.
+            support is needed most.
           </p>
         </div>
 

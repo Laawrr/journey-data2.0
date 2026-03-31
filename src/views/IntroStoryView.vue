@@ -10,8 +10,10 @@ import { useNarration } from '@/composables/useNarration'
 import { INTRO_SLIDES } from '@/data/introSlides'
 import { resolvePostIntroRoute } from '@/services/introState'
 import { useAuthStore } from '@/stores/auth'
+import { useProgressStore } from '@/stores/progress'
 
 const authStore = useAuthStore()
+const progressStore = useProgressStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -320,6 +322,7 @@ async function startQuest() {
 
   try {
     await new Promise((resolve) => window.setTimeout(resolve, 320))
+    progressStore.markIntroCompleted()
     stopMusic()
     await router.push(resolvePostIntroRoute(redirectPath))
   } finally {

@@ -2,13 +2,14 @@ import {
   createStudent as createStudentApi,
   deleteStudent as deleteStudentApi,
   generateStudentReportData as generateStudentReportDataApi,
+  getAdminActivityLogs as getAdminActivityLogsApi,
   getAdminSummary as getAdminSummaryApi,
   getAllStudents as getAllStudentsApi,
-  getCertificateData as getCertificateDataApi,
   getLeaderboard as getLeaderboardApi,
   getPassedStudents as getPassedStudentsApi,
   getSectionSummary as getSectionSummaryApi,
   getStudentDetails as getStudentDetailsApi,
+  getStudentSubmissionRecords as getStudentSubmissionRecordsApi,
   getStudentResponses as getStudentResponsesApi,
   setStudentAccountStatus as setStudentAccountStatusApi,
   updateStudent as updateStudentApi
@@ -103,16 +104,22 @@ export async function getPassedStudentsData(user) {
   return buildResourceResult(response.students || [])
 }
 
-export async function getCertificateDataForStudent(user, studentId) {
-  assertGoogleSheetsReady('load certificate data')
-  const response = await getCertificateDataApi(user, studentId)
-  return buildResourceResult(response.certificate)
-}
-
 export async function getStudentReportData(user, studentId) {
   assertGoogleSheetsReady('load student reports')
   const response = await generateStudentReportDataApi(user, studentId)
   return buildResourceResult(response.report)
+}
+
+export async function getAdminActivityLogsData(user, params = {}) {
+  assertGoogleSheetsReady('load activity logs')
+  const response = await getAdminActivityLogsApi(user, params)
+  return buildResourceResult(response.logs || [])
+}
+
+export async function getStudentSubmissionRecordsData(user, params = {}) {
+  assertGoogleSheetsReady('load student submission records')
+  const response = await getStudentSubmissionRecordsApi(user, params)
+  return buildResourceResult(response.records || [])
 }
 
 export async function createStudentRecord(user, payload = {}) {

@@ -3,13 +3,12 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DialogueBox from '@/components/DialogueBox.vue'
 import QuestThreeLesson from '@/components/quest/QuestThreeLesson.vue'
+import QuestFloatingNarration from '@/components/quest/QuestFloatingNarration.vue'
 import QuestLayout from '@/components/QuestLayout.vue'
-import QuestNarratorPanel from '@/components/quest/QuestNarratorPanel.vue'
 import QuestAssessmentPanel from '@/components/quest/QuestAssessmentPanel.vue'
 import QuestQuizLauncher from '@/components/quest/QuestQuizLauncher.vue'
 import QuestSolutionPanel from '@/components/quest/QuestSolutionPanel.vue'
 import QuestTutorialPanel from '@/components/quest/QuestTutorialPanel.vue'
-import QuizForm from '@/components/QuizForm.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
 import BadgePopup from '@/components/quest-feedback/BadgePopup.vue'
 import CelebrationBurst from '@/components/quest-feedback/CelebrationBurst.vue'
@@ -18,7 +17,7 @@ import QuestResultModal from '@/components/quest-feedback/QuestResultModal.vue'
 import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionOverlay.vue'
 import { useQuestFeedback } from '@/composables/useQuestFeedback'
 import { getDialoguePresentation, getQuestCast } from '@/data/questDialogueCast'
-import { getQuestNarration, getQuestSolution, getQuestTutorial } from '@/data/questSupport'
+import { getQuestSolution, getQuestTutorial } from '@/data/questSupport'
 import {
   QUEST_THREE_SCENES,
   getQuestThreeCurrentSceneOrder,
@@ -39,6 +38,12 @@ import {
   getQuestSubmissionSummary,
   normalizeSubmission
 } from '@/services/questEngine'
+import {
+  buildQuestSolutionFromContent,
+  ensureQuestContentLoaded,
+  getQuestContentDefinition,
+  questContentState
+} from '@/services/questContent'
 import { useProgressStore } from '@/stores/progress'
 
 const route = useRoute()
@@ -51,6 +56,7 @@ const errorMessage = ref('')
 const isSubmitting = ref(false)
 const hasQuizStarted = ref(false)
 const isQuizLauncherOpen = ref(false)
+const questPageRef = ref(null)
 const taskContentRef = ref(null)
 const {
   transitionScene,
@@ -76,6 +82,28 @@ const progressValue = computed(() => (quest.value ? progressStore.getQuestProgre
 const isQuestThree = computed(() => quest.value?.id === 'quest-3')
 const isAssessmentQuest = computed(() => quest.value?.task?.mode === 'assessment')
 const isQuizQuest = computed(() => ['form', 'assessment'].includes(quest.value?.task?.mode || ''))
+const taskContent = computed(() => (quest.value ? getQuestContentDefinition(quest.value.id) : null))
+const contentLoading = computed(() => questContentState.isLoading)
+const contentError = computed(() => questContentState.lastError)
+const taskUnavailableMessage = computed(() => {
+  if (isQuestThree.value) {
+    return ''
+  }
+
+  if (contentLoading.value) {
+    return 'Loading quest content from Google Sheets.'
+  }
+
+  if (contentError.value) {
+    return contentError.value
+  }
+
+  if (!taskContent.value?.questions?.length) {
+    return 'This quest has no question content configured in Google Sheets yet.'
+  }
+
+  return ''
+})
 const dialogueScenes = computed(() =>
   (quest.value?.dialogues || []).map((item, index) => getDialoguePresentation(item, index))
 )
@@ -86,9 +114,16 @@ const questThreeReadCount = computed(() =>
   getQuestThreeReadCount(submission.value, Boolean(isCompleted.value))
 )
 const questTutorial = computed(() => getQuestTutorial(quest.value?.id))
-const questSolution = computed(() => getQuestSolution(quest.value?.id))
-const questNarration = computed(() =>
-  getQuestNarration(quest.value?.id, isQuestThree.value ? questThreeScene.value?.id : '')
+const questSolution = computed(() =>
+  isQuestThree.value ? getQuestSolution(quest.value?.id) : buildQuestSolutionFromContent(quest.value?.id)
+)
+const currentResult = computed(
+  () =>
+    questRecord.value?.answer?.assessmentResult ||
+    questRecord.value?.answer?.gradingResult ||
+    submission.value.assessmentResult ||
+    submission.value.gradingResult ||
+    null
 )
 const nextQuest = computed(() => {
   if (!quest.value) {
@@ -135,56 +170,52 @@ const completionPrimaryLabel = computed(() => {
 
   return `Go to ${nextQuest.value.title}`
 })
-const quizQuestionCount = computed(() => {
-  if (!quest.value?.task) {
-    return 0
-  }
-
-  if (isAssessmentQuest.value) {
-    return (quest.value.task.sections || []).reduce(
-      (count, section) => count + Number(section.questions?.length || 0),
-      0
-    )
-  }
-
-  return quest.value.task.fields?.length || 0
-})
+const quizQuestionCount = computed(() => taskContent.value?.questions?.length || 0)
 const quizFormatLabel = computed(() => {
-  if (!quest.value?.task) {
+  if (!taskContent.value?.questions?.length) {
     return 'Guided responses'
   }
 
-  if (isAssessmentQuest.value) {
-    return 'Multiple choice, numeric, and true or false'
+  const renderTypes = new Set(taskContent.value.questions.map((question) => question.renderType))
+  const hasChoice = renderTypes.has('radio')
+  const hasShort = renderTypes.has('text')
+  const hasLong = renderTypes.has('textarea')
+  const hasMath = taskContent.value.questions.some((question) => question.isMathEnabled)
+
+  if (hasChoice && hasMath) {
+    return 'Choice, written, and math responses'
   }
 
-  const fieldTypes = new Set((quest.value.task.fields || []).map((field) => field.type))
-  const hasChoice = fieldTypes.has('radio')
-  const hasShort = fieldTypes.has('text')
-  const hasLong = fieldTypes.has('textarea')
-
-  if (hasChoice && (hasShort || hasLong)) {
+  if (hasChoice && hasLong) {
     return 'Choice and written responses'
+  }
+
+  if (hasChoice && hasShort) {
+    return 'Choice and short responses'
   }
 
   if (hasLong) {
     return 'Written responses'
   }
 
+  if (hasMath) {
+    return 'Math and short responses'
+  }
+
   if (hasShort) {
     return 'Short responses'
   }
 
-  return 'Guided responses'
+  return 'Dynamic responses'
 })
 const quizLauncherSubtitle = computed(() =>
   isAssessmentQuest.value
-    ? 'Test what you have learned before moving forward.'
-    : 'Review the challenge, then enter quiz mode when you are ready to answer.'
+    ? 'The assessment content is loaded from Google Sheets before you begin.'
+    : 'Review the challenge, then enter the Google Sheets-backed activity when you are ready.'
 )
 const quizLauncherReminder = computed(() =>
   isAssessmentQuest.value
-    ? 'Answer every question before submitting. Your score and corrections appear after review.'
+    ? 'Answer every required item before submitting. Scoring and explanations come from the current sheet data.'
     : 'Use the story, dialogue, and data cards above while answering each prompt.'
 )
 const hasSavedQuizProgress = computed(() => {
@@ -193,10 +224,12 @@ const hasSavedQuizProgress = computed(() => {
   }
 
   return Object.entries(submission.value).some(
-    ([key, value]) => key !== 'assessmentResult' && hasSubmissionValue(value)
+    ([key, value]) => !['assessmentResult', 'gradingResult'].includes(key) && hasSubmissionValue(value)
   )
 })
-const showQuizLauncher = computed(() => isQuizQuest.value && !hasQuizStarted.value)
+const showQuizLauncher = computed(
+  () => isQuizQuest.value && !hasQuizStarted.value && taskContent.value?.questions?.length
+)
 
 function wait(delay) {
   return new Promise((resolve) => window.setTimeout(resolve, delay))
@@ -208,7 +241,9 @@ function hasSubmissionValue(value) {
   }
 
   if (value && typeof value === 'object') {
-    return Object.entries(value).some(([key, item]) => key !== 'assessmentResult' && hasSubmissionValue(item))
+    return Object.entries(value).some(
+      ([key, item]) => !['assessmentResult', 'gradingResult'].includes(key) && hasSubmissionValue(item)
+    )
   }
 
   return String(value || '').trim().length > 0
@@ -241,9 +276,11 @@ function hydrateQuestState() {
     return
   }
 
-  submission.value = normalizeSubmission(quest.value, questRecord.value.answer)
+  submission.value = normalizeSubmission(quest.value, questRecord.value.answer, taskContent.value)
   feedback.value = questRecord.value.completed
-    ? questRecord.value.answer?.assessmentResult?.message || quest.value.completionText
+    ? questRecord.value.answer?.assessmentResult?.message ||
+      questRecord.value.answer?.gradingResult?.message ||
+      quest.value.completionText
     : ''
   errorMessage.value = ''
   if (isQuestThree.value) {
@@ -273,6 +310,14 @@ function buildQuestThreeSubmission(sceneNumber, scenesReadCount, overrides = {})
 async function bootstrapQuest() {
   if (!quest.value) {
     return
+  }
+
+  if (!isQuestThree.value) {
+    try {
+      await ensureQuestContentLoaded()
+    } catch (error) {
+      errorMessage.value = error.message || 'Unable to load quest content from Google Sheets.'
+    }
   }
 
   hydrateQuestState()
@@ -331,7 +376,12 @@ async function handleSubmit() {
       return
     }
 
-    const evaluation = evaluateQuestSubmission(quest.value, submission.value)
+    if (!taskContent.value?.questions?.length) {
+      errorMessage.value = taskUnavailableMessage.value || 'Quest content is unavailable.'
+      return
+    }
+
+    const evaluation = evaluateQuestSubmission(quest.value, taskContent.value, submission.value)
 
     if (isAssessmentQuest.value) {
       if (evaluation.isValid === false) {
@@ -349,6 +399,7 @@ async function handleSubmit() {
 
       const answerPayload = {
         ...submission.value,
+        gradingResult: evaluation.result,
         assessmentResult: evaluation.result
       }
 
@@ -374,8 +425,15 @@ async function handleSubmit() {
       return
     }
 
+    const answerPayload = {
+      ...submission.value,
+      gradingResult: evaluation.result
+    }
+
+    submission.value = answerPayload
+
     if (!evaluation.passed) {
-      progressStore.recordAttempt(quest.value.id, submission.value)
+      progressStore.recordAttempt(quest.value.id, answerPayload)
       errorMessage.value = evaluation.message
       showResultModal({
         variant: 'retry',
@@ -387,7 +445,7 @@ async function handleSubmit() {
       return
     }
 
-    await progressStore.completeQuest(quest.value.id, submission.value)
+    await progressStore.completeQuest(quest.value.id, answerPayload)
     handleQuestSuccess(evaluation.message)
   } finally {
     isSubmitting.value = false
@@ -494,7 +552,7 @@ function returnToDashboard() {
 }
 
 function openQuizLauncher() {
-  if (!isQuizQuest.value) {
+  if (!isQuizQuest.value || !taskContent.value?.questions?.length) {
     return
   }
 
@@ -506,6 +564,10 @@ function closeQuizLauncher() {
 }
 
 async function beginQuiz() {
+  if (!taskContent.value?.questions?.length) {
+    return
+  }
+
   hasQuizStarted.value = true
   isQuizLauncherOpen.value = false
   await nextTick()
@@ -584,7 +646,7 @@ watch(
 </script>
 
 <template>
-  <section v-if="quest">
+  <section v-if="quest" ref="questPageRef">
     <QuestThreeLesson
       v-if="isQuestThree"
       :quest="quest"
@@ -599,7 +661,6 @@ watch(
       :is-completed="isCompleted"
       :is-submitting="isSubmitting"
       :next-quest-label="nextQuest?.title || ''"
-      :narrator="questNarration"
       :tutorial="questTutorial"
       :solution="questSolution"
       @back="handleQuestThreeBack"
@@ -618,10 +679,7 @@ watch(
     >
       <template #story>
         <div class="quest-story stack-md">
-          <div class="quest-story__support-grid">
-            <QuestNarratorPanel :narrator="questNarration" />
-            <QuestTutorialPanel :tutorial="questTutorial" />
-          </div>
+          <QuestTutorialPanel :tutorial="questTutorial" />
 
           <div class="quest-story__intro">
             <div class="quest-story__lead-card">
@@ -701,24 +759,27 @@ watch(
             @start="beginQuiz"
           />
 
-          <QuizForm
-            v-else-if="!isAssessmentQuest"
+          <QuestAssessmentPanel
+            v-else-if="taskContent?.questions?.length"
             v-model="submission"
-            :fields="quest.task.fields"
+            :task="taskContent"
+            :result="currentResult"
             :disabled="isSubmitting || isCompleted"
             :submit-label="submitLabel"
             @submit="handleSubmit"
           />
 
-          <QuestAssessmentPanel
+          <SummaryCard
             v-else
-            v-model="submission"
-            :task="quest.task"
-            :result="questRecord?.answer?.assessmentResult || submission.assessmentResult || null"
-            :disabled="isSubmitting || isCompleted"
-            :submit-label="submitLabel"
-            @submit="handleSubmit"
-          />
+            title="Quest Content Unavailable"
+            :description="taskUnavailableMessage"
+            tone="accent"
+          >
+            <p class="text-soft">
+              This activity only renders content fetched from Google Sheets. Add the quest rows to
+              the sheet or restore the connection, then reload this page.
+            </p>
+          </SummaryCard>
 
           <button
             v-if="quest.task.mode === 'discussion'"
@@ -740,7 +801,10 @@ watch(
             tone="accent"
           >
             <ul class="quest-list">
-              <li v-for="item in getQuestSubmissionSummary(quest, questRecord?.answer)" :key="item">
+              <li
+                v-for="item in getQuestSubmissionSummary(quest, questRecord?.answer, taskContent)"
+                :key="item"
+              >
                 {{ item }}
               </li>
             </ul>
@@ -822,6 +886,8 @@ watch(
       @primary="handleResultPrimary"
       @secondary="handleResultSecondary"
     />
+
+    <QuestFloatingNarration :content-ref="questPageRef" :page-title="quest.title" />
   </section>
 </template>
 
@@ -835,13 +901,6 @@ watch(
 .quest-story__intro {
   display: grid;
   gap: 1rem;
-}
-
-.quest-story__support-grid {
-  display: grid;
-  gap: 1rem;
-  align-items: start;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .quest-story__lead-card {
@@ -949,10 +1008,6 @@ watch(
 }
 
 @media (max-width: 760px) {
-  .quest-story__support-grid {
-    grid-template-columns: 1fr;
-  }
-
   .quest-feedback__badges {
     top: 5rem;
     right: 0.75rem;

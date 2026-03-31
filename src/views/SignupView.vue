@@ -65,12 +65,19 @@ async function handleSubmit() {
   }
 
   try {
-    await authStore.signup(form)
+    const response = await authStore.signup(form)
     if (!authStore.isTeacher) {
-      await progressStore.loadUserProgress(authStore.user)
+      progressStore.applyBackendState(response, response.user)
     }
     helperText.value = 'Account created. Your quest journey is ready to begin.'
-    await router.push(resolvePostAuthRoute(authStore.user, progressStore.progress))
+    await router.push(
+      resolvePostAuthRoute(
+        authStore.user,
+        progressStore.progress,
+        '/dashboard',
+        progressStore.introCompleted
+      )
+    )
   } catch (error) {
     errors.form = error.message || authStore.error || 'Unable to sign up.'
   }

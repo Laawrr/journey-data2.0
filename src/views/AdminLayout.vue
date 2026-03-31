@@ -26,11 +26,6 @@ const navigationItems = [
     label: 'Reports',
     name: 'admin-reports',
     matches: ['admin-reports']
-  },
-  {
-    label: 'Certificates',
-    name: 'admin-certificates',
-    matches: ['admin-certificates', 'admin-certificate']
   }
 ]
 
@@ -50,8 +45,8 @@ function isActive(item) {
         <div class="stack-sm">
           <h1 class="heading-lg">Teacher Dashboard</h1>
           <p class="text-soft admin-layout__copy">
-            Review student progress, check scores, print reports, and generate certificates from one
-            organized classroom dashboard.
+            Review student progress, check scores, and export accurate classroom reports from one
+            organized admin workspace.
           </p>
         </div>
       </div>

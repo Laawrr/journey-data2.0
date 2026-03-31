@@ -2,7 +2,10 @@ import { defineStore } from 'pinia'
 import { loginUser, signupUser } from '@/services/api/authApi'
 import { isBackendConfigured } from '@/services/api/client'
 import { hasAdminAccess, normalizeRole } from '@/services/roles'
+import { clearSessionCache, loadSessionUser, saveSessionUser } from '@/services/sessionCache'
 import { hashPassword } from '@/services/security'
+
+let restoreSessionPromise = null
 
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase()
@@ -56,7 +59,8 @@ export const useAuthStore = defineStore('auth', {
     user: null,
     isLoading: false,
     error: '',
-    sessionRestored: false
+    sessionRestored: false,
+    isRestoringSession: false
   }),
   getters: {
     isAuthenticated: (state) => Boolean(state.user),
@@ -65,6 +69,22 @@ export const useAuthStore = defineStore('auth', {
     }
   },
   actions: {
+    setUser(user, options = {}) {
+      this.user = user ? normalizeUser(user) : null
+      this.sessionRestored = true
+
+      if (options.persist === false) {
+        return this.user
+      }
+
+      if (this.user) {
+        saveSessionUser(this.user)
+      } else {
+        clearSessionCache()
+      }
+
+      return this.user
+    },
     async signup(form) {
       this.isLoading = true
       this.error = ''
@@ -83,8 +103,8 @@ export const useAuthStore = defineStore('auth', {
         }
 
         const response = await signupUser(payload)
-        this.user = normalizeUser(response.user)
-        return this.user
+        this.setUser(response.user)
+        return response
       } catch (error) {
         this.error = error.message || 'Unable to sign up.'
         throw error
@@ -108,8 +128,8 @@ export const useAuthStore = defineStore('auth', {
         }
 
         const response = await loginUser(payload)
-        this.user = normalizeUser(response.user)
-        return this.user
+        this.setUser(response.user)
+        return response
       } catch (error) {
         this.error = error.message || 'Unable to log in.'
         throw error
@@ -118,10 +138,32 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     async restoreSession() {
-      this.sessionRestored = true
+      if (this.sessionRestored) {
+        return this.user
+      }
+
+      if (restoreSessionPromise) {
+        return restoreSessionPromise
+      }
+
+      this.isRestoringSession = true
+
+      restoreSessionPromise = Promise.resolve()
+        .then(() => {
+          const cachedUser = loadSessionUser()
+          this.user = cachedUser ? normalizeUser(cachedUser) : null
+          this.sessionRestored = true
+          return this.user
+        })
+        .finally(() => {
+          this.isRestoringSession = false
+          restoreSessionPromise = null
+        })
+
+      return restoreSessionPromise
     },
     logout() {
-      this.user = null
+      this.setUser(null)
       this.error = ''
     }
   }

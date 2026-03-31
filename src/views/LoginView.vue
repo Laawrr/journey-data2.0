@@ -40,16 +40,23 @@ async function handleSubmit() {
   }
 
   try {
-    await authStore.login(form)
+    const response = await authStore.login(form)
     if (!authStore.isTeacher) {
-      await progressStore.loadUserProgress(authStore.user)
+      progressStore.applyBackendState(response, response.user)
     }
     helperText.value = authStore.isTeacher
       ? 'Signed in to the teacher admin panel.'
       : 'Signed in. Your learning dashboard is ready.'
 
     const redirectPath = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
-    await router.push(resolvePostAuthRoute(authStore.user, progressStore.progress, redirectPath))
+    await router.push(
+      resolvePostAuthRoute(
+        authStore.user,
+        progressStore.progress,
+        redirectPath,
+        progressStore.introCompleted
+      )
+    )
   } catch (error) {
     errors.form = error.message || authStore.error || 'Unable to log in.'
   }

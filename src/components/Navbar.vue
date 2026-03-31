@@ -64,9 +64,6 @@ async function handleInstall() {
               <RouterLink class="button button-ghost" :to="{ name: 'admin-students' }">Students</RouterLink>
               <RouterLink class="button button-ghost" :to="{ name: 'admin-leaderboard' }">Leaderboard</RouterLink>
               <RouterLink class="button button-secondary" :to="{ name: 'admin-reports' }">Reports</RouterLink>
-              <RouterLink class="button button-secondary" :to="{ name: 'admin-certificates' }">
-                Certificates
-              </RouterLink>
             </template>
           </template>
           <template v-else>

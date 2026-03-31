@@ -33,8 +33,6 @@ const emit = defineEmits(['primary', 'secondary'])
 const eyebrowLabel = computed(() =>
   props.variant === 'retry' ? 'Try Again, Data Explorer' : 'Quest Cleared'
 )
-
-const badgeLabel = computed(() => (props.variant === 'retry' ? 'TRY' : 'OK'))
 </script>
 
 <template>
@@ -43,16 +41,15 @@ const badgeLabel = computed(() => (props.variant === 'retry' ? 'TRY' : 'OK'))
       <div class="quest-result__scrim"></div>
       <section class="quest-result__panel page-card section-card stack-md" :class="`quest-result__panel--${variant}`">
         <div class="quest-result__top">
-          <div class="quest-result__mark">{{ badgeLabel }}</div>
-          <div class="stack-sm">
-            <span class="eyebrow">{{ eyebrowLabel }}</span>
-            <h2 class="heading-md">{{ title }}</h2>
+          <div class="quest-result__copy">
+            <span class="eyebrow quest-result__eyebrow">{{ eyebrowLabel }}</span>
+            <h2 class="heading-md quest-result__title">{{ title }}</h2>
           </div>
         </div>
 
         <p class="text-soft quest-result__message">{{ message }}</p>
 
-        <div class="pill-row">
+        <div class="pill-row quest-result__actions">
           <button class="button button-accent" type="button" @click="emit('primary')">
             {{ primaryLabel }}
           </button>
@@ -103,34 +100,48 @@ const badgeLabel = computed(() => (props.variant === 'retry' ? 'TRY' : 'OK'))
 
 .quest-result__top {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 1rem;
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.quest-result__copy {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.quest-result__eyebrow {
+  display: inline-flex;
   align-items: center;
+  width: min(100%, 34rem);
+  min-height: 2.5rem;
+  padding: 0.5rem 1.15rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(242, 211, 136, 0.3), rgba(242, 211, 136, 0.62));
+  color: #9b5874;
+  letter-spacing: 0.09em;
+  box-sizing: border-box;
 }
 
-.quest-result__mark {
-  display: inline-grid;
-  place-items: center;
-  width: 68px;
-  height: 68px;
-  border-radius: 24px;
-  background: linear-gradient(180deg, var(--color-primary), #6f3f55);
-  color: #fff;
-  font-family: var(--font-heading);
-  font-size: 1rem;
-  font-weight: 900;
-  box-shadow: 0 16px 28px rgba(135, 76, 98, 0.2);
+.quest-result__panel--success .quest-result__eyebrow {
+  background: linear-gradient(90deg, rgba(135, 76, 98, 0.14), rgba(135, 76, 98, 0.24));
+  color: var(--color-primary);
 }
 
-.quest-result__panel--retry .quest-result__mark {
-  background: linear-gradient(180deg, var(--color-accent), #dfbc5f);
-  color: #5b4311;
-  box-shadow: 0 16px 28px rgba(242, 211, 136, 0.24);
+.quest-result__title {
+  margin: 0;
+  line-height: 1.05;
 }
 
 .quest-result__message {
   margin: 0;
+  max-width: 44ch;
   line-height: 1.7;
+}
+
+.quest-result__actions {
+  justify-content: flex-start;
+  align-items: center;
 }
 
 .quest-result-enter-active,
@@ -157,14 +168,16 @@ const badgeLabel = computed(() => (props.variant === 'retry' ? 'TRY' : 'OK'))
 }
 
 @media (max-width: 640px) {
-  .quest-result__top {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
+  .quest-result__eyebrow {
+    width: 100%;
   }
 
-  .quest-result__panel :deep(.pill-row) {
-    justify-content: center;
+  .quest-result__actions {
+    justify-content: stretch;
+  }
+
+  .quest-result__actions :deep(.button) {
+    flex: 1 1 100%;
   }
 }
 

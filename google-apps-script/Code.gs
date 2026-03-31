@@ -3,7 +3,8 @@ var SHEETS = {
   progress: 'Progress',
   scores: 'Scores',
   responses: 'Responses',
-  activityLogs: 'ActivityLogs'
+  activityLogs: 'ActivityLogs',
+  questContent: 'QuestContent'
 }
 
 var HEADERS = {
@@ -45,7 +46,26 @@ var HEADERS = {
     'lastUpdated'
   ],
   responses: ['userId', 'questName', 'question', 'answer', 'submittedAt'],
-  activityLogs: ['logId', 'userId', 'fullName', 'action', 'target', 'details', 'createdAt']
+  activityLogs: ['logId', 'userId', 'fullName', 'action', 'target', 'details', 'createdAt'],
+  questContent: [
+    'questId',
+    'questSlug',
+    'sectionName',
+    'activityType',
+    'questionId',
+    'order',
+    'questionType',
+    'question',
+    'promptText',
+    'possibleAnswers',
+    'correctAnswer',
+    'explanation',
+    'points',
+    'required',
+    'sourceNotes',
+    'inputMode',
+    'answerFormat'
+  ]
 }
 
 var QUEST_CONFIG = {
@@ -104,90 +124,9 @@ var DEMO_TEACHER_ACCOUNT = {
   accountStatus: 'ACTIVE'
 }
 var QUEST_SIX_PASS_SCORE = 70
-var QUEST_SIX_SECTIONS = [
-  {
-    id: 'part-1',
-    title: 'Part 1: Multiple Choice',
-    questions: [
-      {
-        key: 'usesAllValues',
-        prompt: 'Which measure uses all values?',
-        input: 'radio',
-        correctAnswer: 'Mean',
-        explanation: 'Mean is computed using every value in the dataset.'
-      },
-      {
-        key: 'leastAffectedByOutliers',
-        prompt: 'Which measure is least affected by outliers?',
-        input: 'radio',
-        correctAnswer: 'Median',
-        explanation: 'Median stays more stable because it depends on the middle position, not every distance.'
-      },
-      {
-        key: 'mostFrequentValue',
-        prompt: 'The most frequent value is called:',
-        input: 'radio',
-        correctAnswer: 'Mode',
-        explanation: 'Mode identifies the value that appears most often.'
-      },
-      {
-        key: 'meanOfSet',
-        prompt: 'Find the mean of the following data: 8, 10, 12, 14, 16',
-        input: 'number',
-        correctAnswer: 12,
-        explanation: 'Add the numbers to get 60, then divide by 5 to get 12.'
-      },
-      {
-        key: 'modeOfBooks',
-        prompt: 'The number of books read by students are: 2, 3, 3, 4, 5, 3, 6. What is the mode?',
-        input: 'number',
-        correctAnswer: 3,
-        explanation: 'The value 3 appears most often, so it is the mode.'
-      }
-    ]
-  },
-  {
-    id: 'part-2',
-    title: 'Part 2: True or False',
-    questions: [
-      {
-        key: 'meanExtremeValues',
-        prompt: 'Mean is affected by extreme values.',
-        input: 'radio',
-        correctAnswer: 'True',
-        explanation: 'Extreme values can pull the mean upward or downward.'
-      },
-      {
-        key: 'medianArrangingData',
-        prompt: 'Median requires arranging data.',
-        input: 'radio',
-        correctAnswer: 'True',
-        explanation: 'You must order the data first to locate the middle value.'
-      },
-      {
-        key: 'modeMayNotExist',
-        prompt: 'Mode may not exist.',
-        input: 'radio',
-        correctAnswer: 'True',
-        explanation: 'If no value repeats, the dataset has no mode.'
-      },
-      {
-        key: 'centralTendencySpread',
-        prompt: 'Central tendency describes the spread of data.',
-        input: 'radio',
-        correctAnswer: 'False',
-        explanation: 'Central tendency describes the center, while spread describes how far values vary.'
-      },
-      {
-        key: 'sameMeanDifferentDistributions',
-        prompt: 'Two datasets can have the same mean but different distributions.',
-        input: 'radio',
-        correctAnswer: 'True',
-        explanation: 'Datasets can share one average while still being spread out in different ways.'
-      }
-    ]
-  }
-]
+var SHEET_SETUP_CACHE_KEY = 'journey-data-sheets-ready-v3'
+var SHEET_SETUP_CACHE_TTL_SECONDS = 300
+var sheetsEnsuredInExecution = false
 
 function doGet() {
   ensureSheets()
@@ -203,6 +142,7 @@ function doGet() {
       'saveQuestScore',
       'submitQuestAnswers',
       'markQuestComplete',
+      'getQuestContent',
       'getFinalSummary',
       'getAllStudents',
       'getStudentDetails',
@@ -211,8 +151,9 @@ function doGet() {
       'getSectionSummary',
       'getStudentResponses',
       'generateStudentReportData',
+      'getAdminActivityLogs',
+      'getStudentSubmissionRecords',
       'getPassedStudents',
-      'getCertificateData',
       'createStudent',
       'updateStudent',
       'setStudentAccountStatus',
@@ -248,6 +189,8 @@ function doPost(e) {
         return jsonResponse(submitQuestAnswers(payload))
       case 'markQuestComplete':
         return jsonResponse(markQuestComplete(payload))
+      case 'getQuestContent':
+        return jsonResponse(getQuestContent(payload))
       case 'getFinalSummary':
         return jsonResponse(getFinalSummary(payload))
       case 'getAdminSummary':
@@ -264,10 +207,12 @@ function doPost(e) {
         return jsonResponse(getStudentResponses(payload))
       case 'generateStudentReportData':
         return jsonResponse(generateStudentReportData(payload))
+      case 'getAdminActivityLogs':
+        return jsonResponse(getAdminActivityLogs(payload))
+      case 'getStudentSubmissionRecords':
+        return jsonResponse(getStudentSubmissionRecords(payload))
       case 'getPassedStudents':
         return jsonResponse(getPassedStudents(payload))
-      case 'getCertificateData':
-        return jsonResponse(getCertificateData(payload))
       case 'createStudent':
         return jsonResponse(createStudent(payload))
       case 'updateStudent':
@@ -324,18 +269,41 @@ function signupUser(payload) {
       updatedAt: createdAt
     }
 
+    var defaultProgress = buildDefaultProgressRow(userId)
+    var defaultScores = buildDefaultScoreRow(userId)
+
     appendRecord(SHEETS.users, HEADERS.users, userRecord)
-    upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, buildDefaultProgressRow(userId))
-    upsertByField(SHEETS.scores, HEADERS.scores, 'userId', userId, buildDefaultScoreRow(userId))
+    upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, defaultProgress)
+    upsertByField(SHEETS.scores, HEADERS.scores, 'userId', userId, defaultScores)
     logActivity('student_signup', userId, fullName, 'Users', 'New student account created.')
 
     return {
       success: true,
       user: buildUserResponse(userRecord),
-      progress: buildDefaultProgressRow(userId),
-      scores: buildDefaultScoreRow(userId)
+      progress: defaultProgress,
+      scores: defaultScores,
+      appState: buildAppState(defaultProgress, defaultScores, []),
+      updatedAt: defaultProgress.lastUpdated
     }
   })
+}
+
+function parseBooleanFlag(value, defaultValue) {
+  if (value === undefined || value === null || value === '') {
+    return defaultValue
+  }
+
+  var normalizedValue = String(value).trim().toLowerCase()
+
+  if (normalizedValue === 'true' || normalizedValue === '1' || normalizedValue === 'yes') {
+    return true
+  }
+
+  if (normalizedValue === 'false' || normalizedValue === '0' || normalizedValue === 'no') {
+    return false
+  }
+
+  return defaultValue
 }
 
 function loginUser(payload) {
@@ -343,6 +311,7 @@ function loginUser(payload) {
   var email = normalizeEmail(payload.email || identifier)
   var username = normalizeUsername(payload.username || identifier)
   var password = String(payload.password || payload.passwordHash || '').trim()
+  var includeFinalSummary = parseBooleanFlag(payload.includeFinalSummary, true)
 
   if (!identifier || !password) {
     throw new Error('Username or email and password are required.')
@@ -370,19 +339,31 @@ function loginUser(payload) {
 
   var userState = getOrCreateUserState(userRecord.userId)
 
-  return {
+  var response = {
     success: true,
     user: buildUserResponse(userRecord),
     progress: userState.progress,
     scores: userState.scores,
-    finalSummary: buildFinalSummary(userRecord, userState.progress, userState.scores, userState.responses),
     appState: buildAppState(userState.progress, userState.scores, userState.responses),
     updatedAt: userState.progress.lastUpdated
   }
+
+  if (includeFinalSummary) {
+    response.finalSummary = buildFinalSummary(
+      userRecord,
+      userState.progress,
+      userState.scores,
+      userState.responses
+    )
+  }
+
+  return response
 }
 
 function getUserProgress(payload) {
   var userRecord = resolveUserRecord(payload)
+  var includeResponses = parseBooleanFlag(payload.includeResponses, true)
+  var includeFinalSummary = parseBooleanFlag(payload.includeFinalSummary, true)
 
   if (!userRecord) {
     throw new Error('User not found.')
@@ -394,15 +375,28 @@ function getUserProgress(payload) {
 
   var userState = getOrCreateUserState(userRecord.userId)
 
-  return {
+  var response = {
     success: true,
     progress: userState.progress,
     scores: userState.scores,
-    responses: userState.responses,
-    finalSummary: buildFinalSummary(userRecord, userState.progress, userState.scores, userState.responses),
     appState: buildAppState(userState.progress, userState.scores, userState.responses),
     updatedAt: userState.progress.lastUpdated
   }
+
+  if (includeResponses) {
+    response.responses = userState.responses
+  }
+
+  if (includeFinalSummary) {
+    response.finalSummary = buildFinalSummary(
+      userRecord,
+      userState.progress,
+      userState.scores,
+      userState.responses
+    )
+  }
+
+  return response
 }
 
 function saveQuestProgress(payload) {
@@ -509,6 +503,28 @@ function markQuestComplete(payload) {
       updatedAt: updatedAt
     }
   })
+}
+
+function getQuestContent(payload) {
+  var questId = String(payload.questId || '').trim()
+  var questSlug = String(payload.questSlug || '').trim().toLowerCase()
+  var items = getQuestContentRecords().filter(function (row) {
+    if (questId && String(row.questId || '').trim() !== questId) {
+      return false
+    }
+
+    if (questSlug && String(row.questSlug || '').trim().toLowerCase() !== questSlug) {
+      return false
+    }
+
+    return true
+  })
+
+  return {
+    success: true,
+    items: items,
+    updatedAt: new Date().toISOString()
+  }
 }
 
 function getFinalSummary(payload) {
@@ -621,6 +637,26 @@ function generateStudentReportData(payload) {
   }
 }
 
+function getAdminActivityLogs(payload) {
+  requireAdminUser(payload)
+
+  return {
+    success: true,
+    logs: buildAdminActivityLogs(),
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function getStudentSubmissionRecords(payload) {
+  requireAdminUser(payload)
+
+  return {
+    success: true,
+    records: buildStudentSubmissionRecords(),
+    updatedAt: new Date().toISOString()
+  }
+}
+
 function getPassedStudents(payload) {
   requireAdminUser(payload)
 
@@ -631,25 +667,6 @@ function getPassedStudents(payload) {
   return {
     success: true,
     students: students,
-    updatedAt: new Date().toISOString()
-  }
-}
-
-function getCertificateData(payload) {
-  requireAdminUser(payload)
-
-  var detail = buildStudentDetailByUserId(String(payload.targetUserId || '').trim())
-  logActivity(
-    'certificate_prepared',
-    detail.student.userId,
-    detail.student.fullName,
-    'Certificate',
-    'Certificate preview prepared for teacher/admin.'
-  )
-
-  return {
-    success: true,
-    certificate: buildCertificateData(detail),
     updatedAt: new Date().toISOString()
   }
 }
@@ -962,36 +979,322 @@ function buildQuestSixFallbackAssessmentResult(scorePercent, totalQuestions) {
   }
 }
 
+function normalizeQuestContentSectionName(value) {
+  var sectionName = toTextValue(value).trim()
+  return sectionName || 'main'
+}
+
+function formatQuestContentSectionTitle(sectionName) {
+  var normalizedValue = normalizeQuestContentSectionName(sectionName)
+
+  if (normalizedValue === 'main') {
+    return 'Main'
+  }
+
+  return normalizedValue
+    .split(/[-_\s]+/)
+    .filter(function (token) {
+      return token
+    })
+    .map(function (token) {
+      return token.charAt(0).toUpperCase() + token.slice(1)
+    })
+    .join(' ')
+}
+
+function parseQuestContentCorrectAnswer(value) {
+  var normalizedValue = toTextValue(value).trim()
+
+  if (!normalizedValue) {
+    return ''
+  }
+
+  if (
+    (normalizedValue.charAt(0) === '{' && normalizedValue.slice(-1) === '}') ||
+    (normalizedValue.charAt(0) === '[' && normalizedValue.slice(-1) === ']')
+  ) {
+    try {
+      return JSON.parse(normalizedValue)
+    } catch (error) {
+      return normalizedValue
+    }
+  }
+
+  return normalizedValue
+}
+
+function isQuestContentMathQuestion(question) {
+  return (
+    String(question.questionType || '').toLowerCase() === 'computed_response' ||
+    String(question.inputMode || '').toLowerCase() === 'math' ||
+    String(question.answerFormat || '').toLowerCase() === 'math_expression'
+  )
+}
+
+function tokenizeMathExpression(expression) {
+  var normalizedExpression = toTextValue(expression)
+    .trim()
+    .replace(/[×xX]/g, '*')
+    .replace(/[÷]/g, '/')
+    .replace(/[−–—]/g, '-')
+  var tokens = []
+  var index = 0
+
+  while (index < normalizedExpression.length) {
+    var character = normalizedExpression.charAt(index)
+
+    if (/\s/.test(character)) {
+      index += 1
+      continue
+    }
+
+    if (character === '+' || character === '-' || character === '*' || character === '/' || character === '(' || character === ')') {
+      tokens.push({
+        type: character === '(' || character === ')' ? 'paren' : 'operator',
+        value: character
+      })
+      index += 1
+      continue
+    }
+
+    if (/[0-9.]/.test(character)) {
+      var endIndex = index + 1
+
+      while (endIndex < normalizedExpression.length && /[0-9.]/.test(normalizedExpression.charAt(endIndex))) {
+        endIndex += 1
+      }
+
+      var numberToken = normalizedExpression.slice(index, endIndex)
+      var parsedNumber = Number(numberToken)
+
+      if (!isFinite(parsedNumber)) {
+        throw new Error('Invalid math expression.')
+      }
+
+      tokens.push({
+        type: 'number',
+        value: parsedNumber
+      })
+      index = endIndex
+      continue
+    }
+
+    throw new Error('Unsupported math expression.')
+  }
+
+  return tokens
+}
+
+function parseMathExpressionValue(expression) {
+  var tokens = tokenizeMathExpression(expression)
+  var cursor = 0
+
+  function peek() {
+    return tokens[cursor] || null
+  }
+
+  function consume() {
+    var token = tokens[cursor] || null
+    cursor += 1
+    return token
+  }
+
+  function parsePrimary() {
+    var token = peek()
+
+    if (!token) {
+      throw new Error('Unexpected end of expression.')
+    }
+
+    if (token.type === 'operator' && (token.value === '+' || token.value === '-')) {
+      consume()
+      var unaryValue = parsePrimary()
+      return token.value === '-' ? -unaryValue : unaryValue
+    }
+
+    if (token.type === 'number') {
+      consume()
+      return token.value
+    }
+
+    if (token.type === 'paren' && token.value === '(') {
+      consume()
+      var nestedValue = parseExpression()
+      var closingToken = consume()
+
+      if (!closingToken || closingToken.type !== 'paren' || closingToken.value !== ')') {
+        throw new Error('Missing closing parenthesis.')
+      }
+
+      return nestedValue
+    }
+
+    throw new Error('Invalid expression.')
+  }
+
+  function parseTerm() {
+    var value = parsePrimary()
+
+    while (peek() && peek().type === 'operator' && (peek().value === '*' || peek().value === '/')) {
+      var operator = consume().value
+      var nextValue = parsePrimary()
+
+      if (operator === '*') {
+        value *= nextValue
+      } else {
+        if (nextValue === 0) {
+          throw new Error('Division by zero.')
+        }
+
+        value /= nextValue
+      }
+    }
+
+    return value
+  }
+
+  function parseExpression() {
+    var value = parseTerm()
+
+    while (peek() && peek().type === 'operator' && (peek().value === '+' || peek().value === '-')) {
+      var operator = consume().value
+      var nextValue = parseTerm()
+      value = operator === '+' ? value + nextValue : value - nextValue
+    }
+
+    return value
+  }
+
+  var finalValue = parseExpression()
+
+  if (cursor < tokens.length) {
+    throw new Error('Unexpected trailing token.')
+  }
+
+  return finalValue
+}
+
+function evaluateMathExpressionValue(expression) {
+  var normalizedValue = toTextValue(expression).trim()
+
+  if (!normalizedValue) {
+    return {
+      valid: false,
+      value: NaN
+    }
+  }
+
+  try {
+    var evaluatedValue = parseMathExpressionValue(normalizedValue)
+
+    if (!isFinite(evaluatedValue)) {
+      throw new Error('Expression is not finite.')
+    }
+
+    return {
+      valid: true,
+      value: Math.round(evaluatedValue * 1000000000) / 1000000000
+    }
+  } catch (error) {
+    return {
+      valid: false,
+      value: NaN
+    }
+  }
+}
+
+function buildQuestSixQuestionBank() {
+  return getQuestContentRecords()
+    .filter(function (row) {
+      return row.questId === 'quest-6'
+    })
+    .map(function (row) {
+      return {
+        key: row.questionId,
+        prompt: row.question,
+        questionType: row.questionType,
+        correctAnswer: parseQuestContentCorrectAnswer(row.correctAnswer),
+        explanation: row.explanation,
+        sectionId: normalizeQuestContentSectionName(row.sectionName),
+        sectionTitle: formatQuestContentSectionTitle(row.sectionName),
+        inputMode: row.inputMode,
+        answerFormat: row.answerFormat
+      }
+    })
+}
+
+function buildQuestSixSections(questionBank) {
+  var sectionMap = {}
+
+  questionBank.forEach(function (question) {
+    if (!sectionMap[question.sectionId]) {
+      sectionMap[question.sectionId] = {
+        id: question.sectionId,
+        title: question.sectionTitle,
+        questions: []
+      }
+    }
+
+    sectionMap[question.sectionId].questions.push(question)
+  })
+
+  return Object.keys(sectionMap).map(function (sectionId) {
+    return sectionMap[sectionId]
+  })
+}
+
 function isQuestSixAnswerCorrect(question, value) {
-  if (question.input === 'number') {
-    return asNumber(value) === asNumber(question.correctAnswer)
+  if (isQuestContentMathQuestion(question)) {
+    var userValue = evaluateMathExpressionValue(value)
+    var correctValue = evaluateMathExpressionValue(question.correctAnswer)
+    return userValue.valid && correctValue.valid && Math.abs(userValue.value - correctValue.value) <= 1e-9
   }
 
   return toTextValue(value).trim().toLowerCase() === toTextValue(question.correctAnswer).trim().toLowerCase()
 }
 
 function formatQuestSixAnswer(question, value) {
-  if (question.input === 'number') {
-    var parsedNumber = Number(toTextValue(value).trim())
-    return isFinite(parsedNumber) ? String(parsedNumber) : 'No answer'
+  var normalizedValue = toTextValue(value).trim()
+
+  if (!normalizedValue) {
+    return 'No answer'
   }
 
-  return toTextValue(value).trim() || 'No answer'
+  if (isQuestContentMathQuestion(question)) {
+    var evaluatedValue = evaluateMathExpressionValue(normalizedValue)
+
+    if (!evaluatedValue.valid) {
+      return normalizedValue
+    }
+
+    var formattedMathValue = String(evaluatedValue.value)
+    return normalizedValue === formattedMathValue
+      ? formattedMathValue
+      : normalizedValue + ' (= ' + formattedMathValue + ')'
+  }
+
+  return normalizedValue
 }
 
 function buildQuestSixAssessmentResult(answer, fallbackScorePercent) {
   var normalizedAnswer = answer || {}
+  var questionBank = buildQuestSixQuestionBank()
+  var totalConfiguredQuestions = questionBank.length || 10
   var hasSavedAnswers = Object.keys(normalizedAnswer).some(function (key) {
-    return key !== 'assessmentResult' && toTextValue(normalizedAnswer[key]).trim() !== ''
+    return key !== 'assessmentResult' && key !== 'gradingResult' && toTextValue(normalizedAnswer[key]).trim() !== ''
   })
 
   if (!hasSavedAnswers) {
-    return buildQuestSixFallbackAssessmentResult(asNumber(fallbackScorePercent), 10)
+    return buildQuestSixFallbackAssessmentResult(asNumber(fallbackScorePercent), totalConfiguredQuestions)
+  }
+
+  if (!questionBank.length) {
+    return buildQuestSixFallbackAssessmentResult(asNumber(fallbackScorePercent), totalConfiguredQuestions)
   }
 
   var correctCount = 0
   var questionResults = {}
-  var sectionResults = QUEST_SIX_SECTIONS.map(function (section) {
+  var sectionResults = buildQuestSixSections(questionBank).map(function (section) {
     var sectionCorrectCount = 0
 
     section.questions.forEach(function (question) {
@@ -1048,7 +1351,10 @@ function buildAnswerFromStoredResponses(questId, responseEntry, scoreRecord) {
   if (!rows.length) {
     if (questId === 'quest-6' && asNumber(scoreRecord.quest6Score) > 0) {
       return {
-        assessmentResult: buildQuestSixFallbackAssessmentResult(asNumber(scoreRecord.quest6Score), 10)
+        assessmentResult: buildQuestSixFallbackAssessmentResult(
+          asNumber(scoreRecord.quest6Score),
+          buildQuestSixQuestionBank().length || 10
+        )
       }
     }
 
@@ -1535,6 +1841,231 @@ function buildRecentActivity(students) {
     })
 }
 
+function buildAdminActivityLogs() {
+  var students = buildAllStudentSnapshots()
+  var studentIndex = indexRecordsByField(students, 'userId')
+
+  return getSheetRecords(SHEETS.activityLogs, HEADERS.activityLogs)
+    .filter(function (row) {
+      return studentIndex[row.userId]
+    })
+    .map(function (row) {
+      var student = studentIndex[row.userId] || {}
+
+      return {
+        logId: row.logId || '',
+        studentId: row.userId || '',
+        fullName: row.fullName || student.fullName || '',
+        username: student.username || '',
+        email: student.email || '',
+        section: student.section || '',
+        action: toTextValue(row.action),
+        target: toTextValue(row.target),
+        details: toTextValue(row.details),
+        createdAt: row.createdAt || ''
+      }
+    })
+    .sort(function (left, right) {
+      return String(right.createdAt || '').localeCompare(String(left.createdAt || ''))
+    })
+}
+
+function buildStudentSubmissionRecords() {
+  return buildStudentDataset()
+    .reduce(function (result, record) {
+      return result.concat(buildSubmissionRecordsForStudent(record))
+    }, [])
+    .sort(function (left, right) {
+      if (String(left.studentName || '') !== String(right.studentName || '')) {
+        return String(left.studentName || '').localeCompare(String(right.studentName || ''))
+      }
+
+      return asNumber(left.questOrder) - asNumber(right.questOrder)
+    })
+}
+
+function buildSubmissionRecordsForStudent(record) {
+  var student = buildStudentSnapshot(record.user, record.progress, record.scores, record.responses)
+  var responseSummaryIndex = buildQuestResponseSummaryIndex(record.responses)
+  var rows = []
+  var coveredQuestIds = {}
+
+  QUEST_SEQUENCE.forEach(function (questId, index) {
+    var questConfig = QUEST_CONFIG[questId]
+    var questSummary = responseSummaryIndex[questId] || null
+    var questStatus = toTextValue(record.progress[questConfig.progressField] || '')
+    var rawScoreValue = questConfig.scoreField ? record.scores[questConfig.scoreField] : ''
+    var scoreValue = questConfig.scoreField ? asNumber(rawScoreValue) : ''
+    var hasScore = questConfig.scoreField ? toTextValue(rawScoreValue).trim() !== '' && scoreValue > 0 : false
+    var hasMeaningfulStatus = questStatus === 'In Progress' || questStatus === 'Completed'
+    var hasRow =
+      Boolean(questSummary) ||
+      hasMeaningfulStatus ||
+      hasScore
+
+    coveredQuestIds[questId] = true
+
+    if (!hasRow) {
+      return
+    }
+
+    rows.push({
+      studentId: student.userId,
+      studentName: student.fullName,
+      studentEmail: student.email,
+      studentUsername: student.username,
+      section: student.section,
+      accountStatus: student.accountStatus,
+      questId: questId,
+      questTitle: questConfig.title,
+      questOrder: index + 1,
+      submissionStatus: resolveSubmissionStatus(questStatus, questSummary),
+      completionState: resolveCompletionState(questStatus),
+      score: hasScore ? scoreValue : '',
+      passed: resolveQuestPassedValue(questId, questStatus, scoreValue, student.passed),
+      responseCount: questSummary ? questSummary.responseCount : 0,
+      submittedAt: questSummary ? questSummary.submittedAt : '',
+      lastUpdated: student.lastUpdated || '',
+      attempts: ''
+    })
+  })
+
+  Object.keys(responseSummaryIndex).forEach(function (questKey) {
+    if (coveredQuestIds[questKey]) {
+      return
+    }
+
+    var questSummary = responseSummaryIndex[questKey]
+
+    rows.push({
+      studentId: student.userId,
+      studentName: student.fullName,
+      studentEmail: student.email,
+      studentUsername: student.username,
+      section: student.section,
+      accountStatus: student.accountStatus,
+      questId: questSummary.questId,
+      questTitle: questSummary.questTitle,
+      questOrder: QUEST_SEQUENCE.length + 1,
+      submissionStatus: 'Submitted',
+      completionState: 'Recorded',
+      score: '',
+      passed: '',
+      responseCount: questSummary.responseCount,
+      submittedAt: questSummary.submittedAt,
+      lastUpdated: student.lastUpdated || '',
+      attempts: ''
+    })
+  })
+
+  return rows
+}
+
+function buildQuestResponseSummaryIndex(responseRows) {
+  return normalizeStoredResponses(responseRows).reduce(function (result, row) {
+    var questInfo = resolveQuestIdentity(row.questName)
+    var key = questInfo.questId
+
+    if (!result[key]) {
+      result[key] = {
+        questId: questInfo.questId,
+        questTitle: questInfo.questTitle,
+        responseCount: 0,
+        submittedAt: ''
+      }
+    }
+
+    result[key].responseCount += 1
+
+    if (String(row.submittedAt || '').localeCompare(String(result[key].submittedAt || '')) > 0) {
+      result[key].submittedAt = row.submittedAt || ''
+    }
+
+    return result
+  }, {})
+}
+
+function resolveQuestIdentity(questName) {
+  var rawQuestName = toTextValue(questName).trim()
+
+  if (QUEST_CONFIG[rawQuestName]) {
+    return {
+      questId: rawQuestName,
+      questTitle: QUEST_CONFIG[rawQuestName].title
+    }
+  }
+
+  var resolvedQuestId = resolveQuestId(rawQuestName)
+
+  if (resolvedQuestId) {
+    return {
+      questId: resolvedQuestId,
+      questTitle: QUEST_CONFIG[resolvedQuestId].title
+    }
+  }
+
+  return {
+    questId: rawQuestName || 'unknown-quest',
+    questTitle: rawQuestName || 'Unknown Quest'
+  }
+}
+
+function resolveSubmissionStatus(questStatus, questSummary) {
+  if (questSummary && questSummary.responseCount > 0) {
+    return 'Submitted'
+  }
+
+  if (questStatus === 'Completed') {
+    return 'Completed'
+  }
+
+  if (questStatus === 'In Progress') {
+    return 'In Progress'
+  }
+
+  if (questStatus === 'Unlocked') {
+    return 'Ready'
+  }
+
+  return 'Not Started'
+}
+
+function resolveCompletionState(questStatus) {
+  if (questStatus === 'Completed') {
+    return 'Completed'
+  }
+
+  if (questStatus === 'In Progress') {
+    return 'In Progress'
+  }
+
+  if (questStatus === 'Unlocked') {
+    return 'Available'
+  }
+
+  return 'Locked'
+}
+
+function resolveQuestPassedValue(questId, questStatus, scoreValue, studentPassed) {
+  if (questId === 'quest-6') {
+    return scoreValue === '' ? '' : scoreValue >= QUEST_SIX_PASS_SCORE ? 'Yes' : 'No'
+  }
+
+  if (questId === 'end-quest') {
+    return studentPassed ? 'Yes' : 'No'
+  }
+
+  if (questStatus === 'Completed') {
+    return 'Yes'
+  }
+
+  if (!questStatus) {
+    return ''
+  }
+
+  return 'No'
+}
+
 function buildAdminSummary(students) {
   var questOverview = buildQuestOverview(students)
   var sortedByCompletion = questOverview
@@ -1692,27 +2223,6 @@ function buildLeaderboard(students, params) {
   })
 }
 
-function buildCertificateData(detail) {
-  var completedOn =
-    detail.student.lastUpdated || detail.student.createdAt || new Date().toISOString()
-
-  return {
-    studentName: detail.student.fullName,
-    section: detail.student.section,
-    title: 'Certificate of Completion',
-    achievementTitle: 'The Journey of the Data',
-    subtitle: 'Drawing Conclusions Using Measures of Central Tendency',
-    completionStatement:
-      'has successfully completed the learning quest and has demonstrated understanding of the measures of central tendency of ungrouped data.',
-    completedOn: completedOn,
-    totalScore: detail.scores.totalScore,
-    ready: detail.student.readyForCertificate,
-    teacherName: 'Teacher Name',
-    schoolName: 'School / Class Name',
-    footer: 'Generated by Kingdom of Numeria Learning Quest'
-  }
-}
-
 function getOrCreateUserState(userId) {
   return {
     progress: getOrCreateProgressRecord(userId),
@@ -1779,13 +2289,46 @@ function requireAdminUser(payload) {
   return candidate
 }
 
+function isSheetSetupWarm() {
+  if (sheetsEnsuredInExecution) {
+    return true
+  }
+
+  try {
+    var cache = CacheService.getDocumentCache()
+    return cache && cache.get(SHEET_SETUP_CACHE_KEY) === '1'
+  } catch (error) {
+    return false
+  }
+}
+
+function markSheetSetupWarm() {
+  sheetsEnsuredInExecution = true
+
+  try {
+    var cache = CacheService.getDocumentCache()
+
+    if (cache) {
+      cache.put(SHEET_SETUP_CACHE_KEY, '1', SHEET_SETUP_CACHE_TTL_SECONDS)
+    }
+  } catch (error) {
+    // Ignore cache write failures.
+  }
+}
+
 function ensureSheets() {
+  if (isSheetSetupWarm()) {
+    return
+  }
+
   ensureSheet(SHEETS.users, HEADERS.users)
   ensureUserProfiles()
   ensureSheet(SHEETS.progress, HEADERS.progress)
   ensureSheet(SHEETS.scores, HEADERS.scores)
   ensureSheet(SHEETS.responses, HEADERS.responses)
   ensureSheet(SHEETS.activityLogs, HEADERS.activityLogs)
+  ensureSheet(SHEETS.questContent, HEADERS.questContent)
+  markSheetSetupWarm()
 }
 
 function ensureUserProfiles() {
@@ -1935,6 +2478,45 @@ function getSheetRecords(sheetName, headers) {
       return record
     }, {})
   })
+}
+
+function getQuestContentRecords() {
+  return getSheetRecords(SHEETS.questContent, HEADERS.questContent)
+    .map(function (row) {
+      return {
+        questId: toTextValue(row.questId),
+        questSlug: toTextValue(row.questSlug),
+        sectionName: toTextValue(row.sectionName),
+        activityType: toTextValue(row.activityType),
+        questionId: toTextValue(row.questionId),
+        order: asNumber(row.order),
+        questionType: toTextValue(row.questionType),
+        question: toTextValue(row.question),
+        promptText: toTextValue(row.promptText),
+        possibleAnswers: toTextValue(row.possibleAnswers),
+        correctAnswer: toTextValue(row.correctAnswer),
+        explanation: toTextValue(row.explanation),
+        points: asNumber(row.points || 1),
+        required: toTextValue(row.required),
+        sourceNotes: toTextValue(row.sourceNotes),
+        inputMode: toTextValue(row.inputMode),
+        answerFormat: toTextValue(row.answerFormat)
+      }
+    })
+    .filter(function (row) {
+      return row.questId && row.questionId && row.question
+    })
+    .sort(function (left, right) {
+      if (left.questId !== right.questId) {
+        return left.questId.localeCompare(right.questId)
+      }
+
+      if (left.order !== right.order) {
+        return left.order - right.order
+      }
+
+      return left.questionId.localeCompare(right.questionId)
+    })
 }
 
 function getSheetValues(sheet) {

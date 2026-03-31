@@ -26,7 +26,8 @@ export async function signupUser(payload) {
 export async function loginUser(payload) {
   const response = await requestAction('loginUser', {
     ...payload,
-    password: payload.password || payload.passwordHash
+    password: payload.password || payload.passwordHash,
+    includeFinalSummary: payload.includeFinalSummary === true
   })
 
   return {

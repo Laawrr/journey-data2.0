@@ -9,9 +9,11 @@ import {
   deleteStudentRecord,
   getAllStudentsData,
   getSectionSummaryData,
+  getStudentSubmissionRecordsData,
   setStudentRecordStatus,
   updateStudentRecord
 } from '@/services/adminService'
+import { exportStudentSubmissionRecordsToExcel } from '@/services/adminReports'
 import { QUESTS } from '@/services/questCatalog'
 import {
   validateBirthday,
@@ -71,6 +73,7 @@ const meta = ref(null)
 const isLoading = ref(false)
 const error = ref('')
 const isSavingStudent = ref(false)
+const isExportingSubmissions = ref(false)
 const busyStudentId = ref('')
 const editorMode = ref('create')
 const isStudentModalOpen = ref(false)
@@ -94,9 +97,6 @@ const questOptions = computed(() => [
 const visiblePassed = computed(() => students.value.filter((student) => student.passed).length)
 const visibleInProgress = computed(
   () => students.value.filter((student) => student.overallStatus === 'IN_PROGRESS').length
-)
-const visibleCertificates = computed(
-  () => students.value.filter((student) => student.readyForCertificate).length
 )
 const visibleBanned = computed(
   () => students.value.filter((student) => student.accountStatus === 'BANNED').length
@@ -249,13 +249,34 @@ function openPrintableReport(student) {
   })
 }
 
-function openCertificate(student) {
-  router.push({
-    name: 'admin-certificate',
-    params: {
-      id: student.userId
+async function exportSubmissionRecords() {
+  error.value = ''
+  actionMessage.value = ''
+
+  if (!students.value.length) {
+    actionMessage.value = 'No student submissions match the current filters.'
+    return
+  }
+
+  isExportingSubmissions.value = true
+
+  try {
+    const result = await getStudentSubmissionRecordsData(authStore.user)
+    const visibleStudentIds = new Set(students.value.map((student) => student.userId))
+    const matchingRecords = (result.data || []).filter((record) => visibleStudentIds.has(record.studentId))
+
+    if (!matchingRecords.length) {
+      actionMessage.value = 'No submission records are available for the current filters.'
+      return
     }
-  })
+
+    exportStudentSubmissionRecordsToExcel(matchingRecords, 'student-submission-records')
+    actionMessage.value = `Exported ${matchingRecords.length} submission record${matchingRecords.length === 1 ? '' : 's'}.`
+  } catch (loadError) {
+    error.value = loadError.message || 'Unable to export the student submission records.'
+  } finally {
+    isExportingSubmissions.value = false
+  }
 }
 
 async function submitStudentForm() {
@@ -384,8 +405,8 @@ onBeforeUnmount(() => {
           <span class="eyebrow">Student Monitoring</span>
           <h2 class="heading-md">Teacher-ready student management</h2>
           <p class="text-soft">
-            Review live classroom counts, manage student accounts, and keep the student list easy
-            to read on both desktop and mobile.
+            Review live classroom counts, manage student accounts, and export clean submission
+            records for every student currently included by the active filters.
           </p>
           <p v-if="meta?.warning" class="error-text">{{ meta.warning }}</p>
           <p v-if="error" class="error-text">{{ error }}</p>
@@ -395,6 +416,14 @@ onBeforeUnmount(() => {
         <div class="admin-students__top-actions page-actions no-print">
           <button class="button button-primary no-print" type="button" @click="openCreateStudentModal">
             Create Student
+          </button>
+          <button
+            class="button button-secondary no-print"
+            type="button"
+            :disabled="isExportingSubmissions || isLoading"
+            @click="exportSubmissionRecords"
+          >
+            {{ isExportingSubmissions ? 'Exporting...' : 'Export Matching Submissions to Excel' }}
           </button>
           <button class="button button-secondary no-print" type="button" @click="refreshStudentWorkspace">
             {{ isLoading ? 'Refreshing...' : 'Refresh Workspace' }}
@@ -421,11 +450,6 @@ onBeforeUnmount(() => {
           tone="secondary"
         />
         <AdminStatCard
-          title="Certificate Ready"
-          :value="visibleCertificates"
-          description="Learners who can already receive a completion certificate."
-        />
-        <AdminStatCard
           title="Banned Accounts"
           :value="visibleBanned"
           description="Student accounts currently blocked from signing in."
@@ -450,7 +474,6 @@ onBeforeUnmount(() => {
       @toggle-status="toggleStudentStatus"
       @delete-student="deleteStudent"
       @print-report="openPrintableReport"
-      @open-certificate="openCertificate"
     />
 
     <div v-if="isStudentModalOpen" class="admin-students__modal" @click.self="closeStudentModal">

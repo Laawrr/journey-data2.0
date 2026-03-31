@@ -13,7 +13,11 @@ function hasStartedQuestRecord(record = {}) {
   )
 }
 
-export function hasSeenIntro(progress = null) {
+export function hasSeenIntro(progress = null, introCompleted = false) {
+  if (introCompleted) {
+    return true
+  }
+
   if (!progress?.quests) {
     return false
   }
@@ -43,7 +47,12 @@ export function sanitizeRedirectPath(path = '/dashboard') {
   return redirectPath
 }
 
-export function resolvePostAuthRoute(user = null, progress = null, redirectPath = '/dashboard') {
+export function resolvePostAuthRoute(
+  user = null,
+  progress = null,
+  redirectPath = '/dashboard',
+  introCompleted = false
+) {
   if (hasAdminAccess(user)) {
     const safeAdminRedirect = sanitizeRedirectPath(redirectPath)
     return safeAdminRedirect.startsWith('/admin') ? safeAdminRedirect : resolveDefaultRouteForUser(user)
@@ -51,7 +60,7 @@ export function resolvePostAuthRoute(user = null, progress = null, redirectPath 
 
   const safeRedirect = sanitizeRedirectPath(redirectPath)
 
-  if (hasSeenIntro(progress)) {
+  if (hasSeenIntro(progress, introCompleted)) {
     return safeRedirect
   }
 

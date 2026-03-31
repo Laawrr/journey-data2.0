@@ -267,7 +267,6 @@ function isNarrationActive(blockId) {
             class="presentation-slide__guardian-chip soft-bob"
           >
             <strong>{{ guardian.title }}</strong>
-            <span>{{ guardian.crest }}</span>
           </article>
         </div>
 
