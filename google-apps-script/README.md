@@ -2,6 +2,9 @@
 
 This folder contains a beginner-friendly Google Apps Script backend for the Vue app.
 
+For a full step-by-step spreadsheet and deployment walkthrough, see
+[`../GOOGLE_SHEETS_SETUP.md`](../GOOGLE_SHEETS_SETUP.md).
+
 ## Files
 
 - `Code.gs`: full Web App API

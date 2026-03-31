@@ -2,9 +2,10 @@
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { resolvePostAuthRoute } from '@/services/introState'
+import { UNLOCKED_DEMO_LOGIN } from '@/services/localDb'
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
-import { validateEmail, validatePassword } from '@/services/validators'
+import { validatePassword, validateRequired } from '@/services/validators'
 
 const authStore = useAuthStore()
 const progressStore = useProgressStore()
@@ -12,12 +13,12 @@ const router = useRouter()
 const route = useRoute()
 
 const form = reactive({
-  email: '',
+  identifier: '',
   password: ''
 })
 
 const errors = reactive({
-  email: '',
+  identifier: '',
   password: '',
   form: ''
 })
@@ -25,10 +26,10 @@ const errors = reactive({
 const helperText = ref('')
 
 function validateForm() {
-  errors.email = validateEmail(form.email)
+  errors.identifier = validateRequired(form.identifier, 'Username or email')
   errors.password = validatePassword(form.password)
   errors.form = ''
-  return !errors.email && !errors.password
+  return !errors.identifier && !errors.password
 }
 
 async function handleSubmit() {
@@ -64,19 +65,9 @@ async function handleSubmit() {
         <div class="stack-md">
           <h1 class="heading-xl">Enter the learning quest and continue your story.</h1>
           <p>
-            Sign in to return to The Journey of the Center of Data and continue from your latest
-            quest stage.
+            Sign in to return to The Journey of the Center of Data and continue your classroom
+            journey.
           </p>
-        </div>
-        <div class="info-grid">
-          <article class="stat-card">
-            <strong>6 Learning Stages</strong>
-            <p>Move from Quest 1 to END QUEST through one connected classroom adventure.</p>
-          </article>
-          <article class="stat-card">
-            <strong>Story-Based Flow</strong>
-            <p>Review the intro, continue your quests, and reach the final summary with ease.</p>
-          </article>
         </div>
       </aside>
 
@@ -85,15 +76,20 @@ async function handleSubmit() {
           <span class="eyebrow">Welcome Back</span>
           <h2 class="heading-lg">Login</h2>
           <p class="text-soft">
-            Use your email and password to open your dashboard and continue the lesson journey.
+            Use your username or email and password to open your dashboard.
           </p>
         </div>
 
         <form class="stack-md" @submit.prevent="handleSubmit">
           <label class="field-group">
-            <span class="field-label">Email</span>
-            <input v-model="form.email" class="field-input" type="email" autocomplete="email" />
-            <span v-if="errors.email" class="error-text">{{ errors.email }}</span>
+            <span class="field-label">Username or Email</span>
+            <input
+              v-model="form.identifier"
+              class="field-input"
+              type="text"
+              autocomplete="username"
+            />
+            <span v-if="errors.identifier" class="error-text">{{ errors.identifier }}</span>
           </label>
 
           <label class="field-group">
@@ -124,12 +120,34 @@ async function handleSubmit() {
           <strong>Teacher demo account</strong>
           <span><code>teacher@numeria.edu</code> / <code>Teacher123!</code></span>
         </div>
+
+        <div class="demo-note">
+          <strong>Student demo account with all quests unlocked</strong>
+          <span><code>{{ UNLOCKED_DEMO_LOGIN.email }}</code> / <code>{{ UNLOCKED_DEMO_LOGIN.password }}</code></span>
+        </div>
       </section>
     </div>
   </section>
 </template>
 
 <style scoped>
+.auth-shell :deep(.split-layout) {
+  align-items: stretch;
+}
+
+.hero-panel,
+.form-shell {
+  min-height: 100%;
+}
+
+.hero-panel {
+  justify-content: center;
+}
+
+.form-shell {
+  align-content: start;
+}
+
 .link-inline {
   color: var(--color-primary);
   font-weight: 800;
@@ -150,8 +168,11 @@ async function handleSubmit() {
   display: grid;
   gap: 0.35rem;
   padding: 0.95rem 1rem;
-  border-radius: var(--radius-md);
-  background: rgba(167, 210, 203, 0.2);
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(135, 76, 98, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(247, 251, 250, 0.76)),
+    rgba(167, 210, 203, 0.18);
   color: var(--color-text-soft);
   font-size: 0.92rem;
 }

@@ -15,6 +15,11 @@ import NotFoundView from '@/views/NotFoundView.vue'
 import QuestView from '@/views/QuestView.vue'
 import SignupView from '@/views/SignupView.vue'
 import SummaryView from '@/views/SummaryView.vue'
+import {
+  getQuestThreeAccessibleSceneOrder,
+  getQuestThreeSceneBySlug,
+  getQuestThreeSceneSlug
+} from '@/data/questThreeLesson'
 import { hasSeenIntro, resolvePostAuthRoute } from '@/services/introState'
 import { resolveDefaultRouteForUser } from '@/services/roles'
 import { useAuthStore } from '@/stores/auth'
@@ -68,6 +73,17 @@ const routes = [
     path: '/quests/:questId',
     name: 'quest',
     component: QuestView,
+    props: true,
+    meta: {
+      requiresAuth: true,
+      studentOnly: true
+    }
+  },
+  {
+    path: '/quests/:questId/:sceneSlug',
+    name: 'quest-scene',
+    component: QuestView,
+    props: true,
     meta: {
       requiresAuth: true,
       studentOnly: true
@@ -199,7 +215,7 @@ export function createAppRouter(pinia) {
       return resolvePostAuthRoute(authStore.user, to.fullPath)
     }
 
-    if (to.name === 'quest') {
+    if (to.name === 'quest' || to.name === 'quest-scene') {
       const questId = String(to.params.questId)
       const quest = getQuestById(questId)
 
@@ -209,6 +225,51 @@ export function createAppRouter(pinia) {
 
       if (!progressStore.isQuestUnlocked(questId)) {
         return { name: 'dashboard' }
+      }
+
+      if (questId === 'quest-3') {
+        const record = progressStore.progress.quests['quest-3']
+
+        if (to.name === 'quest') {
+          return {
+            name: 'quest-scene',
+            params: {
+              questId,
+              sceneSlug: getQuestThreeSceneSlug(1)
+            },
+            query: to.query
+          }
+        }
+
+        const requestedScene = getQuestThreeSceneBySlug(String(to.params.sceneSlug || ''))
+        const accessibleSceneOrder = getQuestThreeAccessibleSceneOrder(
+          record?.answer,
+          Boolean(record?.completed)
+        )
+
+        if (!requestedScene) {
+          return {
+            name: 'quest-scene',
+            params: {
+              questId,
+              sceneSlug: getQuestThreeSceneSlug(accessibleSceneOrder)
+            },
+            query: to.query
+          }
+        }
+
+        if (!record?.completed && requestedScene.order > accessibleSceneOrder) {
+          return {
+            name: 'quest-scene',
+            params: {
+              questId,
+              sceneSlug: getQuestThreeSceneSlug(accessibleSceneOrder)
+            },
+            query: to.query
+          }
+        }
+      } else if (to.name === 'quest-scene') {
+        return { name: 'not-found' }
       }
     }
 

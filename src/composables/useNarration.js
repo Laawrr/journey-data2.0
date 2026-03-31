@@ -2,6 +2,10 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { INTRO_AUDIO_PREFERENCE_KEYS } from '@/data/introAudio'
 import { removeValue } from '@/services/storage'
 
+export function normalizeNarrationText(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim()
+}
+
 function hasSpeechSupport() {
   return (
     typeof window !== 'undefined' &&
@@ -24,10 +28,9 @@ export function useNarration(options = {}) {
   let narrationCallbacks = {}
   let activeSpeechToken = 0
   let activeNarrationText = ''
-  let activeNarrationOptions = {}
-  let pausedNarrationText = ''
-  let estimatedCharIndex = 0
-  let narrationStartedAt = 0
+  let activeCharIndex = 0
+  let suppressPauseEvent = false
+  let suppressResumeEvent = false
 
   function persistPreference(value) {
     if (!value) {
@@ -69,7 +72,10 @@ export function useNarration(options = {}) {
     narrationCallbacks = {}
     isSpeaking.value = false
     isPaused.value = false
-    narrationStartedAt = 0
+    activeNarrationText = ''
+    activeCharIndex = 0
+    suppressPauseEvent = false
+    suppressResumeEvent = false
   }
 
   function stopSpeaking(reason = 'stop') {
@@ -78,7 +84,10 @@ export function useNarration(options = {}) {
     }
 
     const hadActiveNarration = Boolean(
-      activeUtterance || window.speechSynthesis?.speaking || window.speechSynthesis?.pending
+      activeUtterance ||
+        isPaused.value ||
+        window.speechSynthesis?.speaking ||
+        window.speechSynthesis?.pending
     )
     const callbacks = narrationCallbacks
 
@@ -98,53 +107,31 @@ export function useNarration(options = {}) {
       return false
     }
 
-    const charsPerSecond = 14 * (activeUtterance?.rate || defaultRate)
-    const elapsedSeconds = narrationStartedAt ? (performance.now() - narrationStartedAt) / 1000 : 0
-    const projectedCharIndex = Math.floor(elapsedSeconds * charsPerSecond)
-
-    estimatedCharIndex = Math.min(
-      activeNarrationText.length,
-      Math.max(estimatedCharIndex, projectedCharIndex)
-    )
-    pausedNarrationText = activeNarrationText.slice(estimatedCharIndex).trimStart()
-
     const callbacks = narrationCallbacks
-    activeSpeechToken += 1
-    window.speechSynthesis.cancel()
+    suppressPauseEvent = true
+    window.speechSynthesis.pause()
     isSpeaking.value = false
     isPaused.value = true
-    activeUtterance = null
     callbacks.onPause?.({
-      charIndex: estimatedCharIndex,
-      remainingText: pausedNarrationText
+      charIndex: activeCharIndex,
+      remainingText: activeNarrationText.slice(activeCharIndex)
     })
     return true
   }
 
   function resumeSpeaking() {
-    if (!speechSupported.value || !isPaused.value) {
+    if (!speechSupported.value || !isPaused.value || !activeUtterance) {
       return false
     }
 
-    if (!pausedNarrationText) {
-      isPaused.value = false
-      return false
-    }
-
-    const resumed = speak(pausedNarrationText, {
-      ...activeNarrationOptions,
-      onStart: () => {
-        activeNarrationOptions.onResume?.({
-          charIndex: estimatedCharIndex
-        })
-      }
+    suppressResumeEvent = true
+    window.speechSynthesis.resume()
+    isSpeaking.value = true
+    isPaused.value = false
+    narrationCallbacks.onResume?.({
+      charIndex: activeCharIndex
     })
-
-    if (resumed) {
-      isPaused.value = false
-    }
-
-    return resumed
+    return true
   }
 
   function togglePauseSpeaking() {
@@ -167,7 +154,7 @@ export function useNarration(options = {}) {
   }
 
   function speak(text, optionsOverride = {}) {
-    const cleanText = String(text || '').trim()
+    const cleanText = normalizeNarrationText(text)
 
     if (!cleanText || !speechSupported.value || !narrationEnabled.value) {
       return false
@@ -179,9 +166,9 @@ export function useNarration(options = {}) {
     activeSpeechToken += 1
     const speechToken = activeSpeechToken
     activeNarrationText = cleanText
-    activeNarrationOptions = optionsOverride
-    pausedNarrationText = ''
-    estimatedCharIndex = 0
+    activeCharIndex = 0
+    suppressPauseEvent = false
+    suppressResumeEvent = false
     narrationCallbacks = {
       onStart: optionsOverride.onStart,
       onBoundary: optionsOverride.onBoundary,
@@ -213,8 +200,10 @@ export function useNarration(options = {}) {
 
       isSpeaking.value = true
       isPaused.value = false
-      narrationStartedAt = performance.now()
-      narrationCallbacks.onStart?.()
+      activeCharIndex = 0
+      narrationCallbacks.onStart?.({
+        charIndex: 0
+      })
     }
 
     utterance.onboundary = (event) => {
@@ -222,20 +211,53 @@ export function useNarration(options = {}) {
         return
       }
 
-      estimatedCharIndex = Math.max(estimatedCharIndex, event?.charIndex ?? 0)
+      activeCharIndex = Math.max(activeCharIndex, event?.charIndex ?? 0)
       narrationCallbacks.onBoundary?.(event)
     }
 
-    utterance.onpause = () => {
+    utterance.onpause = (event) => {
       if (speechToken !== activeSpeechToken) {
         return
       }
+
+      isSpeaking.value = false
+      isPaused.value = true
+
+      if (typeof event?.charIndex === 'number') {
+        activeCharIndex = Math.max(activeCharIndex, event.charIndex)
+      }
+
+      if (suppressPauseEvent) {
+        suppressPauseEvent = false
+        return
+      }
+
+      narrationCallbacks.onPause?.({
+        charIndex: activeCharIndex,
+        remainingText: activeNarrationText.slice(activeCharIndex)
+      })
     }
 
-    utterance.onresume = () => {
+    utterance.onresume = (event) => {
       if (speechToken !== activeSpeechToken) {
         return
       }
+
+      isSpeaking.value = true
+      isPaused.value = false
+
+      if (typeof event?.charIndex === 'number') {
+        activeCharIndex = Math.max(activeCharIndex, event.charIndex)
+      }
+
+      if (suppressResumeEvent) {
+        suppressResumeEvent = false
+        return
+      }
+
+      narrationCallbacks.onResume?.({
+        charIndex: activeCharIndex
+      })
     }
 
     utterance.onend = () => {
@@ -244,11 +266,11 @@ export function useNarration(options = {}) {
       }
 
       const callbacks = narrationCallbacks
-      activeNarrationText = ''
-      pausedNarrationText = ''
-      estimatedCharIndex = 0
+      const completedCharIndex = activeNarrationText.length
       clearNarrationState()
-      callbacks.onEnd?.()
+      callbacks.onEnd?.({
+        charIndex: completedCharIndex
+      })
     }
 
     utterance.onerror = (event) => {
@@ -257,9 +279,6 @@ export function useNarration(options = {}) {
       }
 
       const callbacks = narrationCallbacks
-      activeNarrationText = ''
-      pausedNarrationText = ''
-      estimatedCharIndex = 0
       clearNarrationState()
       callbacks.onError?.(event)
     }
@@ -285,8 +304,6 @@ export function useNarration(options = {}) {
 
   onBeforeUnmount(() => {
     stopSpeaking('cleanup')
-    activeNarrationText = ''
-    pausedNarrationText = ''
     window.speechSynthesis?.removeEventListener?.('voiceschanged', syncVoices)
   })
 

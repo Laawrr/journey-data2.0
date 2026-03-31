@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="page-grid">
     <section class="page-card section-card stack-md">
-      <div class="admin-leaderboard__top">
+      <div class="admin-leaderboard__top page-head">
         <div class="stack-sm">
           <span class="eyebrow">Leaderboard</span>
           <h2 class="heading-md">Rank learners by score and completion</h2>

@@ -7,6 +7,7 @@ const PROGRESS_FIELD_MAP = {
   'quest-3': 'quest3Status',
   'quest-4': 'quest4Status',
   'quest-5': 'quest5Status',
+  'quest-6': 'quest6Status',
   'end-quest': 'endQuestStatus'
 }
 
@@ -14,7 +15,8 @@ const SCORE_FIELD_MAP = {
   'quest-1': 'quest1Score',
   'quest-2': 'quest2Score',
   'quest-4': 'quest4Score',
-  'quest-5': 'quest5Score'
+  'quest-5': 'quest5Score',
+  'quest-6': 'quest6Score'
 }
 
 function resolveUserId(user = {}) {
@@ -68,6 +70,7 @@ function buildProgressSheetPayload(user, progress) {
     quest3Status: toSheetStatus(progress, 'quest-3'),
     quest4Status: toSheetStatus(progress, 'quest-4'),
     quest5Status: toSheetStatus(progress, 'quest-5'),
+    quest6Status: toSheetStatus(progress, 'quest-6'),
     endQuestStatus: toSheetStatus(progress, 'end-quest'),
     overallStatus: progress?.overallStatus || 'NOT_STARTED',
     currentQuest: deriveCurrentQuest(progress),
@@ -85,6 +88,7 @@ function buildScoresSheetPayload(user, progress) {
     quest2Score: scores.quest2Score || 0,
     quest4Score: scores.quest4Score || 0,
     quest5Score: scores.quest5Score || 0,
+    quest6Score: scores.quest6Score || 0,
     totalScore: scores.totalScore || 0,
     passed: scores.passed ? 'YES' : 'NO',
     lastUpdated: scores.lastUpdated || progress?.lastUpdatedAt || new Date().toISOString()
@@ -99,9 +103,19 @@ function toResponseRows(quest, savedAnswer) {
   if (quest.id === 'quest-3') {
     return [
       {
-        questionKey: 'discussionComplete',
-        question: 'Discussion completion',
-        answer: 'Discussion quest completed.'
+        questionKey: 'scenesRead',
+        question: 'Scenes read',
+        answer: `${savedAnswer.scenesRead || savedAnswer.currentScene || 0}/3`
+      },
+      {
+        questionKey: 'lessonRead',
+        question: 'Lesson completion',
+        answer: savedAnswer.lessonRead ? 'Discussion quest completed.' : 'Lesson not finished yet.'
+      },
+      {
+        questionKey: 'finalHall',
+        question: 'Final scene reached',
+        answer: savedAnswer.finalHall || 'Not finished yet.'
       }
     ]
   }

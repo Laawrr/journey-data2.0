@@ -15,6 +15,7 @@ function getStatusForQuest(questId) {
     'quest-3': 'quest3Status',
     'quest-4': 'quest4Status',
     'quest-5': 'quest5Status',
+    'quest-6': 'quest6Status',
     'end-quest': 'endQuestStatus'
   }
 
@@ -45,7 +46,9 @@ function getStatusForQuest(questId) {
   padding: 1rem;
   border-radius: var(--radius-lg);
   border: 1px solid rgba(135, 76, 98, 0.1);
-  background: rgba(255, 255, 255, 0.75);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(247, 251, 250, 0.8)),
+    rgba(255, 255, 255, 0.76);
 }
 
 .student-progress-panel__status {

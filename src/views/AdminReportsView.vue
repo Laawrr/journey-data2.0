@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="page-grid">
     <section class="page-card section-card stack-md">
-      <div class="admin-reports__top">
+      <div class="admin-reports__top page-head">
         <div class="stack-sm">
           <span class="eyebrow">Printable Reports</span>
           <h2 class="heading-md">{{ reportTitle }}</h2>
@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
           <p v-if="error" class="error-text">{{ error }}</p>
         </div>
 
-        <div class="admin-reports__actions no-print">
+        <div class="admin-reports__actions page-actions no-print">
           <button class="button button-secondary" type="button" @click="loadReportsData">
             {{ isLoading ? 'Refreshing...' : 'Refresh Data' }}
           </button>
@@ -198,36 +198,38 @@ onBeforeUnmount(() => {
         </p>
       </div>
 
-      <div class="admin-reports__table">
-        <table v-if="filteredStudents.length">
-          <thead>
-            <tr>
-              <th>Student Name</th>
-              <th>Section</th>
-              <th>Status</th>
-              <th>Total Score</th>
-              <th>Current Quest</th>
-              <th>Passed</th>
-              <th>Certificate Ready</th>
-              <th>Last Updated</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="student in filteredStudents" :key="student.userId">
-              <td>{{ student.fullName }}</td>
-              <td>{{ student.section }}</td>
-              <td>{{ student.overallStatus }}</td>
-              <td>{{ student.totalScore }}</td>
-              <td>{{ student.currentQuestLabel }}</td>
-              <td>{{ student.passed ? 'Yes' : 'No' }}</td>
-              <td>{{ student.readyForCertificate ? 'Yes' : 'No' }}</td>
-              <td>{{ student.lastUpdated ? new Date(student.lastUpdated).toLocaleString() : 'No activity yet' }}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <p v-else class="text-soft">No student rows match the current report filters.</p>
+      <div v-if="filteredStudents.length" class="admin-reports__table data-table-shell">
+        <div class="data-table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Student Name</th>
+                <th>Section</th>
+                <th>Status</th>
+                <th>Total Score</th>
+                <th>Current Quest</th>
+                <th>Passed</th>
+                <th>Certificate Ready</th>
+                <th>Last Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="student in filteredStudents" :key="student.userId">
+                <td>{{ student.fullName }}</td>
+                <td>{{ student.section }}</td>
+                <td>{{ student.overallStatus }}</td>
+                <td>{{ student.totalScore }}</td>
+                <td>{{ student.currentQuestLabel }}</td>
+                <td>{{ student.passed ? 'Yes' : 'No' }}</td>
+                <td>{{ student.readyForCertificate ? 'Yes' : 'No' }}</td>
+                <td>{{ student.lastUpdated ? new Date(student.lastUpdated).toLocaleString() : 'No activity yet' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      <p v-else class="text-soft">No student rows match the current report filters.</p>
     </section>
   </section>
 </template>
@@ -249,27 +251,6 @@ onBeforeUnmount(() => {
 }
 
 .admin-reports__table {
-  overflow-x: auto;
-}
-
-.admin-reports__table table {
-  width: 100%;
-  min-width: 860px;
-  border-collapse: collapse;
-}
-
-.admin-reports__table th,
-.admin-reports__table td {
-  padding: 0.85rem;
-  border-bottom: 1px solid rgba(135, 76, 98, 0.08);
-  text-align: left;
-  vertical-align: top;
-}
-
-.admin-reports__table th {
-  color: var(--color-primary);
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  min-width: 0;
 }
 </style>

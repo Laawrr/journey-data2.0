@@ -1,7 +1,7 @@
 <script setup>
+import QuestLabelCapsule from './QuestLabelCapsule.vue'
+import QuestMetaBadges from './QuestMetaBadges.vue'
 import LockedOverlay from './LockedOverlay.vue'
-import ProgressBar from './ProgressBar.vue'
-import StatusBadge from './StatusBadge.vue'
 
 defineProps({
   quest: {
@@ -13,6 +13,10 @@ defineProps({
     required: true
   },
   progressValue: {
+    type: Number,
+    default: 0
+  },
+  attempts: {
     type: Number,
     default: 0
   },
@@ -37,21 +41,30 @@ const emit = defineEmits(['open'])
       'quest-card--ending': quest.type === 'ending'
     }"
   >
-    <div class="quest-card__top">
-      <span class="quest-card__order">
-        {{ quest.type === 'ending' ? 'END QUEST' : `Quest ${quest.order}` }}
-      </span>
-      <StatusBadge :status="status" />
-    </div>
+    <div class="quest-card__body">
+      <QuestLabelCapsule
+        :label="quest.type === 'ending' ? 'END QUEST' : `Quest ${quest.order}`"
+        :tone="quest.type === 'ending' ? 'ending' : 'default'"
+      />
 
-    <div class="stack-md">
-      <div class="stack-sm">
-        <h3 class="heading-md">{{ quest.title }}</h3>
-        <p class="text-soft">{{ quest.description }}</p>
+      <div class="stack-sm quest-card__copy">
+        <h3 class="quest-card__title">{{ quest.title }}</h3>
+        <p class="quest-card__description">{{ quest.description }}</p>
       </div>
 
-      <ProgressBar :value="progressValue" label="Quest progress" />
+      <div v-if="quest.cardImage" class="quest-card__art">
+        <img class="quest-card__image" :src="quest.cardImage" :alt="quest.title" />
+      </div>
     </div>
+
+    <QuestMetaBadges
+      class="quest-card__meta"
+      :status="status"
+      :attempts="attempts"
+      :progress-value="progressValue"
+      :tone="quest.type === 'ending' ? 'ending' : 'default'"
+      compact
+    />
 
     <button class="button button-primary quest-card__button" type="button" :disabled="locked" @click="emit('open')">
       {{ actionLabel }}
@@ -65,14 +78,15 @@ const emit = defineEmits(['open'])
 .quest-card {
   position: relative;
   display: grid;
-  gap: 1.2rem;
-  padding: 1.35rem;
-  min-height: 320px;
+  gap: 1.1rem;
+  min-height: 440px;
+  padding: clamp(1.35rem, 2.5vw, 1.7rem);
   border: 1px solid rgba(135, 76, 98, 0.12);
-  border-radius: var(--radius-xl);
+  border-radius: clamp(28px, 4vw, 34px);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(247, 251, 250, 0.78)),
-    linear-gradient(135deg, rgba(167, 210, 203, 0.2), transparent);
+    radial-gradient(circle at top right, rgba(242, 211, 136, 0.18), transparent 30%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(247, 251, 250, 0.86)),
+    rgba(255, 255, 255, 0.78);
   box-shadow: var(--shadow-card);
   transition:
     transform var(--transition-base),
@@ -90,23 +104,9 @@ const emit = defineEmits(['open'])
 
 .quest-card--ending {
   background:
-    radial-gradient(circle at top right, rgba(242, 211, 136, 0.48), transparent 30%),
-    linear-gradient(180deg, rgba(135, 76, 98, 0.92), rgba(122, 67, 88, 0.88));
+    radial-gradient(circle at top right, rgba(242, 211, 136, 0.4), transparent 28%),
+    linear-gradient(180deg, rgba(135, 76, 98, 0.96), rgba(118, 64, 84, 0.92));
   color: #fff8fb;
-}
-
-.quest-card--ending .text-soft,
-.quest-card--ending .quest-card__order {
-  color: #fff1f6;
-}
-
-.quest-card--ending :deep(.progress-head),
-.quest-card--ending :deep(.progress-head strong) {
-  color: #fff7f3;
-}
-
-.quest-card--ending :deep(.progress-track) {
-  background: rgba(255, 255, 255, 0.18);
 }
 
 .quest-card--ending .quest-card__button {
@@ -115,23 +115,60 @@ const emit = defineEmits(['open'])
   box-shadow: 0 12px 24px rgba(242, 211, 136, 0.22);
 }
 
-.quest-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+.quest-card__body {
+  display: grid;
+  align-content: start;
+  gap: 1.1rem;
 }
 
-.quest-card__order {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 800;
-  color: var(--color-primary);
+.quest-card__art {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: calc(var(--radius-lg) - 4px);
+  border: 1px solid rgba(135, 76, 98, 0.08);
+  background:
+    radial-gradient(circle at top center, rgba(242, 211, 136, 0.2), transparent 58%),
+    rgba(255, 255, 255, 0.42);
+}
+
+.quest-card__copy {
+  min-width: 0;
+}
+
+.quest-card__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.quest-card__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: clamp(1.45rem, 2.4vw, 1.95rem);
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.quest-card__description {
+  margin: 0;
+  max-width: none;
+  color: var(--color-text-soft);
+  line-height: 1.7;
+}
+
+.quest-card--ending .quest-card__title,
+.quest-card--ending .quest-card__description {
+  color: #fff7fb;
+}
+
+.quest-card__meta {
+  margin-top: auto;
 }
 
 .quest-card__button {
   width: 100%;
-  margin-top: auto;
 }
 </style>

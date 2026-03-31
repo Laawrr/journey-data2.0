@@ -27,22 +27,25 @@ function updateField(field, value) {
 <template>
   <section class="page-card student-filters">
     <div class="student-filters__grid">
-      <label class="field-group">
-        <span class="field-label">Search</span>
-        <input
-          :value="modelValue.search"
-          class="field-input"
-          type="text"
-          placeholder="Name, email, or section"
-          @input="updateField('search', $event.target.value)"
-        />
+      <label class="field-group student-filters__search">
+        <span class="student-filters__label-chip">Search</span>
+        <div class="student-filters__search-box">
+          <span class="student-filters__search-icon">Search</span>
+          <input
+            :value="modelValue.search"
+            class="field-input student-filters__input student-filters__input--search"
+            type="text"
+            placeholder="Search by name, username, email, or section"
+            @input="updateField('search', $event.target.value)"
+          />
+        </div>
       </label>
 
-      <label class="field-group">
-        <span class="field-label">Section</span>
+      <label class="field-group student-filters__control">
+        <span class="student-filters__label-chip">Section</span>
         <select
           :value="modelValue.section"
-          class="field-input"
+          class="field-input student-filters__input"
           @change="updateField('section', $event.target.value)"
         >
           <option value="">All Sections</option>
@@ -50,11 +53,24 @@ function updateField(field, value) {
         </select>
       </label>
 
-      <label class="field-group">
-        <span class="field-label">Status</span>
+      <label class="field-group student-filters__control">
+        <span class="student-filters__label-chip">Account</span>
+        <select
+          :value="modelValue.accountStatus"
+          class="field-input student-filters__input"
+          @change="updateField('accountStatus', $event.target.value)"
+        >
+          <option value="">All Accounts</option>
+          <option value="ACTIVE">Active</option>
+          <option value="BANNED">Banned</option>
+        </select>
+      </label>
+
+      <label class="field-group student-filters__control">
+        <span class="student-filters__label-chip">Status</span>
         <select
           :value="modelValue.status"
-          class="field-input"
+          class="field-input student-filters__input"
           @change="updateField('status', $event.target.value)"
         >
           <option value="">All Statuses</option>
@@ -64,11 +80,11 @@ function updateField(field, value) {
         </select>
       </label>
 
-      <label class="field-group">
-        <span class="field-label">Current Quest</span>
+      <label class="field-group student-filters__control">
+        <span class="student-filters__label-chip">Quest</span>
         <select
           :value="modelValue.currentQuest"
-          class="field-input"
+          class="field-input student-filters__input"
           @change="updateField('currentQuest', $event.target.value)"
         >
           <option value="">All Quests</option>
@@ -78,11 +94,11 @@ function updateField(field, value) {
         </select>
       </label>
 
-      <label class="field-group">
-        <span class="field-label">Passed</span>
+      <label class="field-group student-filters__control">
+        <span class="student-filters__label-chip">Passed</span>
         <select
           :value="modelValue.passed"
-          class="field-input"
+          class="field-input student-filters__input"
           @change="updateField('passed', $event.target.value)"
         >
           <option value="">All</option>
@@ -91,11 +107,11 @@ function updateField(field, value) {
         </select>
       </label>
 
-      <label class="field-group">
-        <span class="field-label">Sort By</span>
+      <label class="field-group student-filters__control">
+        <span class="student-filters__label-chip">Sort</span>
         <select
           :value="modelValue.sortBy"
-          class="field-input"
+          class="field-input student-filters__input"
           @change="updateField('sortBy', $event.target.value)"
         >
           <option value="name">Name</option>
@@ -106,11 +122,11 @@ function updateField(field, value) {
         </select>
       </label>
 
-      <label class="field-group">
-        <span class="field-label">Direction</span>
+      <label class="field-group student-filters__control">
+        <span class="student-filters__label-chip">Direction</span>
         <select
           :value="modelValue.sortDirection"
-          class="field-input"
+          class="field-input student-filters__input"
           @change="updateField('sortDirection', $event.target.value)"
         >
           <option value="asc">Ascending</option>
@@ -127,19 +143,140 @@ function updateField(field, value) {
 
 <style scoped>
 .student-filters {
-  display: grid;
-  gap: 1rem;
-  padding: 1.2rem;
+  display: flex;
+  gap: 0.85rem;
+  align-items: end;
+  flex-wrap: wrap;
+  padding: 1.15rem;
+  border: 1px solid rgba(135, 76, 98, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(247, 251, 250, 0.94)),
+    radial-gradient(circle at top left, rgba(242, 211, 136, 0.12), transparent 38%);
 }
 
 .student-filters__grid {
+  flex: 1 1 960px;
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.85rem;
+  grid-template-columns: repeat(4, minmax(180px, 1fr));
 }
 
 .student-filters__actions {
   display: flex;
+  flex: 0 0 auto;
   justify-content: flex-end;
+  align-self: end;
+}
+
+.student-filters__search {
+  grid-column: 1 / -1;
+}
+
+.student-filters__control,
+.student-filters__search {
+  gap: 0.45rem;
+}
+
+.student-filters__label-chip {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 1.9rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(242, 211, 136, 0.22);
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.student-filters__search-box {
+  position: relative;
+}
+
+.student-filters__search-icon {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  transform: translateY(-50%);
+  width: 1rem;
+  overflow: hidden;
+  color: transparent;
+}
+
+.student-filters__search-icon::before,
+.student-filters__search-icon::after {
+  content: '';
+  position: absolute;
+  display: block;
+}
+
+.student-filters__search-icon::before {
+  inset: 0.05rem auto auto 0;
+  width: 0.72rem;
+  height: 0.72rem;
+  border: 2px solid rgba(88, 114, 109, 0.72);
+  border-radius: 50%;
+}
+
+.student-filters__search-icon::after {
+  right: 0.02rem;
+  bottom: 0.02rem;
+  width: 0.42rem;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(88, 114, 109, 0.72);
+  transform: rotate(45deg);
+  transform-origin: right center;
+}
+
+.student-filters__input {
+  min-height: 52px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.student-filters__input--search {
+  padding-left: 2.9rem;
+}
+
+@media (max-width: 1180px) {
+  .student-filters__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .student-filters__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .student-filters__search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .student-filters {
+    align-items: stretch;
+  }
+
+  .student-filters__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .student-filters__search {
+    grid-column: span 1;
+  }
+
+  .student-filters__actions {
+    width: 100%;
+  }
+
+  .student-filters__actions .button {
+    width: 100%;
+  }
 }
 </style>

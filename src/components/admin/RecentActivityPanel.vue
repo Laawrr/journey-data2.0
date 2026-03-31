@@ -47,9 +47,11 @@ defineProps({
 }
 
 .recent-activity-panel__list article {
-  padding: 0.9rem 1rem;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.68);
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(247, 251, 250, 0.8)),
+    rgba(255, 255, 255, 0.7);
   border: 1px solid rgba(135, 76, 98, 0.08);
 }
 

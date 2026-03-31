@@ -7,7 +7,19 @@ var SHEETS = {
 }
 
 var HEADERS = {
-  users: ['userId', 'fullName', 'email', 'password', 'section', 'role', 'createdAt'],
+  users: [
+    'userId',
+    'fullName',
+    'username',
+    'email',
+    'birthday',
+    'password',
+    'section',
+    'role',
+    'accountStatus',
+    'createdAt',
+    'updatedAt'
+  ],
   progress: [
     'userId',
     'quest1Status',
@@ -15,6 +27,7 @@ var HEADERS = {
     'quest3Status',
     'quest4Status',
     'quest5Status',
+    'quest6Status',
     'endQuestStatus',
     'overallStatus',
     'currentQuest',
@@ -26,6 +39,7 @@ var HEADERS = {
     'quest2Score',
     'quest4Score',
     'quest5Score',
+    'quest6Score',
     'totalScore',
     'passed',
     'lastUpdated'
@@ -60,6 +74,11 @@ var QUEST_CONFIG = {
     progressField: 'quest5Status',
     scoreField: 'quest5Score'
   },
+  'quest-6': {
+    title: 'THE ROYAL TRIAL',
+    progressField: 'quest6Status',
+    scoreField: 'quest6Score'
+  },
   'end-quest': {
     title: 'END QUEST',
     progressField: 'endQuestStatus',
@@ -67,7 +86,7 @@ var QUEST_CONFIG = {
   }
 }
 
-var QUEST_SEQUENCE = ['quest-1', 'quest-2', 'quest-3', 'quest-4', 'quest-5', 'end-quest']
+var QUEST_SEQUENCE = ['quest-1', 'quest-2', 'quest-3', 'quest-4', 'quest-5', 'quest-6', 'end-quest']
 var STUDENT_ROLE = 'student'
 var ADMIN_ROLES = {
   teacher: true,
@@ -75,11 +94,14 @@ var ADMIN_ROLES = {
 }
 var DEMO_TEACHER_ACCOUNT = {
   fullName: 'Professor Numeria',
+  username: 'profnumeria',
   email: 'teacher@numeria.edu',
+  birthday: '1985-01-01',
   password:
     '3641c3aac9354aa4b8ac3b3677d7b1a358c535aaafe160ce0821c8f89baa7f03',
   section: 'Faculty',
-  role: 'teacher'
+  role: 'teacher',
+  accountStatus: 'ACTIVE'
 }
 
 function doGet() {
@@ -105,7 +127,11 @@ function doGet() {
       'getStudentResponses',
       'generateStudentReportData',
       'getPassedStudents',
-      'getCertificateData'
+      'getCertificateData',
+      'createStudent',
+      'updateStudent',
+      'setStudentAccountStatus',
+      'deleteStudent'
     ],
     sheets: HEADERS
   })
@@ -157,6 +183,14 @@ function doPost(e) {
         return jsonResponse(getPassedStudents(payload))
       case 'getCertificateData':
         return jsonResponse(getCertificateData(payload))
+      case 'createStudent':
+        return jsonResponse(createStudent(payload))
+      case 'updateStudent':
+        return jsonResponse(updateStudent(payload))
+      case 'setStudentAccountStatus':
+        return jsonResponse(setStudentAccountStatus(payload))
+      case 'deleteStudent':
+        return jsonResponse(deleteStudent(payload))
       default:
         throw new Error('Unknown action: ' + action)
     }
@@ -171,16 +205,22 @@ function doPost(e) {
 function signupUser(payload) {
   return withDocumentLock(function () {
     var fullName = String(payload.fullName || '').trim()
+    var username = normalizeUsername(payload.username)
     var email = normalizeEmail(payload.email)
+    var birthday = String(payload.birthday || '').trim()
     var password = String(payload.password || payload.passwordHash || '').trim()
     var section = String(payload.section || '').trim()
 
-    if (!fullName || !email || !password) {
-      throw new Error('Full name, email, and password are required.')
+    if (!fullName || !username || !email || !birthday || !password || !section) {
+      throw new Error('Full name, username, email, birthday, section, and password are required.')
     }
 
     if (findUserByEmail(email)) {
       throw new Error('An account with that email already exists.')
+    }
+
+    if (findUserByUsername(username)) {
+      throw new Error('That username is already taken.')
     }
 
     var userId = Utilities.getUuid()
@@ -188,11 +228,15 @@ function signupUser(payload) {
     var userRecord = {
       userId: userId,
       fullName: fullName,
+      username: username,
       email: email,
+      birthday: birthday,
       password: password,
       section: section,
       role: STUDENT_ROLE,
-      createdAt: createdAt
+      accountStatus: 'ACTIVE',
+      createdAt: createdAt,
+      updatedAt: createdAt
     }
 
     appendRecord(SHEETS.users, HEADERS.users, userRecord)
@@ -210,17 +254,23 @@ function signupUser(payload) {
 }
 
 function loginUser(payload) {
-  var email = normalizeEmail(payload.email)
+  var identifier = String(payload.identifier || payload.username || payload.email || '').trim()
+  var email = normalizeEmail(payload.email || identifier)
+  var username = normalizeUsername(payload.username || identifier)
   var password = String(payload.password || payload.passwordHash || '').trim()
 
-  if (!email || !password) {
-    throw new Error('Email and password are required.')
+  if (!identifier || !password) {
+    throw new Error('Username or email and password are required.')
   }
 
-  var userRecord = findUserByEmail(email)
+  var userRecord = identifier.indexOf('@') !== -1 ? findUserByEmail(email) : findUserByUsername(username)
+
+  if (userRecord && String(userRecord.accountStatus || 'ACTIVE').toUpperCase() === 'BANNED') {
+    throw new Error('This account has been banned by the teacher.')
+  }
 
   if (!userRecord || String(userRecord.password || '') !== password) {
-    throw new Error('Incorrect email or password.')
+    throw new Error('Incorrect username/email or password.')
   }
 
   logActivity('login', userRecord.userId, userRecord.fullName, userRecord.email, 'User login successful.')
@@ -519,6 +569,176 @@ function getCertificateData(payload) {
   }
 }
 
+function createStudent(payload) {
+  requireAdminUser(payload)
+
+  return withDocumentLock(function () {
+    var fullName = String(payload.fullName || '').trim()
+    var username = normalizeUsername(payload.username)
+    var email = normalizeEmail(payload.email)
+    var birthday = String(payload.birthday || '').trim()
+    var password = String(payload.passwordHash || payload.password || '').trim()
+    var section = String(payload.section || '').trim()
+    var accountStatus = normalizeAccountStatus(payload.accountStatus)
+
+    if (!fullName || !username || !email || !birthday || !password || !section) {
+      throw new Error('Full name, username, email, birthday, section, and password are required.')
+    }
+
+    if (findUserByEmail(email)) {
+      throw new Error('An account with that email already exists.')
+    }
+
+    if (findUserByUsername(username)) {
+      throw new Error('That username is already taken.')
+    }
+
+    var userId = Utilities.getUuid()
+    var createdAt = new Date().toISOString()
+    var userRecord = {
+      userId: userId,
+      fullName: fullName,
+      username: username,
+      email: email,
+      birthday: birthday,
+      password: password,
+      section: section,
+      role: STUDENT_ROLE,
+      accountStatus: accountStatus,
+      createdAt: createdAt,
+      updatedAt: createdAt
+    }
+
+    appendRecord(SHEETS.users, HEADERS.users, userRecord)
+    upsertByField(SHEETS.progress, HEADERS.progress, 'userId', userId, buildDefaultProgressRow(userId))
+    upsertByField(SHEETS.scores, HEADERS.scores, 'userId', userId, buildDefaultScoreRow(userId))
+    logActivity('student_created', userId, fullName, 'Users', 'Student account created by teacher.')
+
+    return {
+      success: true,
+      student: buildUserResponse(userRecord),
+      updatedAt: createdAt
+    }
+  })
+}
+
+function updateStudent(payload) {
+  requireAdminUser(payload)
+
+  return withDocumentLock(function () {
+    var userId = String(payload.targetUserId || '').trim()
+    var userRecord = findRecordByField(SHEETS.users, HEADERS.users, 'userId', userId)
+
+    if (!userRecord || normalizeRole(userRecord.role) !== STUDENT_ROLE) {
+      throw new Error('Student record not found.')
+    }
+
+    var nextEmail = normalizeEmail(payload.email || userRecord.email)
+    var nextUsername = normalizeUsername(payload.username || userRecord.username)
+    var conflictingEmailUser = findUserByEmail(nextEmail)
+    var conflictingUsernameUser = findUserByUsername(nextUsername)
+
+    if (conflictingEmailUser && String(conflictingEmailUser.userId || '') !== userId) {
+      throw new Error('An account with that email already exists.')
+    }
+
+    if (conflictingUsernameUser && String(conflictingUsernameUser.userId || '') !== userId) {
+      throw new Error('That username is already taken.')
+    }
+
+    var updatedStudent = {
+      userId: userRecord.userId,
+      fullName: String(payload.fullName || userRecord.fullName || '').trim(),
+      username: nextUsername,
+      email: nextEmail,
+      birthday: String(payload.birthday || userRecord.birthday || '').trim(),
+      password: String(payload.passwordHash || userRecord.password || '').trim(),
+      section: String(payload.section || userRecord.section || '').trim(),
+      role: STUDENT_ROLE,
+      accountStatus: normalizeAccountStatus(payload.accountStatus || userRecord.accountStatus),
+      createdAt: userRecord.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }
+
+    upsertByField(SHEETS.users, HEADERS.users, 'userId', userId, updatedStudent)
+    logActivity('student_updated', userId, updatedStudent.fullName, 'Users', 'Student account updated by teacher.')
+
+    return {
+      success: true,
+      student: buildUserResponse(updatedStudent),
+      updatedAt: updatedStudent.updatedAt
+    }
+  })
+}
+
+function setStudentAccountStatus(payload) {
+  requireAdminUser(payload)
+
+  return withDocumentLock(function () {
+    var userId = String(payload.targetUserId || '').trim()
+    var userRecord = findRecordByField(SHEETS.users, HEADERS.users, 'userId', userId)
+
+    if (!userRecord || normalizeRole(userRecord.role) !== STUDENT_ROLE) {
+      throw new Error('Student record not found.')
+    }
+
+    var nextStatus = normalizeAccountStatus(payload.accountStatus)
+    var updatedStudent = {
+      userId: userRecord.userId,
+      fullName: userRecord.fullName || '',
+      username: normalizeUsername(userRecord.username),
+      email: normalizeEmail(userRecord.email),
+      birthday: userRecord.birthday || '',
+      password: userRecord.password || '',
+      section: userRecord.section || '',
+      role: STUDENT_ROLE,
+      accountStatus: nextStatus,
+      createdAt: userRecord.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }
+
+    upsertByField(SHEETS.users, HEADERS.users, 'userId', userId, updatedStudent)
+    logActivity(
+      nextStatus === 'BANNED' ? 'student_banned' : 'student_unbanned',
+      userId,
+      updatedStudent.fullName,
+      'Users',
+      nextStatus === 'BANNED' ? 'Student login access blocked.' : 'Student login access restored.'
+    )
+
+    return {
+      success: true,
+      student: buildUserResponse(updatedStudent),
+      updatedAt: updatedStudent.updatedAt
+    }
+  })
+}
+
+function deleteStudent(payload) {
+  requireAdminUser(payload)
+
+  return withDocumentLock(function () {
+    var userId = String(payload.targetUserId || '').trim()
+    var userRecord = findRecordByField(SHEETS.users, HEADERS.users, 'userId', userId)
+
+    if (!userRecord || normalizeRole(userRecord.role) !== STUDENT_ROLE) {
+      throw new Error('Student record not found.')
+    }
+
+    deleteRecordsByField(SHEETS.users, HEADERS.users, 'userId', userId)
+    deleteRecordsByField(SHEETS.progress, HEADERS.progress, 'userId', userId)
+    deleteRecordsByField(SHEETS.scores, HEADERS.scores, 'userId', userId)
+    deleteRecordsByField(SHEETS.responses, HEADERS.responses, 'userId', userId)
+    deleteRecordsByField(SHEETS.activityLogs, HEADERS.activityLogs, 'userId', userId)
+
+    return {
+      success: true,
+      student: buildUserResponse(userRecord),
+      updatedAt: new Date().toISOString()
+    }
+  })
+}
+
 function buildAllStudentSnapshots() {
   return buildStudentDataset().map(function (record) {
     return buildStudentSnapshot(record.user, record.progress, record.scores, record.responses)
@@ -581,10 +801,14 @@ function buildStudentSnapshot(userRecord, progressRecord, scoreRecord, responseR
     userId: normalizedUser.userId,
     id: normalizedUser.userId,
     fullName: normalizedUser.fullName,
+    username: normalizedUser.username,
     email: normalizedUser.email,
+    birthday: normalizedUser.birthday,
     section: normalizedUser.section || 'Unassigned',
+    accountStatus: normalizedUser.accountStatus,
     role: normalizedUser.role,
     createdAt: normalizedUser.createdAt || '',
+    updatedAt: normalizedUser.updatedAt || normalizedUser.createdAt || '',
     currentQuest: currentQuest,
     currentQuestLabel: getCurrentQuestLabel(currentQuest),
     overallStatus: String(progressRecord.overallStatus || 'NOT_STARTED'),
@@ -616,6 +840,7 @@ function buildStudentDetail(userRecord, progressRecord, scoreRecord, responseRow
       quest3Status: String(progressRecord.quest3Status || 'Locked'),
       quest4Status: String(progressRecord.quest4Status || 'Locked'),
       quest5Status: String(progressRecord.quest5Status || 'Locked'),
+      quest6Status: String(progressRecord.quest6Status || 'Locked'),
       endQuestStatus: String(progressRecord.endQuestStatus || 'Locked'),
       overallStatus: String(progressRecord.overallStatus || 'NOT_STARTED'),
       currentQuest: String(progressRecord.currentQuest || ''),
@@ -627,6 +852,7 @@ function buildStudentDetail(userRecord, progressRecord, scoreRecord, responseRow
       quest2Score: asNumber(scoreRecord.quest2Score),
       quest4Score: asNumber(scoreRecord.quest4Score),
       quest5Score: asNumber(scoreRecord.quest5Score),
+      quest6Score: asNumber(scoreRecord.quest6Score),
       totalScore: asNumber(scoreRecord.totalScore),
       passed: String(scoreRecord.passed || 'NO') === 'YES',
       lastUpdated: scoreRecord.lastUpdated || ''
@@ -774,6 +1000,12 @@ function buildAdminSummary(students) {
 
   return {
     totalStudents: students.length,
+    activeStudents: students.filter(function (student) {
+      return student.accountStatus !== 'BANNED'
+    }).length,
+    bannedStudents: students.filter(function (student) {
+      return student.accountStatus === 'BANNED'
+    }).length,
     passedStudents: students.filter(function (student) {
       return student.passed
     }).length,
@@ -802,6 +1034,7 @@ function buildAdminSummary(students) {
 function applyStudentFilters(students, filters) {
   var search = String(filters.search || '').trim().toLowerCase()
   var section = String(filters.section || '').trim().toLowerCase()
+  var accountStatus = String(filters.accountStatus || '').trim().toLowerCase()
   var status = String(filters.status || '').trim().toLowerCase()
   var passed = String(filters.passed || '').trim().toLowerCase()
   var currentQuest = String(filters.currentQuest || '').trim().toLowerCase()
@@ -809,12 +1042,19 @@ function applyStudentFilters(students, filters) {
   return students.filter(function (student) {
     if (
       search &&
-      [student.fullName, student.email, student.section].join(' ').toLowerCase().indexOf(search) === -1
+      [student.fullName, student.username, student.email, student.section]
+        .join(' ')
+        .toLowerCase()
+        .indexOf(search) === -1
     ) {
       return false
     }
 
     if (section && String(student.section || '').trim().toLowerCase() !== section) {
+      return false
+    }
+
+    if (accountStatus && String(student.accountStatus || '').trim().toLowerCase() !== accountStatus) {
       return false
     }
 
@@ -996,10 +1236,66 @@ function requireAdminUser(payload) {
 
 function ensureSheets() {
   ensureSheet(SHEETS.users, HEADERS.users)
+  ensureUserProfiles()
   ensureSheet(SHEETS.progress, HEADERS.progress)
   ensureSheet(SHEETS.scores, HEADERS.scores)
   ensureSheet(SHEETS.responses, HEADERS.responses)
   ensureSheet(SHEETS.activityLogs, HEADERS.activityLogs)
+}
+
+function ensureUserProfiles() {
+  var users = getSheetRecords(SHEETS.users, HEADERS.users)
+
+  if (!users.length) {
+    return
+  }
+
+  var reservedUsernames = {}
+  var changed = false
+
+  users.forEach(function (user) {
+    var username = ensureUniqueUsername(buildUsernameBase(user) || 'student', reservedUsernames)
+
+    if (String(user.username || '') !== username) {
+      user.username = username
+      changed = true
+    }
+
+    if (user.birthday === undefined || user.birthday === null) {
+      user.birthday = ''
+      changed = true
+    }
+
+    if (user.accountStatus === undefined || user.accountStatus === null || user.accountStatus === '') {
+      user.accountStatus = 'ACTIVE'
+      changed = true
+    }
+
+    if (user.updatedAt === undefined || user.updatedAt === null || user.updatedAt === '') {
+      user.updatedAt = user.createdAt || new Date().toISOString()
+      changed = true
+    }
+  })
+
+  if (!changed) {
+    return
+  }
+
+  var rows = users.map(function (user) {
+    return HEADERS.users.map(function (header) {
+      return user[header] !== undefined ? user[header] : ''
+    })
+  })
+  var sheet = getSheet(SHEETS.users)
+  var existingRowCount = Math.max(sheet.getLastRow() - 1, 0)
+
+  if (existingRowCount > 0) {
+    sheet.getRange(2, 1, existingRowCount, HEADERS.users.length).clearContent()
+  }
+
+  if (rows.length) {
+    sheet.getRange(2, 1, rows.length, HEADERS.users.length).setValues(rows)
+  }
 }
 
 function ensureSheet(sheetName, headers) {
@@ -1065,6 +1361,10 @@ function ensureSheet(sheetName, headers) {
 
 function findUserByEmail(email) {
   return findRecordByField(SHEETS.users, HEADERS.users, 'email', normalizeEmail(email))
+}
+
+function findUserByUsername(username) {
+  return findRecordByField(SHEETS.users, HEADERS.users, 'username', normalizeUsername(username))
 }
 
 function findRecordByField(sheetName, headers, fieldName, fieldValue) {
@@ -1138,6 +1438,18 @@ function upsertByField(sheetName, headers, fieldName, fieldValue, record) {
   }
 }
 
+function deleteRecordsByField(sheetName, headers, fieldName, fieldValue) {
+  var sheet = getSheet(sheetName)
+  var values = getSheetValues(sheet)
+  var fieldIndex = headers.indexOf(fieldName)
+
+  for (var index = values.length - 1; index >= 1; index -= 1) {
+    if (String(values[index][fieldIndex] || '') === String(fieldValue || '')) {
+      sheet.deleteRow(index + 1)
+    }
+  }
+}
+
 function sanitizeRecord(record, headers) {
   return headers.reduce(function (result, header) {
     if (record[header] !== undefined) {
@@ -1168,10 +1480,14 @@ function buildUserResponse(userRecord) {
     userId: normalizedUser.userId,
     id: normalizedUser.userId,
     fullName: normalizedUser.fullName,
+    username: normalizedUser.username,
     email: normalizedUser.email,
+    birthday: normalizedUser.birthday,
     section: normalizedUser.section || '',
+    accountStatus: normalizedUser.accountStatus,
     role: normalizedUser.role,
-    createdAt: normalizedUser.createdAt || ''
+    createdAt: normalizedUser.createdAt || '',
+    updatedAt: normalizedUser.updatedAt || normalizedUser.createdAt || ''
   }
 }
 
@@ -1179,16 +1495,24 @@ function normalizeUserRecord(userRecord) {
   return {
     userId: userRecord.userId,
     fullName: userRecord.fullName || '',
+    username: normalizeUsername(userRecord.username) || buildUsernameBase(userRecord) || 'student',
     email: normalizeEmail(userRecord.email),
+    birthday: userRecord.birthday || '',
     section: userRecord.section || '',
+    accountStatus: normalizeAccountStatus(userRecord.accountStatus),
     role: normalizeRole(userRecord.role),
-    createdAt: userRecord.createdAt || ''
+    createdAt: userRecord.createdAt || '',
+    updatedAt: userRecord.updatedAt || userRecord.createdAt || ''
   }
 }
 
 function normalizeRole(role) {
   var normalized = String(role || STUDENT_ROLE).trim().toLowerCase()
   return ADMIN_ROLES[normalized] ? normalized : STUDENT_ROLE
+}
+
+function normalizeAccountStatus(accountStatus) {
+  return String(accountStatus || 'ACTIVE').trim().toUpperCase() === 'BANNED' ? 'BANNED' : 'ACTIVE'
 }
 
 function isAdminRole(role) {
@@ -1310,11 +1634,15 @@ function createExampleTeacherAccount() {
   var teacherRecord = {
     userId: userId,
     fullName: DEMO_TEACHER_ACCOUNT.fullName,
+    username: DEMO_TEACHER_ACCOUNT.username,
     email: DEMO_TEACHER_ACCOUNT.email,
+    birthday: DEMO_TEACHER_ACCOUNT.birthday,
     password: DEMO_TEACHER_ACCOUNT.password,
     section: DEMO_TEACHER_ACCOUNT.section,
     role: DEMO_TEACHER_ACCOUNT.role,
-    createdAt: createdAt
+    accountStatus: DEMO_TEACHER_ACCOUNT.accountStatus,
+    createdAt: createdAt,
+    updatedAt: createdAt
   }
 
   appendRecord(SHEETS.users, HEADERS.users, teacherRecord)
@@ -1351,6 +1679,45 @@ function parseRequestBody(e) {
 
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase()
+}
+
+function normalizeUsername(username) {
+  return String(username || '')
+    .trim()
+    .toLowerCase()
+}
+
+function buildUsernameBase(userRecord) {
+  var explicitUsername = normalizeUsername(userRecord.username)
+
+  if (explicitUsername) {
+    return explicitUsername
+  }
+
+  var emailBase = normalizeEmail(userRecord.email).split('@')[0]
+
+  if (emailBase) {
+    return emailBase.replace(/[^a-z0-9._-]+/g, '')
+  }
+
+  return String(userRecord.fullName || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '')
+}
+
+function ensureUniqueUsername(baseUsername, reservedUsernames) {
+  var fallbackBase = String(baseUsername || 'student').trim() || 'student'
+  var candidate = fallbackBase
+  var counter = 1
+
+  while (reservedUsernames[candidate]) {
+    candidate = fallbackBase + counter
+    counter += 1
+  }
+
+  reservedUsernames[candidate] = true
+  return candidate
 }
 
 function asNumber(value) {

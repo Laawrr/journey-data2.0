@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
-import { QUESTS } from '@/services/questCatalog'
+import { GRADED_QUESTS, MAIN_QUESTS, QUESTS } from '@/services/questCatalog'
 import { getQuestSubmissionSummary } from '@/services/questEngine'
 import { buildSummaryReport, downloadSummaryReport, printSummaryPage } from '@/services/summaryReport'
 import { useAuthStore } from '@/stores/auth'
@@ -26,6 +26,10 @@ const allQuestCards = computed(() =>
 )
 
 const finalSummary = computed(() => progressStore.progress.finalResult.summary || progressStore.progress.journeySummary)
+const mainQuestRangeLabel = computed(() => `Quest 1 to Quest ${MAIN_QUESTS[MAIN_QUESTS.length - 1]?.order || 1}`)
+const gradedQuestLabel = computed(() =>
+  GRADED_QUESTS.map((quest) => `Quest ${quest.order}`).join(', ')
+)
 
 function handleDownloadReport() {
   const report = buildSummaryReport({
@@ -67,7 +71,7 @@ onMounted(async () => {
         <SummaryCard title="Overall Result" description="Journey completion status" tone="accent">
           <p class="summary-value">{{ progressStore.progress.finalResult.status }}</p>
         </SummaryCard>
-        <SummaryCard title="Main Quest Score" description="Quest 1 to Quest 5">
+        <SummaryCard title="Main Quest Score" :description="mainQuestRangeLabel">
           <ProgressBar :value="finalSummary.mainQuestPercent" label="Main quest score" />
           <p class="text-soft">
             {{ finalSummary.passedMainQuests }}/{{ finalSummary.totalMainQuests }} passed
@@ -79,11 +83,13 @@ onMounted(async () => {
             {{ finalSummary.completedStages }}/{{ finalSummary.totalStages }} completed
           </p>
         </SummaryCard>
-        <SummaryCard title="Score Summary" description="Graded quests only">
+        <SummaryCard title="Score Summary" :description="gradedQuestLabel">
           <p class="summary-value">{{ progressStore.progress.scores.totalScore }}</p>
-          <p class="text-soft">Average score across Quest 1, 2, 4, and 5</p>
+          <p class="text-soft">Average score across {{ gradedQuestLabel }}</p>
         </SummaryCard>
         <SummaryCard title="Learner Profile" description="Saved learner information">
+          <p class="text-soft">Username: {{ authStore.user?.username || 'Not set' }}</p>
+          <p class="text-soft">Birthday: {{ authStore.user?.birthday || 'Not set' }}</p>
           <p class="text-soft">Section / Class: {{ authStore.user?.section || 'Not provided' }}</p>
         </SummaryCard>
       </div>
@@ -156,7 +162,7 @@ onMounted(async () => {
   display: grid;
   gap: 1rem;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: start;
 }
 
 .summary-hero__text {
@@ -166,16 +172,17 @@ onMounted(async () => {
 .passed-badge {
   display: inline-grid;
   place-items: center;
-  min-width: 190px;
-  min-height: 190px;
+  min-width: clamp(132px, 20vw, 176px);
+  min-height: clamp(132px, 20vw, 176px);
   padding: 1rem;
-  border-radius: 50%;
+  border-radius: 32px;
   background: linear-gradient(180deg, var(--color-primary), #6d3850);
   color: #fff8fb;
   box-shadow: 0 20px 40px rgba(135, 76, 98, 0.26);
   font-family: var(--font-heading);
-  font-size: 2rem;
+  font-size: clamp(1.4rem, 3vw, 1.85rem);
   letter-spacing: 0.04em;
+  text-align: center;
 }
 
 .summary-value {
@@ -218,6 +225,10 @@ onMounted(async () => {
 @media (max-width: 760px) {
   .summary-hero__top {
     grid-template-columns: 1fr;
+  }
+
+  .passed-badge {
+    justify-self: start;
   }
 }
 </style>

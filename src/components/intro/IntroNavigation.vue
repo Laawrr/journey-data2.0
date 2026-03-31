@@ -63,7 +63,7 @@ defineProps({
   grid-template-columns: auto minmax(160px, 1fr) auto;
   align-items: center;
   gap: 1rem;
-  width: min(720px, calc(100vw - 2rem));
+  width: min(760px, calc(100vw - 2rem));
   padding: 0.75rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -133,6 +133,7 @@ defineProps({
     grid-template-columns: 1fr;
     border-radius: 28px;
     justify-items: stretch;
+    padding: 0.8rem;
   }
 
   .intro-navigation .button,

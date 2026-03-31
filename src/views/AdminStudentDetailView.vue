@@ -105,12 +105,13 @@ onBeforeUnmount(() => {
 <template>
   <section class="page-grid">
     <section class="page-card section-card stack-lg">
-      <div v-if="student" class="admin-student-detail__hero">
+      <div v-if="student" class="admin-student-detail__hero page-head">
         <div class="stack-sm">
           <span class="eyebrow">Student Detail</span>
           <h2 class="heading-md">{{ student.fullName }}</h2>
           <p class="text-soft">
-            {{ student.email }} | {{ student.section }} | Current quest:
+            @{{ student.username || 'no-username' }} | {{ student.email }} | {{ student.section }}
+            | Current quest:
             {{ student.currentQuestLabel }}
           </p>
           <div class="pill-row">
@@ -122,7 +123,7 @@ onBeforeUnmount(() => {
           <p v-if="error" class="error-text">{{ error }}</p>
         </div>
 
-        <div class="admin-student-detail__actions no-print">
+        <div class="admin-student-detail__actions page-actions no-print">
           <RouterLink class="button button-ghost" :to="{ name: 'admin-students' }">Back to Students</RouterLink>
           <button class="button button-secondary" type="button" @click="loadDetail">
             {{ isLoading ? 'Refreshing...' : 'Refresh Detail' }}
@@ -146,8 +147,11 @@ onBeforeUnmount(() => {
         <span class="eyebrow">Profile</span>
         <h3 class="heading-sm">Student Information</h3>
         <p class="text-soft"><strong>Full Name:</strong> {{ student.fullName }}</p>
+        <p class="text-soft"><strong>Username:</strong> {{ student.username || 'Not set' }}</p>
         <p class="text-soft"><strong>Email:</strong> {{ student.email }}</p>
+        <p class="text-soft"><strong>Birthday:</strong> {{ student.birthday || 'Not set' }}</p>
         <p class="text-soft"><strong>Section:</strong> {{ student.section }}</p>
+        <p class="text-soft"><strong>Account Status:</strong> {{ student.accountStatus || 'ACTIVE' }}</p>
         <p class="text-soft"><strong>Created At:</strong> {{ formatDate(student.createdAt) }}</p>
         <p class="text-soft"><strong>Role:</strong> {{ student.role }}</p>
       </article>
@@ -192,28 +196,30 @@ onBeforeUnmount(() => {
         </p>
       </div>
 
-      <div class="admin-student-detail__responses">
-        <table v-if="responses.length">
-          <thead>
-            <tr>
-              <th>Quest</th>
-              <th>Question</th>
-              <th>Answer</th>
-              <th>Submitted At</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in responses" :key="`${item.questName}-${item.question}-${item.submittedAt}`">
-              <td>{{ item.questName }}</td>
-              <td>{{ item.question }}</td>
-              <td>{{ item.answer }}</td>
-              <td>{{ formatDate(item.submittedAt) }}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <p v-else class="text-soft">No saved responses are available for this student yet.</p>
+      <div v-if="responses.length" class="admin-student-detail__responses data-table-shell">
+        <div class="data-table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Quest</th>
+                <th>Question</th>
+                <th>Answer</th>
+                <th>Submitted At</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in responses" :key="`${item.questName}-${item.question}-${item.submittedAt}`">
+                <td>{{ item.questName }}</td>
+                <td>{{ item.question }}</td>
+                <td>{{ item.answer }}</td>
+                <td>{{ formatDate(item.submittedAt) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      <p v-else class="text-soft">No saved responses are available for this student yet.</p>
     </section>
   </section>
 </template>
@@ -235,27 +241,6 @@ onBeforeUnmount(() => {
 }
 
 .admin-student-detail__responses {
-  overflow-x: auto;
-}
-
-.admin-student-detail__responses table {
-  width: 100%;
-  min-width: 760px;
-  border-collapse: collapse;
-}
-
-.admin-student-detail__responses th,
-.admin-student-detail__responses td {
-  padding: 0.85rem;
-  border-bottom: 1px solid rgba(135, 76, 98, 0.08);
-  text-align: left;
-  vertical-align: top;
-}
-
-.admin-student-detail__responses th {
-  color: var(--color-primary);
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  min-width: 0;
 }
 </style>

@@ -85,7 +85,9 @@ const badgeLabel = computed(() => (props.variant === 'retry' ? 'TRY' : 'OK'))
 .quest-result__panel {
   position: relative;
   width: min(560px, 100%);
-  overflow: hidden;
+  max-height: min(88vh, 42rem);
+  overflow-x: hidden;
+  overflow-y: auto;
   background:
     radial-gradient(circle at top right, rgba(242, 211, 136, 0.18), transparent 32%),
     rgba(247, 251, 250, 0.98);

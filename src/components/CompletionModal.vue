@@ -64,6 +64,8 @@ const emit = defineEmits(['primary', 'secondary'])
 .completion-modal__panel {
   position: relative;
   width: min(560px, 100%);
+  max-height: min(88vh, 42rem);
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 </style>
-

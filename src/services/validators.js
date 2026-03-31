@@ -34,3 +34,34 @@ export function validateName(value) {
   return String(value).trim().length >= 3 ? '' : 'Full name must be at least 3 characters.'
 }
 
+export function validateUsername(value) {
+  const requiredMessage = validateRequired(value, 'Username')
+  if (requiredMessage) {
+    return requiredMessage
+  }
+
+  const username = String(value).trim()
+
+  if (username.length < 3) {
+    return 'Username must be at least 3 characters.'
+  }
+
+  return /^[a-zA-Z0-9._-]+$/.test(username)
+    ? ''
+    : 'Username can only use letters, numbers, periods, underscores, and hyphens.'
+}
+
+export function validateBirthday(value) {
+  const requiredMessage = validateRequired(value, 'Birthday')
+  if (requiredMessage) {
+    return requiredMessage
+  }
+
+  const birthday = new Date(value)
+
+  if (Number.isNaN(birthday.getTime())) {
+    return 'Enter a valid birthday.'
+  }
+
+  return birthday <= new Date() ? '' : 'Birthday cannot be in the future.'
+}

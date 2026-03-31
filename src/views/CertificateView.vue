@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="page-grid">
     <section class="page-card section-card stack-md">
-      <div class="certificate-view__top">
+      <div class="certificate-view__top page-head">
         <div class="stack-sm">
           <span class="eyebrow">Certificate Preview</span>
           <h2 class="heading-md">
@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <div class="certificate-view__actions no-print">
+        <div class="certificate-view__actions page-actions no-print">
           <button class="button button-secondary" type="button" @click="loadCertificate">
             {{ isLoading ? 'Refreshing...' : 'Refresh Certificate' }}
           </button>

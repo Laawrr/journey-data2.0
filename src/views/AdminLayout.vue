@@ -58,22 +58,25 @@ function isActive(item) {
 
       <div class="admin-layout__teacher-card">
         <strong>{{ adminDisplayName }}</strong>
+        <span>@{{ authStore.user?.username || 'teacher' }}</span>
         <span>{{ adminRole }}</span>
         <small>{{ authStore.user?.email }}</small>
       </div>
     </section>
 
-    <nav class="page-card admin-layout__nav no-print">
-      <RouterLink
-        v-for="item in navigationItems"
-        :key="item.name"
-        class="admin-layout__link"
-        :class="{ 'admin-layout__link--active': isActive(item) }"
-        :to="{ name: item.name }"
-      >
-        {{ item.label }}
-      </RouterLink>
-    </nav>
+    <section class="page-card admin-layout__nav no-print">
+      <div class="admin-layout__nav-links">
+        <RouterLink
+          v-for="item in navigationItems"
+          :key="item.name"
+          class="admin-layout__link"
+          :class="{ 'admin-layout__link--active': isActive(item) }"
+          :to="{ name: item.name }"
+        >
+          {{ item.label }}
+        </RouterLink>
+      </div>
+    </section>
 
     <RouterView />
   </section>
@@ -118,10 +121,14 @@ function isActive(item) {
 }
 
 .admin-layout__nav {
+  padding: 1rem 1.2rem;
+}
+
+.admin-layout__nav-links {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.75rem;
-  padding: 1rem;
 }
 
 .admin-layout__link {

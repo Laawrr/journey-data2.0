@@ -32,6 +32,7 @@ Columns:
 - `quest3Status`
 - `quest4Status`
 - `quest5Status`
+- `quest6Status`
 - `endQuestStatus`
 - `overallStatus`
 - `currentQuest`
@@ -59,14 +60,15 @@ Columns:
 - `quest2Score`
 - `quest4Score`
 - `quest5Score`
+- `quest6Score`
 - `totalScore`
 - `passed`
 - `lastUpdated`
 
 Notes:
 
-- The current frontend treats Quest 1, 2, 4, and 5 as graded quests.
-- Each graded quest stores `100` when passed and `0` when not passed.
+- The current frontend treats Quest 1, 2, 4, 5, and 6 as graded quests.
+- Most graded quests still save `100` when passed and `0` when not passed, while Quest 6 stores the learner's actual assessment percentage.
 - `totalScore` is the average of the graded quest scores.
 - `passed` becomes `YES` only after `END QUEST` marks the overall result as `PASSED`.
 

@@ -23,6 +23,7 @@ const props = defineProps({
 
 const guardians = computed(() => getGuardiansByIds(props.slide.guardianIds || []))
 const hasBackgroundArtwork = computed(() => Boolean(props.slide.backgroundImage))
+const sceneArtwork = computed(() => props.slide.sceneArtwork || [])
 const slideStyle = computed(() => {
   if (!props.slide.backgroundImage) {
     return {}
@@ -56,6 +57,16 @@ function isNarrationActive(blockId) {
     <FloatingParticles :count="slide.variant === 'title' ? 24 : 18" />
     <div class="presentation-slide__glow presentation-slide__glow--one float-slow"></div>
     <div class="presentation-slide__glow presentation-slide__glow--two float-slow" style="--delay: -2.4s"></div>
+    <div v-if="sceneArtwork.length" class="presentation-slide__scene-art" aria-hidden="true">
+      <img
+        v-for="item in sceneArtwork"
+        :key="`${slide.id}-${item.src}-${item.className}`"
+        class="presentation-slide__scene-image"
+        :class="item.className"
+        :src="item.src"
+        :alt="item.alt || ''"
+      />
+    </div>
 
     <div
       class="presentation-slide__frame"
@@ -160,6 +171,12 @@ function isNarrationActive(blockId) {
             class="presentation-slide__guardian-badge animate-fade-up soft-bob"
             :style="revealStyle(index, 1.18, 0.12)"
           >
+            <img
+              v-if="guardian.image"
+              class="presentation-slide__guardian-portrait"
+              :src="guardian.image"
+              :alt="guardian.title"
+            />
             <span class="presentation-slide__guardian-emblem">{{ guardian.emblem }}</span>
             <strong>{{ guardian.title }}</strong>
             <p>{{ guardian.description }}</p>
@@ -271,6 +288,7 @@ function isNarrationActive(blockId) {
 .presentation-slide {
   position: relative;
   min-height: 100dvh;
+  isolation: isolate;
   overflow-x: hidden;
   overflow-y: auto;
   display: grid;
@@ -339,10 +357,92 @@ function isNarrationActive(blockId) {
   background: rgba(167, 210, 203, 0.32);
 }
 
+.presentation-slide__scene-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.presentation-slide__scene-image {
+  position: absolute;
+  display: block;
+  height: auto;
+  max-width: none;
+  opacity: 0.96;
+  filter: drop-shadow(0 18px 34px rgba(44, 32, 37, 0.14));
+}
+
+.presentation-slide__scene-image--clouds {
+  top: 5%;
+  left: 50%;
+  width: min(84vw, 780px);
+  transform: translateX(-50%);
+  opacity: 0.72;
+}
+
+.presentation-slide__scene-image--castle {
+  bottom: 8%;
+  left: 50%;
+  width: min(38vw, 320px);
+  transform: translateX(-50%);
+  opacity: 0.22;
+}
+
+.presentation-slide__scene-image--king {
+  bottom: 0;
+  left: 7%;
+  width: min(24vw, 240px);
+}
+
+.presentation-slide__scene-image--knight {
+  bottom: 0;
+  right: 6%;
+  width: min(28vw, 260px);
+}
+
+.presentation-slide__scene-image--guardian-left {
+  bottom: -2%;
+  left: 20%;
+  width: min(14vw, 170px);
+}
+
+.presentation-slide__scene-image--guardian-center {
+  bottom: 1%;
+  right: 19%;
+  width: min(13vw, 160px);
+}
+
+.presentation-slide__scene-image--guardian-right {
+  bottom: -1%;
+  right: 3%;
+  width: min(13vw, 150px);
+}
+
+.presentation-slide__scene-image--cta-clouds {
+  top: 10%;
+  opacity: 0.5;
+}
+
+.presentation-slide__scene-image--cta-castle {
+  bottom: 12%;
+  width: min(30vw, 260px);
+  opacity: 0.18;
+}
+
+.presentation-slide__scene-image--ring {
+  top: 15%;
+  right: 11%;
+  width: min(12vw, 120px);
+  opacity: 0.88;
+}
+
 .presentation-slide__frame {
   position: relative;
   z-index: 1;
   width: min(980px, 100%);
+  max-width: 100%;
 }
 
 .presentation-slide__frame--title,
@@ -362,20 +462,34 @@ function isNarrationActive(blockId) {
 }
 
 .presentation-slide__stack--artwork {
-  width: min(720px, 100%);
-  min-height: min(68dvh, 720px);
+  position: relative;
+  overflow: hidden;
+  width: min(860px, 100%);
+  min-height: min(72dvh, 760px);
   align-content: center;
   justify-items: center;
-  padding: clamp(1.8rem, 4vw, 3rem);
-  border: 1px solid rgba(135, 76, 98, 0.18);
-  border-radius: 36px;
+  gap: clamp(1rem, 2vw, 1.4rem);
+  padding: clamp(1.6rem, 4vw, 3.1rem);
+}
+
+.presentation-slide__stack--artwork::before,
+.presentation-slide__stack--artwork::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.presentation-slide__stack--artwork::before {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.56), rgba(247, 251, 250, 0.46)),
-    rgba(255, 255, 255, 0.14);
-  box-shadow:
-    0 28px 46px rgba(49, 37, 42, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.54);
-  backdrop-filter: blur(14px);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 22%),
+    radial-gradient(circle at top center, rgba(255, 255, 255, 0.04), transparent 36%);
+}
+
+.presentation-slide__stack--artwork::after {
+  inset: 1px;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .presentation-slide__stack--story {
@@ -388,10 +502,13 @@ function isNarrationActive(blockId) {
   justify-items: center;
   padding: clamp(1.4rem, 3vw, 2rem);
   border-radius: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   background:
-    linear-gradient(180deg, rgba(255, 249, 239, 0.14), rgba(255, 255, 255, 0.08)),
-    rgba(255, 255, 255, 0.04);
+    linear-gradient(180deg, rgba(255, 249, 239, 0.28), rgba(255, 255, 255, 0.14)),
+    rgba(255, 255, 255, 0.08);
   box-shadow: 0 20px 34px rgba(28, 16, 20, 0.14);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
 .presentation-slide__stack--narrow {
@@ -404,6 +521,7 @@ function isNarrationActive(blockId) {
 .presentation-slide__title {
   margin: 0;
   max-width: 16ch;
+  text-wrap: balance;
 }
 
 .presentation-slide__title--story {
@@ -439,6 +557,7 @@ function isNarrationActive(blockId) {
 .presentation-slide__credits {
   display: grid;
   gap: 0.75rem;
+  width: min(100%, 38rem);
   justify-items: center;
 }
 
@@ -456,12 +575,15 @@ function isNarrationActive(blockId) {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem;
+  width: 100%;
 }
 
 .presentation-slide__author {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: min(100%, 12rem);
+  max-width: 100%;
   padding: 0.8rem 1.05rem;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
@@ -470,8 +592,10 @@ function isNarrationActive(blockId) {
 }
 
 .presentation-slide--title.presentation-slide--artwork .presentation-slide__author {
-  background: rgba(255, 255, 255, 0.7);
-  border-color: rgba(135, 76, 98, 0.18);
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(10px) saturate(125%);
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
 }
 
 .presentation-slide__narration-focus {
@@ -587,6 +711,12 @@ function isNarrationActive(blockId) {
     radial-gradient(circle at top right, rgba(242, 211, 136, 0.15), transparent 38%);
   box-shadow: 0 16px 28px rgba(44, 32, 37, 0.08);
   text-align: center;
+}
+
+.presentation-slide__guardian-portrait {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
 }
 
 .presentation-slide__guardian-emblem {
@@ -710,12 +840,44 @@ function isNarrationActive(blockId) {
     width: 100%;
   }
 
+  .presentation-slide__stack--artwork {
+    min-height: auto;
+    padding: 1.35rem;
+    border-radius: 28px;
+  }
+
   .presentation-slide__quote {
     padding: 1.15rem 1.1rem;
   }
 
   .presentation-slide__quote p {
     font-size: 1.2rem;
+  }
+
+  .presentation-slide__scene-image--clouds,
+  .presentation-slide__scene-image--cta-clouds {
+    width: 150vw;
+  }
+
+  .presentation-slide__scene-image--castle,
+  .presentation-slide__scene-image--cta-castle {
+    width: min(52vw, 220px);
+    bottom: 7.5rem;
+  }
+
+  .presentation-slide__scene-image--king,
+  .presentation-slide__scene-image--knight,
+  .presentation-slide__scene-image--guardian-left,
+  .presentation-slide__scene-image--guardian-center,
+  .presentation-slide__scene-image--guardian-right {
+    display: none;
+  }
+
+  .presentation-slide__scene-image--ring {
+    top: auto;
+    right: 1rem;
+    bottom: 9rem;
+    width: 72px;
   }
 }
 </style>

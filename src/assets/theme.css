@@ -11,14 +11,15 @@
   --color-success: #4f8a78;
   --color-warning: #ad7b2f;
   --color-danger: #a44e52;
+  --page-max-width: 1260px;
   --radius-xl: 28px;
   --radius-lg: 22px;
   --radius-md: 16px;
   --radius-sm: 12px;
   --shadow-soft: 0 18px 40px var(--color-shadow);
   --shadow-card: 0 12px 30px rgba(89, 122, 116, 0.14);
+  --shadow-elevated: 0 20px 44px rgba(72, 53, 62, 0.18);
   --transition-base: 180ms ease;
   --font-heading: 'Baloo 2', 'Trebuchet MS', sans-serif;
   --font-body: 'Nunito', 'Segoe UI', sans-serif;
 }
-

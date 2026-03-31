@@ -1,4 +1,5 @@
 import { GUARDIANS } from '@/data/guardians'
+import { INTRO_SCENES } from '@/data/storyArtwork'
 
 const ALL_GUARDIAN_IDS = GUARDIANS.map((guardian) => guardian.id)
 
@@ -66,6 +67,7 @@ export const INTRO_SLIDES = [
       'You and your team are chosen as Data Explorers.',
       'Discover the three Guardians of the Center.'
     ],
+    sceneArtwork: INTRO_SCENES.welcome,
     guardianIds: ALL_GUARDIAN_IDS,
     narrationText:
       'Welcome to Kingdom of Numeria. In the Kingdom of Numeria, the villagers are confused. Two schools claim they are the best performing school. Two stores argue about who earns more. Two basketball teams say they are more consistent. The King announces: Only those who can find the true center of the data shall reveal the truth. You and your team are chosen as Data Explorers. Discover the three Guardians of the Center: The Wise Mean, The Balanced Median, and The Repeating Mode.',
@@ -134,6 +136,7 @@ export const INTRO_SLIDES = [
     title: 'Ready To Begin Your Quest?',
     supportingText: 'The guardians are ready. Step through the gate and begin your learning adventure.',
     buttonLabel: 'Start Quest',
+    sceneArtwork: INTRO_SCENES.finalCall,
     guardianIds: ALL_GUARDIAN_IDS,
     narrationText:
       'Ready to begin your quest? The guardians are ready. Step through the gate and begin your learning adventure.',

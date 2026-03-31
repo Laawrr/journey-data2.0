@@ -78,7 +78,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="page-grid">
     <section class="page-card section-card stack-md">
-      <div class="admin-certificates__top">
+      <div class="admin-certificates__top page-head">
         <div class="stack-sm">
           <span class="eyebrow">Certificates</span>
           <h2 class="heading-md">Generate completion certificates</h2>
@@ -90,7 +90,7 @@ onBeforeUnmount(() => {
           <p v-if="error" class="error-text">{{ error }}</p>
         </div>
 
-        <div class="admin-certificates__actions no-print">
+        <div class="admin-certificates__actions page-actions page-actions--stacked no-print">
           <label class="field-group admin-certificates__filter">
             <span class="field-label">Section</span>
             <select v-model="selectedSection" class="field-input">
