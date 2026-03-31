@@ -103,6 +103,91 @@ var DEMO_TEACHER_ACCOUNT = {
   role: 'teacher',
   accountStatus: 'ACTIVE'
 }
+var QUEST_SIX_PASS_SCORE = 70
+var QUEST_SIX_SECTIONS = [
+  {
+    id: 'part-1',
+    title: 'Part 1: Multiple Choice',
+    questions: [
+      {
+        key: 'usesAllValues',
+        prompt: 'Which measure uses all values?',
+        input: 'radio',
+        correctAnswer: 'Mean',
+        explanation: 'Mean is computed using every value in the dataset.'
+      },
+      {
+        key: 'leastAffectedByOutliers',
+        prompt: 'Which measure is least affected by outliers?',
+        input: 'radio',
+        correctAnswer: 'Median',
+        explanation: 'Median stays more stable because it depends on the middle position, not every distance.'
+      },
+      {
+        key: 'mostFrequentValue',
+        prompt: 'The most frequent value is called:',
+        input: 'radio',
+        correctAnswer: 'Mode',
+        explanation: 'Mode identifies the value that appears most often.'
+      },
+      {
+        key: 'meanOfSet',
+        prompt: 'Find the mean of the following data: 8, 10, 12, 14, 16',
+        input: 'number',
+        correctAnswer: 12,
+        explanation: 'Add the numbers to get 60, then divide by 5 to get 12.'
+      },
+      {
+        key: 'modeOfBooks',
+        prompt: 'The number of books read by students are: 2, 3, 3, 4, 5, 3, 6. What is the mode?',
+        input: 'number',
+        correctAnswer: 3,
+        explanation: 'The value 3 appears most often, so it is the mode.'
+      }
+    ]
+  },
+  {
+    id: 'part-2',
+    title: 'Part 2: True or False',
+    questions: [
+      {
+        key: 'meanExtremeValues',
+        prompt: 'Mean is affected by extreme values.',
+        input: 'radio',
+        correctAnswer: 'True',
+        explanation: 'Extreme values can pull the mean upward or downward.'
+      },
+      {
+        key: 'medianArrangingData',
+        prompt: 'Median requires arranging data.',
+        input: 'radio',
+        correctAnswer: 'True',
+        explanation: 'You must order the data first to locate the middle value.'
+      },
+      {
+        key: 'modeMayNotExist',
+        prompt: 'Mode may not exist.',
+        input: 'radio',
+        correctAnswer: 'True',
+        explanation: 'If no value repeats, the dataset has no mode.'
+      },
+      {
+        key: 'centralTendencySpread',
+        prompt: 'Central tendency describes the spread of data.',
+        input: 'radio',
+        correctAnswer: 'False',
+        explanation: 'Central tendency describes the center, while spread describes how far values vary.'
+      },
+      {
+        key: 'sameMeanDifferentDistributions',
+        prompt: 'Two datasets can have the same mean but different distributions.',
+        input: 'radio',
+        correctAnswer: 'True',
+        explanation: 'Datasets can share one average while still being spread out in different ways.'
+      }
+    ]
+  }
+]
 
 function doGet() {
   ensureSheets()
@@ -739,6 +824,449 @@ function deleteStudent(payload) {
   })
 }
 
+function buildDefaultProgressRow(userId) {
+  var timestamp = new Date().toISOString()
+
+  return {
+    userId: userId,
+    quest1Status: 'Unlocked',
+    quest2Status: 'Locked',
+    quest3Status: 'Locked',
+    quest4Status: 'Locked',
+    quest5Status: 'Locked',
+    quest6Status: 'Locked',
+    endQuestStatus: 'Locked',
+    overallStatus: 'NOT_STARTED',
+    currentQuest: 'quest-1',
+    lastUpdated: timestamp
+  }
+}
+
+function buildDefaultScoreRow(userId) {
+  var timestamp = new Date().toISOString()
+
+  return {
+    userId: userId,
+    quest1Score: 0,
+    quest2Score: 0,
+    quest4Score: 0,
+    quest5Score: 0,
+    quest6Score: 0,
+    totalScore: 0,
+    passed: 'NO',
+    lastUpdated: timestamp
+  }
+}
+
+function buildStoredQuestionValue(answerRow) {
+  var questionKey = toTextValue(answerRow.questionKey).trim()
+  var questionLabel = toTextValue(answerRow.question || answerRow.questionLabel).trim()
+
+  if (questionKey && questionLabel) {
+    return questionKey + '::' + questionLabel
+  }
+
+  return questionLabel || questionKey
+}
+
+function replaceQuestResponses(userId, questName, answers, submittedAt) {
+  var sheet = getSheet(SHEETS.responses)
+  var values = getSheetValues(sheet)
+
+  for (var index = values.length - 1; index >= 1; index -= 1) {
+    if (
+      String(values[index][0] || '') === String(userId || '') &&
+      String(values[index][1] || '') === String(questName || '')
+    ) {
+      sheet.deleteRow(index + 1)
+    }
+  }
+
+  if (!answers.length) {
+    return
+  }
+
+  var rows = answers.map(function (answerRow) {
+    var normalizedAnswer = answerRow && typeof answerRow === 'object' ? answerRow : {}
+
+    return [
+      userId,
+      questName,
+      buildStoredQuestionValue(normalizedAnswer),
+      toTextValue(normalizedAnswer.answer),
+      submittedAt
+    ]
+  })
+
+  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, HEADERS.responses.length).setValues(rows)
+}
+
+function buildResponseIndexByQuest(responseRows) {
+  return (responseRows || []).reduce(function (result, row) {
+    var questId = resolveQuestId(row.questName)
+
+    if (!questId) {
+      return result
+    }
+
+    if (!result[questId]) {
+      result[questId] = {
+        rows: [],
+        submittedAt: ''
+      }
+    }
+
+    result[questId].rows.push(row)
+
+    if (String(row.submittedAt || '').localeCompare(String(result[questId].submittedAt || '')) > 0) {
+      result[questId].submittedAt = row.submittedAt || ''
+    }
+
+    return result
+  }, {})
+}
+
+function parseQuestThreeReadCount(value) {
+  var match = toTextValue(value).match(/^\s*(\d+)/)
+  return match ? asNumber(match[1]) : asNumber(value)
+}
+
+function parseBooleanLike(value) {
+  var normalized = toTextValue(value).trim().toLowerCase()
+
+  return (
+    normalized === 'true' ||
+    normalized === 'yes' ||
+    normalized === 'completed' ||
+    normalized.indexOf('complete') !== -1
+  )
+}
+
+function buildQuestSixFallbackAssessmentResult(scorePercent, totalQuestions) {
+  var resolvedTotalQuestions = totalQuestions || 10
+  var passScore = QUEST_SIX_PASS_SCORE
+  var passed = scorePercent >= passScore
+  var correctCount = Math.round((scorePercent / 100) * resolvedTotalQuestions)
+
+  return {
+    correctCount: correctCount,
+    totalQuestions: resolvedTotalQuestions,
+    scorePercent: scorePercent,
+    passScore: passScore,
+    passed: passed,
+    sectionResults: [],
+    questionResults: {},
+    message: passed
+      ? 'The Royal Trial is complete. Your saved score is ' + scorePercent + '%.'
+      : 'The Royal Trial score is ' + scorePercent + '%. Review and try again to unlock END QUEST.'
+  }
+}
+
+function isQuestSixAnswerCorrect(question, value) {
+  if (question.input === 'number') {
+    return asNumber(value) === asNumber(question.correctAnswer)
+  }
+
+  return toTextValue(value).trim().toLowerCase() === toTextValue(question.correctAnswer).trim().toLowerCase()
+}
+
+function formatQuestSixAnswer(question, value) {
+  if (question.input === 'number') {
+    var parsedNumber = Number(toTextValue(value).trim())
+    return isFinite(parsedNumber) ? String(parsedNumber) : 'No answer'
+  }
+
+  return toTextValue(value).trim() || 'No answer'
+}
+
+function buildQuestSixAssessmentResult(answer, fallbackScorePercent) {
+  var normalizedAnswer = answer || {}
+  var hasSavedAnswers = Object.keys(normalizedAnswer).some(function (key) {
+    return key !== 'assessmentResult' && toTextValue(normalizedAnswer[key]).trim() !== ''
+  })
+
+  if (!hasSavedAnswers) {
+    return buildQuestSixFallbackAssessmentResult(asNumber(fallbackScorePercent), 10)
+  }
+
+  var correctCount = 0
+  var questionResults = {}
+  var sectionResults = QUEST_SIX_SECTIONS.map(function (section) {
+    var sectionCorrectCount = 0
+
+    section.questions.forEach(function (question) {
+      var isCorrect = isQuestSixAnswerCorrect(question, normalizedAnswer[question.key])
+
+      if (isCorrect) {
+        correctCount += 1
+        sectionCorrectCount += 1
+      }
+
+      questionResults[question.key] = {
+        prompt: question.prompt,
+        sectionTitle: section.title,
+        correct: isCorrect,
+        userAnswer: formatQuestSixAnswer(question, normalizedAnswer[question.key]),
+        correctAnswer: formatQuestSixAnswer(question, question.correctAnswer),
+        explanation: question.explanation || ''
+      }
+    })
+
+    return {
+      id: section.id,
+      title: section.title,
+      correctCount: sectionCorrectCount,
+      totalQuestions: section.questions.length
+    }
+  })
+  var totalQuestions = sectionResults.reduce(function (sum, section) {
+    return sum + section.totalQuestions
+  }, 0)
+  var scorePercent = totalQuestions
+    ? Math.round((correctCount / totalQuestions) * 100)
+    : asNumber(fallbackScorePercent)
+  var passScore = QUEST_SIX_PASS_SCORE
+  var passed = scorePercent >= passScore
+
+  return {
+    correctCount: correctCount,
+    totalQuestions: totalQuestions,
+    scorePercent: scorePercent,
+    passScore: passScore,
+    passed: passed,
+    sectionResults: sectionResults,
+    questionResults: questionResults,
+    message: passed
+      ? 'The Royal Trial is complete. You scored ' + correctCount + '/' + totalQuestions + ' (' + scorePercent + '%). END QUEST is now unlocked.'
+      : 'You scored ' + correctCount + '/' + totalQuestions + ' (' + scorePercent + '%). Review the correct answers below and try The Royal Trial again to unlock END QUEST.'
+  }
+}
+
+function buildAnswerFromStoredResponses(questId, responseEntry, scoreRecord) {
+  var rows = responseEntry && responseEntry.rows ? responseEntry.rows : []
+
+  if (!rows.length) {
+    if (questId === 'quest-6' && asNumber(scoreRecord.quest6Score) > 0) {
+      return {
+        assessmentResult: buildQuestSixFallbackAssessmentResult(asNumber(scoreRecord.quest6Score), 10)
+      }
+    }
+
+    if (questId === 'end-quest' && String(scoreRecord.passed || 'NO') === 'YES') {
+      return {
+        finalStatus: 'PASSED'
+      }
+    }
+
+    return ''
+  }
+
+  if (questId === 'quest-3') {
+    var questThreeAnswer = {
+      currentScene: 1,
+      scenesRead: 0,
+      lessonRead: false,
+      finalHall: ''
+    }
+
+    rows.forEach(function (row) {
+      var parsedRow = parseStoredResponseRow(row)
+      var answerValue = toTextValue(row.answer)
+
+      if (parsedRow.questionKey === 'scenesRead') {
+        questThreeAnswer.scenesRead = parseQuestThreeReadCount(answerValue)
+      } else if (parsedRow.questionKey === 'lessonRead') {
+        questThreeAnswer.lessonRead = parseBooleanLike(answerValue)
+      } else if (parsedRow.questionKey === 'finalHall') {
+        questThreeAnswer.finalHall = answerValue
+      }
+    })
+
+    if (questThreeAnswer.lessonRead) {
+      questThreeAnswer.currentScene = 3
+      if (!questThreeAnswer.scenesRead) {
+        questThreeAnswer.scenesRead = 3
+      }
+    } else {
+      questThreeAnswer.currentScene = Math.min(3, Math.max(1, questThreeAnswer.scenesRead + 1))
+    }
+
+    return questThreeAnswer
+  }
+
+  if (questId === 'end-quest') {
+    return {
+      finalStatus: String(rows[0].answer || 'PASSED')
+    }
+  }
+
+  var answer = {}
+  var hasNamedFields = false
+
+  rows.forEach(function (row) {
+    var parsedRow = parseStoredResponseRow(row)
+
+    if (parsedRow.questionKey) {
+      answer[parsedRow.questionKey] = toTextValue(row.answer)
+      hasNamedFields = true
+    }
+  })
+
+  if (!hasNamedFields) {
+    return toTextValue(rows[0].answer)
+  }
+
+  if (questId === 'quest-6') {
+    answer.assessmentResult = buildQuestSixAssessmentResult(
+      answer,
+      asNumber(scoreRecord.quest6Score)
+    )
+  }
+
+  return answer
+}
+
+function buildQuestRecordFromSheetData(questId, progressRecord, scoreRecord, responseEntry) {
+  var progressField = QUEST_CONFIG[questId].progressField
+  var status = String(progressRecord[progressField] || (questId === 'quest-1' ? 'Unlocked' : 'Locked'))
+  var answer = buildAnswerFromStoredResponses(questId, responseEntry, scoreRecord)
+  var scoreField = QUEST_CONFIG[questId].scoreField
+  var scoreValue = scoreField ? asNumber(scoreRecord[scoreField]) : 0
+  var started = status === 'In Progress' || status === 'Completed'
+  var completed = status === 'Completed'
+  var passed = completed
+
+  if (!started) {
+    if (typeof answer === 'string') {
+      started = String(answer || '').trim() !== ''
+    } else {
+      started = Object.keys(answer || {}).length > 0
+    }
+  }
+
+  if (scoreField && scoreValue > 0) {
+    started = true
+
+    if (questId === 'quest-6') {
+      passed = scoreValue >= QUEST_SIX_PASS_SCORE
+      completed = completed || passed
+    } else {
+      completed = true
+      passed = true
+    }
+  }
+
+  if (questId === 'end-quest') {
+    passed = String(progressRecord.overallStatus || '') === 'PASSED'
+    completed = completed || passed
+    started = started || completed
+  }
+
+  var timestamp =
+    (responseEntry && responseEntry.submittedAt) ||
+    progressRecord.lastUpdated ||
+    scoreRecord.lastUpdated ||
+    ''
+
+  return {
+    started: Boolean(started),
+    completed: Boolean(completed),
+    passed: Boolean(passed),
+    attempts: started ? 1 : 0,
+    answer: answer,
+    startedAt: started ? timestamp : '',
+    completedAt: completed ? timestamp : ''
+  }
+}
+
+function buildJourneySummaryFromAppState(appState) {
+  var mainQuestCount = 0
+  var passedMainQuestCount = 0
+  var completedStageCount = 0
+
+  QUEST_SEQUENCE.forEach(function (questId) {
+    var record = appState.quests[questId] || {}
+
+    if (record.completed) {
+      completedStageCount += 1
+    }
+
+    if (questId !== 'end-quest') {
+      mainQuestCount += 1
+
+      if (record.passed) {
+        passedMainQuestCount += 1
+      }
+    }
+  })
+
+  return {
+    completedStages: completedStageCount,
+    totalStages: QUEST_SEQUENCE.length,
+    passedMainQuests: passedMainQuestCount,
+    totalMainQuests: mainQuestCount,
+    progressPercent: Math.round((completedStageCount / Math.max(QUEST_SEQUENCE.length, 1)) * 100),
+    mainQuestPercent: Math.round((passedMainQuestCount / Math.max(mainQuestCount, 1)) * 100)
+  }
+}
+
+function buildAppState(progressRecord, scoreRecord, responseRows) {
+  var responseIndex = buildResponseIndexByQuest(responseRows)
+  var lastUpdatedAt = progressRecord.lastUpdated || scoreRecord.lastUpdated || ''
+  var overallStatus = String(progressRecord.overallStatus || 'NOT_STARTED')
+  var quests = {}
+
+  QUEST_SEQUENCE.forEach(function (questId) {
+    quests[questId] = buildQuestRecordFromSheetData(
+      questId,
+      progressRecord,
+      scoreRecord,
+      responseIndex[questId] || null
+    )
+  })
+
+  var scores = {
+    quest1Score: asNumber(scoreRecord.quest1Score),
+    quest2Score: asNumber(scoreRecord.quest2Score),
+    quest4Score: asNumber(scoreRecord.quest4Score),
+    quest5Score: asNumber(scoreRecord.quest5Score),
+    quest6Score: asNumber(scoreRecord.quest6Score),
+    totalScore: asNumber(scoreRecord.totalScore),
+    passed: String(scoreRecord.passed || 'NO') === 'YES' || overallStatus === 'PASSED',
+    lastUpdated: scoreRecord.lastUpdated || lastUpdatedAt
+  }
+  var journeySummary = buildJourneySummaryFromAppState({
+    quests: quests
+  })
+  var awardedAt = overallStatus === 'PASSED' ? lastUpdatedAt : ''
+
+  return {
+    quests: quests,
+    overallStatus: overallStatus,
+    completedAt: awardedAt,
+    lastUpdatedAt: lastUpdatedAt,
+    journeySummary: journeySummary,
+    scores: scores,
+    finalResult: {
+      status: overallStatus === 'PASSED' ? 'PASSED' : 'NOT_PASSED',
+      awardedAt: awardedAt,
+      summary: journeySummary
+    }
+  }
+}
+
+function buildFinalSummary(userRecord, progressRecord, scoreRecord, responseRows) {
+  var appState = buildAppState(progressRecord, scoreRecord, responseRows)
+
+  return {
+    learner: buildUserResponse(userRecord),
+    status: appState.finalResult.status,
+    awardedAt: appState.finalResult.awardedAt,
+    summary: appState.journeySummary,
+    scores: appState.scores
+  }
+}
+
 function buildAllStudentSnapshots() {
   return buildStudentDataset().map(function (record) {
     return buildStudentSnapshot(record.user, record.progress, record.scores, record.responses)
@@ -885,10 +1413,27 @@ function normalizeStoredResponses(responseRows) {
       userId: row.userId || '',
       questName: row.questName || '',
       question: parsedRow.question || '',
-      answer: String(row.answer || ''),
+      answer: toTextValue(row.answer),
       submittedAt: row.submittedAt || ''
     }
   })
+}
+
+function parseStoredResponseRow(row) {
+  var rawQuestion = toTextValue(row.question)
+  var separatorIndex = rawQuestion.indexOf('::')
+
+  if (separatorIndex === -1) {
+    return {
+      questionKey: '',
+      question: rawQuestion
+    }
+  }
+
+  return {
+    questionKey: rawQuestion.slice(0, separatorIndex),
+    question: rawQuestion.slice(separatorIndex + 2) || rawQuestion
+  }
 }
 
 function buildSectionSummary(students) {
@@ -1723,6 +2268,10 @@ function ensureUniqueUsername(baseUsername, reservedUsernames) {
 function asNumber(value) {
   var parsed = Number(value)
   return isFinite(parsed) ? parsed : 0
+}
+
+function toTextValue(value) {
+  return value === undefined || value === null ? '' : String(value)
 }
 
 function jsonResponse(data) {

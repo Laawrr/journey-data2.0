@@ -1,6 +1,7 @@
 # The Journey of the Center of Data
 
-Responsive quest-based educational web app built with Vue 3, Vite, Vue Router, Pinia, and Google Sheets through a Google Apps Script Web App backend.
+Responsive quest-based educational web app built with Vue 3, Vite, Vue Router, Pinia, and Google
+Sheets through a Google Apps Script web app backend.
 
 ## Stack
 
@@ -18,7 +19,8 @@ Responsive quest-based educational web app built with Vue 3, Vite, Vue Router, P
 - Quest dashboard with locked progression
 - Quest story, data, task, end-quest, and final summary flow
 - Final overall result marked as `PASSED`
-- Google Sheets sync for users, progress, scores, and responses
+- Google Sheets sync for users, progress, scores, responses, and activity logs
+- Teacher/admin dashboards, student management, reports, leaderboard, and certificates
 - Offline-friendly cached session and progress
 - Sync retry when connection returns
 - Printable and downloadable final summary report
@@ -94,12 +96,14 @@ Sheets used:
 - `Progress`
 - `Scores`
 - `Responses`
+- `ActivityLogs`
 
 ## Apps Script Deployment
 
 See:
 
 - `google-apps-script/README.md`
+- `google-apps-script/FLOW.md`
 - `google-apps-script/Code.gs`
 
 Quick version:
@@ -154,6 +158,6 @@ On the final summary page the learner can:
 
 - Only Quest 1 starts unlocked.
 - Each quest unlocks only after the previous one is completed.
-- `END QUEST` unlocks only after Quest 5 is completed.
+- `END QUEST` unlocks only after Quest 6 is completed.
 - The learner becomes `PASSED` only after `END QUEST` is completed.
 - Progress, scores, and final result are stored in frontend state and prepared for backend saving.

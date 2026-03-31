@@ -1,28 +1,33 @@
-# Google Sheets Schema Notes
+# Google Sheets Schema
 
-The Apps Script backend creates these sheets automatically if they do not exist. The latest
-version also migrates older headers in place, so adding the `role` column or `ActivityLogs` sheet
-does not require manually rebuilding the spreadsheet.
+The Apps Script backend creates these tabs automatically and rewrites headers when the schema
+changes. You do not need to create the tabs manually before deploying the script.
 
-## Users
+## `Users`
 
 Columns:
 
 - `userId`
 - `fullName`
+- `username`
 - `email`
+- `birthday`
 - `password`
 - `section`
 - `role`
+- `accountStatus`
 - `createdAt`
+- `updatedAt`
 
 Notes:
 
-- `password` stores the SHA-256 hash sent by the frontend, not the raw password.
-- `role` should be `student`, `teacher`, or `admin`.
-- Existing users from older versions are automatically treated as `student` during header migration.
+- `password` stores the frontend SHA-256 hash, not the raw password.
+- `role` is `student`, `teacher`, or `admin`.
+- `accountStatus` is `ACTIVE` or `BANNED`.
+- `ensureUserProfiles()` backfills missing `username`, `birthday`, `accountStatus`, and `updatedAt`
+  values for older user rows.
 
-## Progress
+## `Progress`
 
 Columns:
 
@@ -51,7 +56,7 @@ Recommended `overallStatus` values:
 - `IN_PROGRESS`
 - `PASSED`
 
-## Scores
+## `Scores`
 
 Columns:
 
@@ -67,12 +72,12 @@ Columns:
 
 Notes:
 
-- The current frontend treats Quest 1, 2, 4, 5, and 6 as graded quests.
-- Most graded quests still save `100` when passed and `0` when not passed, while Quest 6 stores the learner's actual assessment percentage.
-- `totalScore` is the average of the graded quest scores.
-- `passed` becomes `YES` only after `END QUEST` marks the overall result as `PASSED`.
+- graded quests are Quest 1, 2, 4, 5, and 6
+- `quest6Score` stores the learner's actual assessment percentage
+- `totalScore` stores the average of the graded quest scores
+- `passed` is stored as `YES` or `NO`
 
-## Responses
+## `Responses`
 
 Columns:
 
@@ -84,10 +89,11 @@ Columns:
 
 Notes:
 
-- The backend stores `question` as `questionKey::questionLabel` so responses can be rebuilt later.
-- Existing responses for the same `userId + questName` are replaced on each new submission.
+- `question` is stored as `questionKey::questionLabel`
+- `submitQuestAnswers` replaces older rows for the same `userId + questName`
+- the backend rebuilds quest answer objects from these rows during login/progress fetches
 
-## ActivityLogs
+## `ActivityLogs`
 
 Columns:
 
@@ -99,21 +105,23 @@ Columns:
 - `details`
 - `createdAt`
 
-Suggested uses:
+Typical events:
 
-- login activity
-- quest completion activity
-- score save activity
-- certificate preparation activity
-- manual teacher/admin monitoring extensions later
+- signup
+- login
+- progress save
+- score save
+- quest completion
+- certificate preparation
+- teacher/admin student management
 
 ## Teacher/Admin Notes
 
-- Students should continue using the normal signup flow. The frontend forces normal signup accounts
-  to `student`.
-- Teacher/admin accounts should be created manually in the `Users` sheet or by running the helper
-  function `createExampleTeacherAccount()` from Apps Script.
-- The included example teacher account uses:
+- normal signup always creates `student` accounts
+- teacher/admin accounts should be added manually or created with
+  `createExampleTeacherAccount()`
+- seeded teacher credentials:
   - Email: `teacher@numeria.edu`
+  - Username: `profnumeria`
   - Password: `Teacher123!`
   - Role: `teacher`
