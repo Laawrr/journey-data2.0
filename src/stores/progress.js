@@ -23,6 +23,9 @@ const SHEET_BACKED_QUEST_IDS = ['quest-1', 'quest-2', 'quest-4', 'quest-5', 'que
 
 let loadUserProgressPromise = null
 let loadUserProgressKey = ''
+let syncProgressPromise = null
+let scheduledSyncTimer = null
+let progressMutationVersion = 0
 
 function hasStartedQuestRecord(record = {}) {
   return Boolean(
@@ -303,8 +306,16 @@ function hasResponseRowsToSync(record = {}) {
   )
 }
 
-function shouldLoadQuestContentForSync(progress, contentDefinitions = {}) {
+function shouldLoadQuestContentForSync(progress, contentDefinitions = {}, questIds = null) {
+  const allowedQuestIds = Array.isArray(questIds)
+    ? new Set(questIds.map((item) => String(item || '').trim()).filter(Boolean))
+    : null
+
   return SHEET_BACKED_QUEST_IDS.some((questId) => {
+    if (allowedQuestIds && !allowedQuestIds.has(questId)) {
+      return false
+    }
+
     const record = progress?.quests?.[questId]
 
     if (!hasResponseRowsToSync(record)) {
@@ -319,6 +330,46 @@ function isGoogleSheetsAvailable() {
   return isBackendConfigured() && (typeof navigator === 'undefined' || navigator.onLine)
 }
 
+function markProgressMutation() {
+  progressMutationVersion += 1
+  return progressMutationVersion
+}
+
+function clearScheduledSyncTimer() {
+  if (scheduledSyncTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(scheduledSyncTimer)
+  }
+
+  scheduledSyncTimer = null
+}
+
+function buildLocalFinalSummary(progress, user = null) {
+  const summary = progress?.finalResult?.summary || progress?.journeySummary || buildJourneySummary(progress)
+  const learner = user
+    ? {
+        userId: user.userId || user.id || '',
+        id: user.userId || user.id || '',
+        fullName: user.fullName || '',
+        username: user.username || '',
+        email: user.email || '',
+        birthday: user.birthday || '',
+        section: user.section || '',
+        accountStatus: user.accountStatus || 'ACTIVE',
+        role: user.role || 'student',
+        createdAt: user.createdAt || '',
+        updatedAt: user.updatedAt || ''
+      }
+    : null
+
+  return {
+    learner,
+    status: progress?.overallStatus === 'PASSED' ? 'PASSED' : 'NOT_PASSED',
+    awardedAt: progress?.completedAt || progress?.finalResult?.awardedAt || '',
+    summary,
+    scores: progress?.scores || buildScoreState(progress)
+  }
+}
+
 export const useProgressStore = defineStore('progress', {
   state: () => ({
     progress: cloneDefaultProgress(),
@@ -327,6 +378,7 @@ export const useProgressStore = defineStore('progress', {
     introCompleted: false,
     isLoading: false,
     isRefreshingSession: false,
+    isSyncing: false,
     hydratedFromSession: false,
     syncPending: false,
     pendingQuestSyncIds: [],
@@ -451,6 +503,30 @@ export const useProgressStore = defineStore('progress', {
 
       this.pendingQuestSyncIds = [...new Set([...this.pendingQuestSyncIds, normalizedQuestId])]
       this.persistSessionSnapshot()
+    },
+    markSyncPending() {
+      markProgressMutation()
+      this.syncPending = true
+      this.persistSessionSnapshot()
+    },
+    scheduleSyncProgress(identity = null, options = {}) {
+      const delayMs = options.immediate === true ? 0 : Math.max(0, Number(options.delayMs ?? 180))
+
+      if (typeof window === 'undefined') {
+        return this.syncProgress(identity, {
+          requestOptions: options.requestOptions
+        })
+      }
+
+      clearScheduledSyncTimer()
+      scheduledSyncTimer = window.setTimeout(() => {
+        scheduledSyncTimer = null
+        void this.syncProgress(identity, {
+          requestOptions: options.requestOptions
+        })
+      }, delayMs)
+
+      return true
     },
     refreshDerivedState() {
       this.progress.journeySummary = buildJourneySummary(this.progress)
@@ -577,16 +653,21 @@ export const useProgressStore = defineStore('progress', {
 
       return loadUserProgressPromise
     },
-    async loadFinalSummary(identity = null) {
+    async loadFinalSummary(identity = null, options = {}) {
       const authStore = useAuthStore()
       const resolvedIdentity = resolveIdentity(identity, authStore.user)
+      const fallbackSummary = this.summaryCache || buildLocalFinalSummary(this.progress, authStore.user)
 
       if (!resolvedIdentity.userId && !resolvedIdentity.email) {
-        return this.summaryCache || this.progress.finalResult
+        return fallbackSummary
+      }
+
+      if (this.summaryCache && options.force !== true) {
+        return this.summaryCache
       }
 
       if (!isGoogleSheetsAvailable()) {
-        return this.summaryCache || this.progress.finalResult
+        return fallbackSummary
       }
 
       try {
@@ -597,10 +678,10 @@ export const useProgressStore = defineStore('progress', {
           this.persistSessionSnapshot()
         }
 
-        return response.finalSummary || this.summaryCache || this.progress.finalResult
+        return response.finalSummary || fallbackSummary
       } catch (error) {
         this.lastError = error.message || 'Unable to load the final summary.'
-        return this.summaryCache || this.progress.finalResult
+        return fallbackSummary
       }
     },
     hasHydratedProgressFor(identity = null) {
@@ -681,22 +762,24 @@ export const useProgressStore = defineStore('progress', {
       const record = this.progress.quests[questId]
 
       if (!record || record.started) {
-        return
+        return true
       }
 
       record.started = true
       record.startedAt = new Date().toISOString()
       this.progress.overallStatus = 'IN_PROGRESS'
       this.refreshDerivedState()
-      this.syncPending = true
-      this.persistSessionSnapshot()
-      await this.syncProgress(null, { questIds: [] })
+      this.markSyncPending()
+      this.scheduleSyncProgress(null, {
+        delayMs: 150
+      })
+      return true
     },
     async saveQuestCheckpoint(questId, answer) {
       const record = this.progress.quests[questId]
 
       if (!record || record.completed) {
-        return
+        return true
       }
 
       record.started = true
@@ -704,15 +787,17 @@ export const useProgressStore = defineStore('progress', {
       record.startedAt = record.startedAt || new Date().toISOString()
       this.progress.overallStatus = 'IN_PROGRESS'
       this.refreshDerivedState()
-      this.syncPending = true
-      this.persistSessionSnapshot()
-      await this.syncProgress(null, { questIds: [] })
+      this.markSyncPending()
+      this.scheduleSyncProgress(null, {
+        delayMs: 180
+      })
+      return true
     },
     async completeQuest(questId, answer, options = {}) {
       const record = this.progress.quests[questId]
 
       if (!record) {
-        return
+        return true
       }
 
       const passed = options.passed ?? true
@@ -725,16 +810,19 @@ export const useProgressStore = defineStore('progress', {
       record.completedAt = new Date().toISOString()
       this.progress.overallStatus = 'IN_PROGRESS'
       this.refreshDerivedState()
-      this.syncPending = true
-      this.persistSessionSnapshot()
       this.queueQuestSync(questId)
-      await this.syncProgress(null, { questIds: [questId] })
+      this.markSyncPending()
+      this.scheduleSyncProgress(null, {
+        immediate: true,
+        questIds: [questId]
+      })
+      return true
     },
     async recordAttempt(questId, answer) {
       const record = this.progress.quests[questId]
 
       if (!record) {
-        return
+        return true
       }
 
       record.started = true
@@ -743,11 +831,14 @@ export const useProgressStore = defineStore('progress', {
       record.attempts += 1
       this.progress.overallStatus = 'IN_PROGRESS'
       this.refreshDerivedState()
-      this.syncPending = true
-      this.persistSessionSnapshot()
-      await this.syncProgress(null, { questIds: [] })
+      this.markSyncPending()
+      this.scheduleSyncProgress(null, {
+        delayMs: 180
+      })
+      return true
     },
     async markJourneyPassed() {
+      const authStore = useAuthStore()
       const completedAt = new Date().toISOString()
       const endQuest = this.progress.quests['end-quest']
 
@@ -760,100 +851,142 @@ export const useProgressStore = defineStore('progress', {
       endQuest.answer = {
         finalStatus: 'PASSED',
         awardedAt: completedAt,
-        summary: this.progress.journeySummary
+        summary: null
       }
 
       this.progress.overallStatus = 'PASSED'
       this.progress.completedAt = completedAt
       this.refreshDerivedState()
-      this.syncPending = true
-      this.persistSessionSnapshot()
+      endQuest.answer.summary = this.progress.journeySummary
+      this.summaryCache = buildLocalFinalSummary(this.progress, authStore.user)
       this.queueQuestSync('end-quest')
-
-      await this.syncProgress(null, { questIds: ['end-quest'] })
-      await this.loadFinalSummary()
+      this.markSyncPending()
+      this.scheduleSyncProgress(null, {
+        immediate: true,
+        questIds: ['end-quest']
+      })
+      return this.summaryCache
     },
     async syncProgress(identity = null, options = {}) {
       const authStore = useAuthStore()
       const resolvedIdentity = this.getResolvedIdentity(identity)
-      const requestedQuestIds = Array.isArray(options.questIds)
-        ? [
-            ...new Set([
-              ...this.pendingQuestSyncIds,
-              ...options.questIds.map((item) => String(item || '').trim()).filter(Boolean)
-            ])
-          ]
-        : [...this.pendingQuestSyncIds]
 
       if (!resolvedIdentity.email && !resolvedIdentity.userId) {
         return false
       }
 
-      this.loadedEmail = String(resolvedIdentity.email || '').trim().toLowerCase()
-      this.loadedUserId = resolvedIdentity.userId || this.loadedUserId
-      this.progress.lastUpdatedAt = new Date().toISOString()
-      this.progress.scores.lastUpdated = this.progress.lastUpdatedAt
-      this.refreshDerivedState()
-
-      if (!isBackendConfigured()) {
-        this.lastError = 'Google Sheets backend is not configured.'
-        this.syncPending = true
-        this.persistSessionSnapshot()
-        return false
+      if (syncProgressPromise) {
+        return syncProgressPromise
       }
 
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        this.lastError = 'Connection lost. Current changes are waiting to save to Google Sheets.'
-        this.syncPending = true
-        this.persistSessionSnapshot()
-        return false
-      }
+      clearScheduledSyncTimer()
 
-      try {
-        let contentDefinitions = getAllQuestContentDefinitions()
+      let initialQuestIds = Array.isArray(options.questIds)
+        ? options.questIds.map((item) => String(item || '').trim()).filter(Boolean)
+        : []
 
-        if (shouldLoadQuestContentForSync(this.progress, contentDefinitions)) {
-          await ensureQuestContentLoaded()
-          contentDefinitions = getAllQuestContentDefinitions()
-        }
+      syncProgressPromise = Promise.resolve()
+        .then(async () => {
+          while (this.syncPending || this.pendingQuestSyncIds.length || initialQuestIds.length) {
+            const requestedQuestIds = [
+              ...new Set([...this.pendingQuestSyncIds, ...initialQuestIds])
+            ]
+            const syncVersion = progressMutationVersion
+            initialQuestIds = []
 
-        await syncUserJourney(
-          authStore.user || resolvedIdentity,
-          this.progress,
-          contentDefinitions,
-          {
-            questIds: requestedQuestIds
+            this.loadedEmail = String(resolvedIdentity.email || '').trim().toLowerCase()
+            this.loadedUserId = resolvedIdentity.userId || this.loadedUserId
+            this.progress.lastUpdatedAt = new Date().toISOString()
+            this.progress.scores.lastUpdated = this.progress.lastUpdatedAt
+            this.refreshDerivedState()
+
+            if (!isBackendConfigured()) {
+              this.lastError = 'Google Sheets backend is not configured.'
+              this.syncPending = true
+              this.persistSessionSnapshot()
+              return false
+            }
+
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+              this.lastError = 'Connection lost. Current changes are waiting to save to Google Sheets.'
+              this.syncPending = true
+              this.persistSessionSnapshot()
+              return false
+            }
+
+            this.isSyncing = true
+
+            try {
+              let contentDefinitions = getAllQuestContentDefinitions()
+
+              if (
+                requestedQuestIds.length &&
+                shouldLoadQuestContentForSync(this.progress, contentDefinitions, requestedQuestIds)
+              ) {
+                await ensureQuestContentLoaded()
+                contentDefinitions = getAllQuestContentDefinitions()
+              }
+
+              const response = await syncUserJourney(
+                authStore.user || resolvedIdentity,
+                this.progress,
+                contentDefinitions,
+                {
+                  questIds: requestedQuestIds,
+                  includeFinalSummary: this.progress.overallStatus === 'PASSED',
+                  requestOptions: options.requestOptions
+                }
+              )
+
+              this.lastSyncedAt = response.updatedAt || new Date().toISOString()
+              this.lastError = ''
+
+              if (response.finalSummary) {
+                this.summaryCache = response.finalSummary
+              }
+
+              this.pendingQuestSyncIds = this.pendingQuestSyncIds.filter(
+                (questId) => !requestedQuestIds.includes(questId)
+              )
+
+              const hasNewLocalChanges = progressMutationVersion > syncVersion
+              this.syncPending = hasNewLocalChanges || this.pendingQuestSyncIds.length > 0
+              this.persistSessionSnapshot()
+
+              if (!this.syncPending) {
+                return true
+              }
+            } catch (error) {
+              this.lastError = error.message || 'Unable to sync progress to Google Sheets.'
+              this.syncPending = true
+              this.persistSessionSnapshot()
+              return false
+            } finally {
+              this.isSyncing = false
+            }
           }
-        )
-        this.lastSyncedAt = new Date().toISOString()
-        this.lastError = ''
-        this.syncPending = false
-        this.pendingQuestSyncIds = this.pendingQuestSyncIds.filter(
-          (questId) => !requestedQuestIds.includes(questId)
-        )
-        this.persistSessionSnapshot()
 
-        if (this.progress.overallStatus === 'PASSED') {
-          await this.loadFinalSummary(resolvedIdentity)
-        }
+          return true
+        })
+        .finally(() => {
+          syncProgressPromise = null
+        })
 
-        return true
-      } catch (error) {
-        this.lastError = error.message || 'Unable to sync progress to Google Sheets.'
-        this.syncPending = true
-        this.persistSessionSnapshot()
-        return false
-      }
+      return syncProgressPromise
     },
     resetProgress() {
       loadUserProgressPromise = null
       loadUserProgressKey = ''
+      syncProgressPromise = null
+      clearScheduledSyncTimer()
+      progressMutationVersion = 0
       this.progress = cloneDefaultProgress()
       this.loadedEmail = ''
       this.loadedUserId = ''
       this.introCompleted = false
       this.isLoading = false
       this.isRefreshingSession = false
+      this.isSyncing = false
       this.hydratedFromSession = false
       this.syncPending = false
       this.pendingQuestSyncIds = []

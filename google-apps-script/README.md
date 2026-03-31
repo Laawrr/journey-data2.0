@@ -22,6 +22,7 @@ Student actions:
 - `loginUser`
 - `getUserProgress`
 - `getQuestContent`
+- `syncUserJourney`
 - `saveQuestProgress`
 - `saveQuestScore`
 - `submitQuestAnswers`

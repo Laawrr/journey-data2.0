@@ -177,7 +177,7 @@ function buildCompletedQuestPayloads(user, progress, contentDefinitions = {}, qu
     return true
   }).map((quest) => ({
     quest,
-    markPayload: {
+    completionPayload: {
       userId,
       questName: quest.title,
       questId: quest.id,
@@ -228,7 +228,7 @@ export async function markQuestComplete(payload) {
   return requestAction('markQuestComplete', payload)
 }
 
-export async function syncUserJourney(user, progress, contentDefinitions = {}, options = {}) {
+function buildJourneySyncPayload(user, progress, contentDefinitions = {}, options = {}) {
   const progressPayload = buildProgressSheetPayload(user, progress)
   const scorePayload = buildScoresSheetPayload(user, progress)
   const questIds = Object.prototype.hasOwnProperty.call(options, 'questIds') ? options.questIds : null
@@ -239,20 +239,28 @@ export async function syncUserJourney(user, progress, contentDefinitions = {}, o
     questIds
   )
 
-  await saveQuestProgress(progressPayload)
-  await saveQuestScore(scorePayload)
-
-  for (const item of completedQuestPayloads) {
-    await markQuestComplete(item.markPayload)
-
-    if (item.answerPayload.answers.length) {
-      await submitQuestAnswers(item.answerPayload)
-    }
+  return {
+    userId: resolveUserId(user),
+    email: user?.email || '',
+    progress: progressPayload,
+    scores: scorePayload,
+    completedQuests: completedQuestPayloads.map((item) => ({
+      ...item.completionPayload,
+      answers: item.answerPayload.answers
+    })),
+    includeFinalSummary: options.includeFinalSummary === true
   }
+}
+
+export async function syncUserJourney(user, progress, contentDefinitions = {}, options = {}) {
+  const payload = buildJourneySyncPayload(user, progress, contentDefinitions, options)
+  const response = await requestAction('syncUserJourney', payload, options.requestOptions)
 
   return {
-    progressPayload,
-    scorePayload
+    ...response,
+    progressPayload: payload.progress,
+    scorePayload: payload.scores,
+    completedQuests: payload.completedQuests
   }
 }
 

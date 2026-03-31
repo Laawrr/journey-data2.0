@@ -72,23 +72,26 @@ Important details:
 
 ### Quest save and sync flow
 
-The frontend does not send one large "save everything" endpoint. The save flow is:
+The frontend now sends one batched save request when it flushes pending learner state:
 
 ```text
 progressStore.syncProgress()
-  -> saveQuestProgress
-  -> saveQuestScore
-  -> for each completed quest:
-       markQuestComplete
-       submitQuestAnswers
+  -> action: syncUserJourney
+  -> writes Progress row
+  -> writes Scores row
+  -> logs completed quests
+  -> replaces saved answer rows for completed quests
 ```
 
-What each action writes:
+What the batched action writes:
 
-- `saveQuestProgress`: updates the `Progress` tab
-- `saveQuestScore`: updates the `Scores` tab
-- `markQuestComplete`: marks a quest as `Completed`
-- `submitQuestAnswers`: replaces saved answer rows for one `userId + questName`
+- `Progress`: quest statuses, `overallStatus`, `currentQuest`, `lastUpdated`
+- `Scores`: quest scores, `totalScore`, `passed`, `lastUpdated`
+- `Responses`: latest answer rows for completed quests only
+- `ActivityLogs`: progress, score, completion, and answer-save entries
+
+The frontend updates local UI state immediately, then saves to Google Sheets in the background.
+Pending writes are coalesced so rapid checkpoints or transitions do not start overlapping save chains.
 
 ### Final journey flow
 
@@ -97,9 +100,9 @@ EndQuestView
   -> progressStore.markJourneyPassed()
   -> end-quest marked complete
   -> overallStatus becomes PASSED
-  -> syncProgress() runs the normal save chain
-  -> action: getFinalSummary
-  -> SummaryView loads the final summary
+  -> syncProgress() sends syncUserJourney
+  -> backend can return finalSummary with the save response
+  -> SummaryView uses cached final summary immediately
 ```
 
 ## 3. Admin Flow

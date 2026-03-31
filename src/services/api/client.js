@@ -9,13 +9,14 @@ export function isBackendConfigured() {
   return Boolean(API_BASE_URL)
 }
 
-export async function requestAction(action, payload = {}) {
+export async function requestAction(action, payload = {}, requestOptions = {}) {
   if (!API_BASE_URL) {
     const error = new Error('Google Apps Script URL is not configured.')
     error.code = 'BACKEND_NOT_CONFIGURED'
     throw error
   }
 
+  const { keepalive = false, signal } = requestOptions || {}
   const response = await fetch(API_BASE_URL, {
     method: 'POST',
     headers: {
@@ -24,7 +25,9 @@ export async function requestAction(action, payload = {}) {
     body: JSON.stringify({
       action,
       ...payload
-    })
+    }),
+    keepalive,
+    signal
   })
 
   const responseText = await response.text()
@@ -42,4 +45,3 @@ export async function requestAction(action, payload = {}) {
 
   return data
 }
-

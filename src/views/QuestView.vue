@@ -396,7 +396,7 @@ async function handleSubmit() {
         return
       }
 
-      await progressStore.completeQuest(quest.value.id, { markedComplete: true })
+      progressStore.completeQuest(quest.value.id, { markedComplete: true })
       handleQuestSuccess(quest.value.completionText)
       return
     }
@@ -443,7 +443,7 @@ async function handleSubmit() {
         return
       }
 
-      await progressStore.completeQuest(quest.value.id, answerPayload, {
+      progressStore.completeQuest(quest.value.id, answerPayload, {
         passed: true
       })
       handleQuestSuccess(evaluation.message)
@@ -470,7 +470,7 @@ async function handleSubmit() {
       return
     }
 
-    await progressStore.completeQuest(quest.value.id, answerPayload)
+    progressStore.completeQuest(quest.value.id, answerPayload)
     handleQuestSuccess(evaluation.message)
   } finally {
     isSubmitting.value = false
