@@ -53,7 +53,6 @@ const cardStyle = computed(() => ({
     <p class="guardian-card__detail">{{ guardian.detail }}</p>
 
     <div class="guardian-card__traits">
-      <span>{{ guardian.crest }}</span>
       <span>{{ guardian.emblem }}</span>
     </div>
 

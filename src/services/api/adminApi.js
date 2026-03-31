@@ -52,17 +52,16 @@ export async function generateStudentReportData(user, studentId) {
   )
 }
 
+export async function getAdminActivityLogs(user, params = {}) {
+  return requestAction('getAdminActivityLogs', buildAdminPayload(user, params))
+}
+
 export async function getPassedStudents(user, params = {}) {
   return requestAction('getPassedStudents', buildAdminPayload(user, params))
 }
 
-export async function getCertificateData(user, studentId) {
-  return requestAction(
-    'getCertificateData',
-    buildAdminPayload(user, {
-      targetUserId: studentId
-    })
-  )
+export async function getStudentSubmissionRecords(user, params = {}) {
+  return requestAction('getStudentSubmissionRecords', buildAdminPayload(user, params))
 }
 
 export async function createStudent(user, payload = {}) {

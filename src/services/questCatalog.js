@@ -1,123 +1,14 @@
 import { QUEST_BANNERS, STORY_ASSETS } from '@/data/storyArtwork'
 
-const ROYAL_TRIAL_SECTIONS = [
-  {
-    id: 'part-1',
-    title: 'Part 1: Multiple Choice',
-    instruction: 'Read each statement carefully. Choose the letter of the correct answer.',
-    questions: [
-      {
-        number: 1,
-        key: 'usesAllValues',
-        prompt: 'Which measure uses all values?',
-        input: 'radio',
-        options: ['Mode', 'Median', 'Mean', 'Range'],
-        correctAnswer: 'Mean',
-        explanation: 'Mean is computed using every value in the dataset.'
-      },
-      {
-        number: 2,
-        key: 'leastAffectedByOutliers',
-        prompt: 'Which measure is least affected by outliers?',
-        input: 'radio',
-        options: ['Mean', 'Median', 'Mode', 'Range'],
-        correctAnswer: 'Median',
-        explanation: 'Median stays more stable because it depends on the middle position, not every distance.'
-      },
-      {
-        number: 3,
-        key: 'mostFrequentValue',
-        prompt: 'The most frequent value is called:',
-        input: 'radio',
-        options: ['Mean', 'Median', 'Mode', 'Center'],
-        correctAnswer: 'Mode',
-        explanation: 'Mode identifies the value that appears most often.'
-      },
-      {
-        number: 4,
-        key: 'meanOfSet',
-        prompt: 'Find the mean of the following data: 8, 10, 12, 14, 16',
-        input: 'number',
-        inputMode: 'numeric',
-        placeholder: 'Type your answer',
-        correctAnswer: 12,
-        explanation: 'Add the numbers to get 60, then divide by 5 to get 12.'
-      },
-      {
-        number: 5,
-        key: 'modeOfBooks',
-        prompt: 'The number of books read by students are: 2, 3, 3, 4, 5, 3, 6. What is the mode?',
-        input: 'number',
-        inputMode: 'numeric',
-        placeholder: 'Type your answer',
-        correctAnswer: 3,
-        explanation: 'The value 3 appears most often, so it is the mode.'
-      }
-    ]
-  },
-  {
-    id: 'part-2',
-    title: 'Part 2: True or False',
-    instruction: 'Choose whether each statement is True or False.',
-    questions: [
-      {
-        number: 1,
-        key: 'meanExtremeValues',
-        prompt: 'Mean is affected by extreme values.',
-        input: 'radio',
-        options: ['True', 'False'],
-        correctAnswer: 'True',
-        explanation: 'Extreme values can pull the mean upward or downward.'
-      },
-      {
-        number: 2,
-        key: 'medianArrangingData',
-        prompt: 'Median requires arranging data.',
-        input: 'radio',
-        options: ['True', 'False'],
-        correctAnswer: 'True',
-        explanation: 'You must order the data first to locate the middle value.'
-      },
-      {
-        number: 3,
-        key: 'modeMayNotExist',
-        prompt: 'Mode may not exist.',
-        input: 'radio',
-        options: ['True', 'False'],
-        correctAnswer: 'True',
-        explanation: 'If no value repeats, the dataset has no mode.'
-      },
-      {
-        number: 4,
-        key: 'centralTendencySpread',
-        prompt: 'Central tendency describes the spread of data.',
-        input: 'radio',
-        options: ['True', 'False'],
-        correctAnswer: 'False',
-        explanation: 'Central tendency describes the center, while spread describes how far values vary.'
-      },
-      {
-        number: 5,
-        key: 'sameMeanDifferentDistributions',
-        prompt: 'Two datasets can have the same mean but different distributions.',
-        input: 'radio',
-        options: ['True', 'False'],
-        correctAnswer: 'True',
-        explanation: 'Datasets can share one average while still being spread out in different ways.'
-      }
-    ]
+function createDynamicTask(mode, submitLabel, extra = {}) {
+  return {
+    mode,
+    title: mode === 'assessment' ? 'Assessment Activity' : 'Quest Activity',
+    prompt: 'This activity loads its question content directly from Google Sheets.',
+    submitLabel,
+    ...extra
   }
-]
-
-const ROYAL_TRIAL_FIELDS = ROYAL_TRIAL_SECTIONS.flatMap((section) =>
-  section.questions.map((question) => ({
-    key: question.key,
-    label: question.prompt,
-    type: question.input === 'radio' ? 'radio' : 'text',
-    placeholder: question.placeholder || '',
-    options: question.options || []
-  }))
-)
+}
 
 export const QUESTS = [
   {
@@ -148,7 +39,7 @@ export const QUESTS = [
       }
     ],
     instruction:
-      'Read the sales data of Merchant A and Merchant B carefully. Observe the numbers and think about which merchant may have the higher average. Answer the questions thoughtfully and submit your response.',
+      'Read the sales data of Merchant A and Merchant B carefully, then complete the Google Sheets-backed activity below.',
     storyLead: 'The King calls two rice sellers from the palengke.',
     dialogues: [
       {
@@ -178,42 +69,18 @@ export const QUESTS = [
         ]
       },
       {
-        title: 'Guide Questions',
+        title: 'Review Focus',
         tone: 'accent',
         items: [
-          '1. Is Merchant B telling the whole truth?',
-          '2. What could be misleading?'
+          'Compare the averages carefully.',
+          'Look for values that may distort the result.',
+          'Use the quest activity panel below to submit your reasoning.'
         ]
       }
     ],
-    task: {
-      mode: 'form',
-      title: 'Task / Quiz',
-      prompt: 'Review the data, answer the guide questions, and submit your reasoning.',
-      submitLabel: 'Submit Quest 1',
-      fields: [
-        {
-          key: 'higherAverage',
-          label: 'Who may have the higher average?',
-          type: 'radio',
-          options: ['Merchant A', 'Merchant B']
-        },
-        {
-          key: 'wholeTruth',
-          label: '1. Is Merchant B telling the whole truth?',
-          type: 'textarea',
-          placeholder: 'Write your explanation here.'
-        },
-        {
-          key: 'misleading',
-          label: '2. What could be misleading?',
-          type: 'textarea',
-          placeholder: 'Describe what could confuse the king.'
-        }
-      ]
-    },
+    task: createDynamicTask('form', 'Submit Quest 1'),
     completionText:
-      'Quest 1 complete. You noticed that Merchant B has the higher average, but the claim is misleading because one very large sales value affects the result.'
+      'Quest 1 complete. Your Google Sheets-backed responses were saved and the next quest is now unlocked.'
   },
   {
     id: 'quest-2',
@@ -243,7 +110,7 @@ export const QUESTS = [
       }
     ],
     instruction:
-      'Work with your group to examine the data provided. Discuss the questions together, solve them as a team, and submit your answers.',
+      'Work with your group to examine the data provided, then answer the Google Sheets-backed activity in order.',
     storyLead: 'You are divided into Data Explorer Teams.',
     dialogues: [
       {
@@ -268,74 +135,24 @@ export const QUESTS = [
         title: 'Scenario',
         tone: 'secondary',
         items: [
-          'Two basketball Teams claim superiority.',
+          'Two basketball teams claim superiority.',
           'Team Ginebra Scores: 20, 22, 18, 25, 15',
           'Team TNT Scores: 20, 20, 20, 20, 20'
         ]
       },
       {
-        title: 'Task',
+        title: 'Review Focus',
         tone: 'accent',
         items: [
-          '1. Compute Mean',
-          '2. Find Median',
-          '3. Identify Mode',
-          '4. Decide which team is more consistent'
+          'Compare center measures across both teams.',
+          'Check consistency, not just totals.',
+          'Use the question list below as the source of truth.'
         ]
       }
     ],
-    task: {
-      mode: 'form',
-      title: 'Task / Quiz',
-      prompt: 'Compute each measure carefully. Use "No mode" if a team has no repeated score.',
-      submitLabel: 'Submit Quest 2',
-      fields: [
-        {
-          key: 'ginebraMean',
-          label: 'Team Ginebra Mean',
-          type: 'text',
-          placeholder: 'Enter the mean'
-        },
-        {
-          key: 'tntMean',
-          label: 'Team TNT Mean',
-          type: 'text',
-          placeholder: 'Enter the mean'
-        },
-        {
-          key: 'ginebraMedian',
-          label: 'Team Ginebra Median',
-          type: 'text',
-          placeholder: 'Enter the median'
-        },
-        {
-          key: 'tntMedian',
-          label: 'Team TNT Median',
-          type: 'text',
-          placeholder: 'Enter the median'
-        },
-        {
-          key: 'ginebraMode',
-          label: 'Team Ginebra Mode',
-          type: 'text',
-          placeholder: 'Enter the mode or No mode'
-        },
-        {
-          key: 'tntMode',
-          label: 'Team TNT Mode',
-          type: 'text',
-          placeholder: 'Enter the mode'
-        },
-        {
-          key: 'consistentTeam',
-          label: 'Which team is more consistent?',
-          type: 'radio',
-          options: ['Team Ginebra', 'Team TNT']
-        }
-      ]
-    },
+    task: createDynamicTask('form', 'Submit Quest 2'),
     completionText:
-      'Quest 2 complete. You used mean, median, mode, and consistency to show that Team TNT is the steadier team.'
+      'Quest 2 complete. Your Google Sheets-backed responses were saved and the next quest is now unlocked.'
   },
   {
     id: 'quest-3',
@@ -416,7 +233,7 @@ export const QUESTS = [
       }
     ],
     instruction:
-      'Study the data carefully and answer the questions on your own.',
+      'Study the class data carefully, then answer the Google Sheets-backed activity below.',
     storyLead: 'The wise mean says:',
     dialogues: [
       {
@@ -458,68 +275,18 @@ export const QUESTS = [
         ]
       },
       {
-        title: 'Tasks',
+        title: 'Review Focus',
         tone: 'accent',
         items: [
-          '1. What is the mean score of Section Euclid?',
-          '2. What is the mean score of Section Pascal?',
-          '3. What is the median score of Section Euclid?',
-          '4. What is the median score of Section Pascal?',
-          '5. Which measure best represents the performance of each class?'
+          'Compute the center measures for both sections.',
+          'Compare fairness when an outlier is present.',
+          'Use the activity panel below for the official question list.'
         ]
-      },
-      {
-        title: 'Reflection',
-        tone: 'accent',
-        items: ['Is average always fair?']
       }
     ],
-    task: {
-      mode: 'form',
-      title: 'Task / Quiz',
-      prompt: 'Solve the measures first, then explain which measure is fairest and why.',
-      submitLabel: 'Submit Quest 4',
-      fields: [
-        {
-          key: 'euclidMean',
-          label: '1. Mean score of Section Euclid',
-          type: 'text',
-          placeholder: 'Enter the mean'
-        },
-        {
-          key: 'pascalMean',
-          label: '2. Mean score of Section Pascal',
-          type: 'text',
-          placeholder: 'Enter the mean'
-        },
-        {
-          key: 'euclidMedian',
-          label: '3. Median score of Section Euclid',
-          type: 'text',
-          placeholder: 'Enter the median'
-        },
-        {
-          key: 'pascalMedian',
-          label: '4. Median score of Section Pascal',
-          type: 'text',
-          placeholder: 'Enter the median'
-        },
-        {
-          key: 'bestMeasure',
-          label: '5. Which measure best represents the performance of each class?',
-          type: 'textarea',
-          placeholder: 'Explain which measure is fairest for Euclid and Pascal.'
-        },
-        {
-          key: 'fairnessReflection',
-          label: 'Reflection: Is average always fair?',
-          type: 'textarea',
-          placeholder: 'Write a short reflection here.'
-        }
-      ]
-    },
+    task: createDynamicTask('form', 'Submit Quest 4'),
     completionText:
-      'Quest 4 complete. You found the correct means and medians, then used a fairer measure to judge the classes.'
+      'Quest 4 complete. Your Google Sheets-backed responses were saved and the next quest is now unlocked.'
   },
   {
     id: 'quest-5',
@@ -549,7 +316,7 @@ export const QUESTS = [
       }
     ],
     instruction:
-      'Answer each question carefully, then submit your reasoning to unlock The Royal Trial.',
+      'Answer each activity carefully, then submit your Google Sheets-backed responses to unlock The Royal Trial.',
     storyLead: 'The king asks for one more act of data wisdom.',
     dialogues: [
       {
@@ -563,70 +330,20 @@ export const QUESTS = [
     ],
     dataCards: [
       {
-        title: 'Question 1',
+        title: 'Temperature Data',
         tone: 'secondary',
-        items: [
-          'Daily temperature (deg C): 30, 31, 30, 32, 35',
-          'Which measure best represents the data? Explain.'
-        ]
+        items: ['Daily temperature (deg C): 30, 31, 30, 32, 35']
       },
       {
-        title: 'Question 2',
+        title: 'Creative Challenge',
         tone: 'accent',
         items: [
-          'Create your own dataset where:',
-          'Mean is high',
-          'Median is low'
-        ]
-      },
-      {
-        title: 'Question 3',
-        tone: 'accent',
-        items: [
-          'Write a short reflection:',
-          'When should we trust the mean?',
-          'When should we trust the median?'
+          'Create a dataset where the mean is high and the median is low.',
+          'Reflect on when each center measure is trustworthy.'
         ]
       }
     ],
-    task: {
-      mode: 'form',
-      title: 'Task / Quiz',
-      prompt: 'Use clear reasoning, provide your own dataset, and reflect on when each measure is useful.',
-      submitLabel: 'Submit Quest 5',
-      fields: [
-        {
-          key: 'temperatureMeasure',
-          label: 'Question 1: Which measure best represents the temperature data?',
-          type: 'radio',
-          options: ['Mean', 'Median']
-        },
-        {
-          key: 'temperatureExplanation',
-          label: 'Question 1: Explain your answer',
-          type: 'textarea',
-          placeholder: 'Explain why that measure best represents the data.'
-        },
-        {
-          key: 'customDataset',
-          label: 'Question 2: Create your own dataset',
-          type: 'text',
-          placeholder: 'Example: 2, 2, 3, 100'
-        },
-        {
-          key: 'trustMean',
-          label: 'Question 3: When should we trust the mean?',
-          type: 'textarea',
-          placeholder: 'Write a short reflection.'
-        },
-        {
-          key: 'trustMedian',
-          label: 'Question 3: When should we trust the median?',
-          type: 'textarea',
-          placeholder: 'Write a short reflection.'
-        }
-      ]
-    },
+    task: createDynamicTask('form', 'Submit Quest 5'),
     completionText:
       'Quest 5 complete. You finished the enrichment challenge and unlocked The Royal Trial.'
   },
@@ -658,7 +375,7 @@ export const QUESTS = [
       }
     ],
     instruction:
-      'Complete every assessment item carefully. Submit once to reveal your score, review the correct answers, and unlock the END QUEST.',
+      'Complete every assessment item carefully. The questions, answer choices, and answer key are loaded from Google Sheets.',
     storyLead: 'You must now defend the truth before the King.',
     dialogues: [
       {
@@ -676,39 +393,31 @@ export const QUESTS = [
     ],
     dataCards: [
       {
-        title: 'Evaluating Learning',
+        title: 'Assessment Flow',
         tone: 'secondary',
         items: [
-          'Part 1: Multiple Choice',
-          'Part 2: True or False',
-          'Answer every question before you submit.'
+          'The final trial content is grouped dynamically by Google Sheets section.',
+          'Answer every required item before you submit.',
+          'Review the sheet-provided feedback after scoring.'
         ]
       },
       {
-        title: 'Royal Reminder',
+        title: 'Reminder',
         tone: 'accent',
         items: [
-          'Mean uses all values.',
-          'Median is the middle value after arranging the data.',
-          'Mode is the value that appears most often.'
+          'Check each item carefully before submitting.',
+          'Computed responses can accept math expressions when the sheet marks them as math-enabled.'
         ]
       }
     ],
-    task: {
-      mode: 'assessment',
-      title: 'Evaluating Learning',
-      prompt:
-        'Read each statement carefully, answer all ten items, and submit to reveal your score and the correct answers.',
+    task: createDynamicTask('assessment', 'Submit Answers', {
       introEyebrow: 'Before The Throne',
       introLines: [
-        'You must now defend the truth before the King',
-        'You have learned the secrets of Mean, Median, and Mode. Now prove your knowledge.'
+        'The final assessment is loaded from Google Sheets.',
+        'Review each section carefully before you submit.'
       ],
-      submitLabel: 'Submit Answers',
-      passScore: 70,
-      sections: ROYAL_TRIAL_SECTIONS,
-      fields: ROYAL_TRIAL_FIELDS
-    },
+      passScore: 70
+    }),
     completionText:
       'The Royal Trial is complete. Your assessment has been recorded and the END QUEST is now unlocked.'
   },

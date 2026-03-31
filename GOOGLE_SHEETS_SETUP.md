@@ -6,6 +6,7 @@ responses, certificates, and admin data into Google Sheets through Google Apps S
 Related files:
 
 - Backend script: [`google-apps-script/Code.gs`](./google-apps-script/Code.gs)
+- QuestContent template: [`google-apps-script/QuestContent.template.csv`](./google-apps-script/QuestContent.template.csv)
 - System flow: [`google-apps-script/FLOW.md`](./google-apps-script/FLOW.md)
 - Sheet schema: [`google-apps-script/SCHEMA.md`](./google-apps-script/SCHEMA.md)
 - Env example: [`.env.example`](./.env.example)
@@ -23,6 +24,7 @@ You do not need to create the tabs manually. The backend creates:
 - `Scores`
 - `Responses`
 - `ActivityLogs`
+- `QuestContent`
 
 ## 2. Add the Apps Script code
 
@@ -96,6 +98,26 @@ Seeded credentials:
 
 The raw password is only for login. The sheet stores its SHA-256 hash.
 
+## 6.5 Populate `QuestContent`
+
+Import [`google-apps-script/QuestContent.template.csv`](./google-apps-script/QuestContent.template.csv)
+into the `QuestContent` tab if you want a ready-made starting dataset for the migrated quests.
+
+Included in the template:
+
+- `quest-1`
+- `quest-2`
+- `quest-4`
+- `quest-5`
+- `quest-6`
+
+Excluded from the template:
+
+- `quest-3`
+
+The template is only deployment data. The runtime app still reads from the `QuestContent` sheet,
+not from the CSV file.
+
 ## 7. Verify the backend
 
 ### Health check
@@ -117,6 +139,10 @@ Confirm the spreadsheet updates these tabs:
 - `Scores`
 - `Responses`
 - `ActivityLogs`
+- `QuestContent`
+
+For the quiz and assessment system, also confirm that `QuestContent` is populated with the
+question rows the frontend should render. The app no longer falls back to hardcoded quiz content.
 
 ### Teacher/admin check
 

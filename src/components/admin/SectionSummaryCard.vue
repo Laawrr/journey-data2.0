@@ -15,7 +15,6 @@ defineProps({
       <p><strong>Passed:</strong> {{ item.passedStudents }}</p>
       <p><strong>In Progress:</strong> {{ item.inProgressStudents }}</p>
       <p><strong>Average Score:</strong> {{ item.averageScore }}</p>
-      <p><strong>Certificate Ready:</strong> {{ item.certificateReady }}</p>
     </div>
   </article>
 </template>

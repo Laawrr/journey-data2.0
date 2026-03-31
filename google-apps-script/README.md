@@ -21,6 +21,7 @@ Student actions:
 - `signupUser`
 - `loginUser`
 - `getUserProgress`
+- `getQuestContent`
 - `saveQuestProgress`
 - `saveQuestScore`
 - `submitQuestAnswers`
@@ -36,8 +37,9 @@ Admin read actions:
 - `getSectionSummary`
 - `getStudentResponses`
 - `generateStudentReportData`
+- `getAdminActivityLogs`
+- `getStudentSubmissionRecords`
 - `getPassedStudents`
-- `getCertificateData`
 
 Admin write actions:
 
@@ -54,9 +56,14 @@ Admin write actions:
 - stores quest status in `Progress`
 - stores graded scores in `Scores`
 - stores per-quest answers in `Responses`
+- stores quiz and assessment rows in `QuestContent`
 - stores classroom activity history in `ActivityLogs`
 - rebuilds frontend app state during login and progress fetches
 - protects admin endpoints so only `teacher` and `admin` roles can use them
+
+Optional deployment helper:
+
+- import [`QuestContent.template.csv`](./QuestContent.template.csv) into the `QuestContent` tab to preload sheet-backed rows for Quest 1, 2, 4, 5, and 6
 
 ## Demo Teacher Account
 

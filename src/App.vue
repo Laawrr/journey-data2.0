@@ -16,6 +16,9 @@ const pageShellClass = computed(() => ({
   'page-shell--fullscreen': Boolean(route.meta.fullscreenShell)
 }))
 const isStudentSession = computed(() => authStore.isAuthenticated && !authStore.isTeacher)
+const showSessionRefreshBanner = computed(
+  () => isStudentSession.value && progressStore.isRefreshingSession && !progressStore.syncPending
+)
 const offlineMessage = computed(
   () => 'Connection lost. Google Sheets data cannot be loaded or saved until you reconnect.'
 )
@@ -32,7 +35,7 @@ function resolveRouteTransition(currentRoute) {
 const handleOnline = async () => {
   isOnline.value = true
 
-  if (authStore.user && !authStore.isTeacher) {
+  if (authStore.user && !authStore.isTeacher && progressStore.syncPending) {
     await progressStore.syncProgress(authStore.user)
   }
 }
@@ -56,6 +59,10 @@ onBeforeUnmount(() => {
   <div class="app-shell">
     <div v-if="!isOnline" class="network-banner">
       {{ offlineMessage }}
+    </div>
+
+    <div v-else-if="showSessionRefreshBanner" class="network-banner network-banner--soft">
+      Refreshing your Google Sheets session in the background.
     </div>
 
     <div v-else-if="isStudentSession && progressStore.syncPending" class="network-banner network-banner--soft">

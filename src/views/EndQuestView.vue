@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ProgressBar from '@/components/ProgressBar.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import QuestNarratorPanel from '@/components/quest/QuestNarratorPanel.vue'
+import QuestFloatingNarration from '@/components/quest/QuestFloatingNarration.vue'
 import QuestTutorialPanel from '@/components/quest/QuestTutorialPanel.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
 import BadgePopup from '@/components/quest-feedback/BadgePopup.vue'
@@ -13,7 +13,7 @@ import QuestResultModal from '@/components/quest-feedback/QuestResultModal.vue'
 import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionOverlay.vue'
 import { useQuestFeedback } from '@/composables/useQuestFeedback'
 import { STORY_ASSETS } from '@/data/storyArtwork'
-import { getQuestNarration, getQuestTutorial } from '@/data/questSupport'
+import { getQuestTutorial } from '@/data/questSupport'
 import {
   getJourneyCompletionBanner,
   getQuestEntryScene,
@@ -28,6 +28,7 @@ import { useProgressStore } from '@/stores/progress'
 const router = useRouter()
 const authStore = useAuthStore()
 const progressStore = useProgressStore()
+const endQuestPageRef = ref(null)
 const isFinishing = ref(false)
 const {
   transitionScene,
@@ -65,7 +66,6 @@ const mainQuestRangeLabel = computed(() => `Quest 1 to Quest ${MAIN_QUESTS[MAIN_
 const gradedQuestLabel = computed(() =>
   GRADED_QUESTS.map((quest) => `Quest ${quest.order}`).join(', ')
 )
-const endQuestNarration = computed(() => getQuestNarration('end-quest'))
 const endQuestTutorial = computed(() => getQuestTutorial('end-quest'))
 
 const endQuestMessage = computed(() =>
@@ -121,7 +121,7 @@ async function finishJourney() {
 </script>
 
 <template>
-  <section class="page-grid">
+  <section ref="endQuestPageRef" class="page-grid">
     <section class="page-card section-card stack-lg end-hero animate-fade-up" style="--delay: 0.02s">
       <span class="eyebrow">END QUEST</span>
       <div class="end-hero__top">
@@ -163,10 +163,7 @@ async function finishJourney() {
     </section>
 
     <section class="page-card section-card stack-lg animate-fade-up" style="--delay: 0.1s">
-      <div class="end-quest__support-grid">
-        <QuestNarratorPanel :narrator="endQuestNarration" />
-        <QuestTutorialPanel :tutorial="endQuestTutorial" />
-      </div>
+      <QuestTutorialPanel :tutorial="endQuestTutorial" />
 
       <div class="stack-sm">
         <h2 class="heading-md">Final Score / Progress Summary</h2>
@@ -298,6 +295,8 @@ async function finishJourney() {
       @primary="openSummary"
       @secondary="closeResultModal"
     />
+
+    <QuestFloatingNarration :content-ref="endQuestPageRef" page-title="END QUEST" />
   </section>
 </template>
 
@@ -411,13 +410,6 @@ async function finishJourney() {
   line-height: 1.6;
 }
 
-.end-quest__support-grid {
-  display: grid;
-  gap: 1rem;
-  align-items: start;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .end-actions {
   border: 1px solid rgba(242, 211, 136, 0.6);
   background:
@@ -449,10 +441,6 @@ async function finishJourney() {
 }
 
 @media (max-width: 760px) {
-  .end-quest__support-grid {
-    grid-template-columns: 1fr;
-  }
-
   .end-hero__top {
     grid-template-columns: 1fr;
   }

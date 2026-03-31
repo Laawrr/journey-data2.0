@@ -1,7 +1,7 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import QuestLabelCapsule from '@/components/QuestLabelCapsule.vue'
-import QuestNarratorPanel from '@/components/quest/QuestNarratorPanel.vue'
+import QuestFloatingNarration from '@/components/quest/QuestFloatingNarration.vue'
 import QuestSolutionPanel from '@/components/quest/QuestSolutionPanel.vue'
 import QuestThreeMeanLab from '@/components/quest/QuestThreeMeanLab.vue'
 
@@ -54,10 +54,6 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  narrator: {
-    type: Object,
-    default: null
-  },
   tutorial: {
     type: Object,
     default: null
@@ -69,6 +65,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['advance', 'back', 'finish', 'dashboard', 'continue'])
+const questThreePageRef = ref(null)
 
 const isFinalScene = computed(() => props.currentScene === props.totalScenes)
 const showMeanLab = computed(() => props.scene?.id === 'temple-of-the-mean')
@@ -103,99 +100,10 @@ const primaryAction = computed(() => {
 
   return props.isCompleted ? 'continue' : 'finish'
 })
-
-function normalizeLine(value = '') {
-  return String(value || '').replace(/\s+/g, ' ').trim()
-}
-
-function joinNarrationParts(parts = []) {
-  return parts.map((part) => normalizeLine(part)).filter(Boolean).join(' ')
-}
-
-function getExampleNarration(example = {}) {
-  const parts = []
-
-  if (example.title) {
-    parts.push(example.title)
-  }
-
-  if (example.data) {
-    parts.push(`Data set: ${example.data}.`)
-  }
-
-  if (example.expression) {
-    parts.push(
-      `${example.expression.label} equals ${example.expression.numerator} divided by ${example.expression.denominator} equals ${example.result}.`
-    )
-  }
-
-  if (example.dataRows?.length) {
-    parts.push(...example.dataRows)
-  }
-
-  if (!example.expression && example.result) {
-    const resultLabel = example.label || 'Result'
-    parts.push(`${resultLabel}: ${example.result}.`)
-  }
-
-  return parts
-}
-
-const solutionNarration = computed(() => {
-  if (!props.isCompleted || !isFinalScene.value || !props.solution?.sections?.length) {
-    return []
-  }
-
-  return [
-    props.solution.eyebrow,
-    props.solution.title,
-    props.solution.description,
-    ...props.solution.sections.flatMap((section) => [section.title, ...(section.lines || [])])
-  ]
-})
-
-const lessonNarrator = computed(() => {
-  const conceptLines = props.scene?.formula
-    ? [
-        `${props.scene.formula.label} equals ${props.scene.formula.numerator} divided by ${props.scene.formula.denominator}.`,
-        'Add every value first, then divide by how many values appear in the set.'
-      ]
-    : props.scene?.conceptLines || []
-  const meanLabNarration = showMeanLab.value
-    ? [
-        'Interactive Mean Lab.',
-        'Drag the data points and watch the mean move.',
-        'The mean marker uses every value. Pull one point far away and the average shifts with it.'
-      ]
-    : []
-
-  return {
-    ...props.narrator,
-    label: props.narrator?.label || `${props.scene?.speaker || 'Lesson'} narrator`,
-    title: props.narrator?.title || `${props.scene?.title || 'Quest 3'} narration`,
-    script: joinNarrationParts([
-      `Quest 3, scene ${props.currentScene} of ${props.totalScenes}.`,
-      props.scene?.title,
-      props.scene?.intro,
-      props.quest?.subtitle,
-      `Focus: ${sceneFocusLabel.value}.`,
-      `Guide: ${props.scene?.speaker}.`,
-      `Progress: ${completedSceneCount.value} of ${props.totalScenes} scenes read.`,
-      ...(props.scene?.dialogue || []),
-      props.scene?.conceptTitle,
-      ...conceptLines,
-      ...getExampleNarration(props.scene?.example),
-      ...meanLabNarration,
-      props.scene?.takeawayTitle,
-      ...(props.scene?.takeawayLines || []),
-      ...solutionNarration.value
-    ])
-  }
-})
 </script>
 
 <template>
-  <section class="page-grid quest-three-page" :class="`quest-three-page--${scene.tone || 'mean'}`">
+  <section ref="questThreePageRef" class="page-grid quest-three-page" :class="`quest-three-page--${scene.tone || 'mean'}`">
     <section class="page-card section-card split-layout quest-three__hero animate-fade-up" style="--delay: 0.02s">
       <div class="quest-three__hero-copy">
         <div class="quest-three__hero-topline">
@@ -226,8 +134,6 @@ const lessonNarrator = computed(() => {
 
     <section class="page-card section-card quest-three__lesson animate-fade-up" style="--delay: 0.08s">
       <div class="quest-three__lesson-shell">
-        <QuestNarratorPanel class="quest-three__narrator" :narrator="lessonNarrator" compact />
-
         <div class="quest-three__flow">
           <section class="quest-three__section">
             <p class="quest-three__surface-label">{{ scene.speaker }}</p>
@@ -345,6 +251,8 @@ const lessonNarrator = computed(() => {
         </button>
       </div>
     </section>
+
+    <QuestFloatingNarration :content-ref="questThreePageRef" :page-title="scene.title" />
   </section>
 </template>
 

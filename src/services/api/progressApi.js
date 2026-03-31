@@ -95,7 +95,7 @@ function buildScoresSheetPayload(user, progress) {
   }
 }
 
-function toResponseRows(quest, savedAnswer) {
+function toResponseRows(quest, savedAnswer, contentDefinition = null) {
   if (!quest || !savedAnswer) {
     return []
   }
@@ -134,25 +134,48 @@ function toResponseRows(quest, savedAnswer) {
     return [
       {
         questionKey: 'response',
-        question: quest.task?.prompt || quest.title,
+        question: contentDefinition?.questions?.[0]?.question || quest.task?.prompt || quest.title,
         answer: String(savedAnswer)
       }
     ]
   }
 
-  return (quest.task?.fields || [])
-    .map((field) => ({
-      questionKey: field.key,
-      question: field.label,
-      answer: String(savedAnswer[field.key] || '').trim()
+  if (contentDefinition?.questions?.length) {
+    return contentDefinition.questions
+      .map((question) => ({
+        questionKey: question.key,
+        question: question.question,
+        answer: String(savedAnswer[question.key] || '').trim()
+      }))
+      .filter((row) => row.answer)
+  }
+
+  return Object.entries(savedAnswer)
+    .filter(([key, value]) => !['assessmentResult', 'gradingResult'].includes(key) && String(value || '').trim())
+    .map(([key, value]) => ({
+      questionKey: key,
+      question: key,
+      answer: String(value || '').trim()
     }))
-    .filter((row) => row.answer)
 }
 
-function buildCompletedQuestPayloads(user, progress) {
+function buildCompletedQuestPayloads(user, progress, contentDefinitions = {}, questIds = null) {
   const userId = resolveUserId(user)
+  const allowedQuestIds = Array.isArray(questIds)
+    ? new Set(questIds.map((item) => String(item || '').trim()).filter(Boolean))
+    : null
 
-  return QUESTS.filter((quest) => progress?.quests?.[quest.id]?.completed).map((quest) => ({
+  return QUESTS.filter((quest) => {
+    if (!progress?.quests?.[quest.id]?.completed) {
+      return false
+    }
+
+    if (allowedQuestIds !== null) {
+      return allowedQuestIds.has(quest.id)
+    }
+
+    return true
+  }).map((quest) => ({
     quest,
     markPayload: {
       userId,
@@ -167,18 +190,26 @@ function buildCompletedQuestPayloads(user, progress) {
       userId,
       questName: quest.title,
       questId: quest.id,
-      answers: toResponseRows(quest, progress?.quests?.[quest.id]?.answer)
+      answers: toResponseRows(
+        quest,
+        progress?.quests?.[quest.id]?.answer,
+        contentDefinitions?.[quest.id] || null
+      )
     }
   }))
 }
 
-export async function getUserProgress(identity) {
+export async function getUserProgress(identity, options = {}) {
   const payload =
     typeof identity === 'string'
       ? { email: identity }
       : { userId: resolveUserId(identity), email: identity?.email || '' }
 
-  return requestAction('getUserProgress', payload)
+  return requestAction('getUserProgress', {
+    ...payload,
+    includeFinalSummary: options.includeFinalSummary === true,
+    includeResponses: options.includeResponses === true
+  })
 }
 
 export async function saveQuestProgress(payload) {
@@ -197,10 +228,16 @@ export async function markQuestComplete(payload) {
   return requestAction('markQuestComplete', payload)
 }
 
-export async function syncUserJourney(user, progress) {
+export async function syncUserJourney(user, progress, contentDefinitions = {}, options = {}) {
   const progressPayload = buildProgressSheetPayload(user, progress)
   const scorePayload = buildScoresSheetPayload(user, progress)
-  const completedQuestPayloads = buildCompletedQuestPayloads(user, progress)
+  const questIds = Object.prototype.hasOwnProperty.call(options, 'questIds') ? options.questIds : null
+  const completedQuestPayloads = buildCompletedQuestPayloads(
+    user,
+    progress,
+    contentDefinitions,
+    questIds
+  )
 
   await saveQuestProgress(progressPayload)
   await saveQuestScore(scorePayload)

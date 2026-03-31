@@ -1,46 +1,301 @@
 import { getQuestById } from './questCatalog'
+import { areMathValuesEquivalent, evaluateMathExpression, formatMathPreviewValue } from './mathExpressions'
+import { getQuestContentDefinition } from './questContent'
+
+function toTextValue(value) {
+  return value === undefined || value === null ? '' : String(value)
+}
 
 function normalizeText(value) {
-  return String(value || '').trim()
+  return toTextValue(value).trim()
 }
 
 function normalizeCompactText(value) {
   return normalizeText(value).toLowerCase().replace(/\s+/g, ' ')
 }
 
-function includesAnyKeyword(value, keywords = []) {
-  const normalizedValue = normalizeCompactText(value)
-  return keywords.some((keyword) => normalizedValue.includes(normalizeCompactText(keyword)))
-}
-
-function includesKeywordGroups(value, groups = []) {
-  const normalizedValue = normalizeCompactText(value)
-  return groups.every((group) =>
-    group.some((keyword) => normalizedValue.includes(normalizeCompactText(keyword)))
-  )
-}
-
-function buildTemplate(fields = []) {
-  return fields.reduce((result, field) => {
-    result[field.key] = ''
+function buildTemplate(questions = []) {
+  return questions.reduce((result, question) => {
+    result[question.key] = ''
     return result
   }, {})
 }
 
-export function createSubmissionTemplate(quest) {
-  return quest?.task?.fields ? buildTemplate(quest.task.fields) : {}
+function getResolvedTaskContent(quest, explicitTaskContent = null) {
+  if (explicitTaskContent?.questions?.length) {
+    return explicitTaskContent
+  }
+
+  return getQuestContentDefinition(quest?.id)
 }
 
-export function normalizeSubmission(quest, savedAnswer) {
-  const template = createSubmissionTemplate(quest)
+function hasSubmissionValue(value) {
+  if (Array.isArray(value)) {
+    return value.length > 0
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.entries(value).some(
+      ([key, item]) => !['assessmentResult', 'gradingResult'].includes(key) && hasSubmissionValue(item)
+    )
+  }
+
+  return normalizeText(value).length > 0
+}
+
+function isStructuredRule(rule) {
+  return Boolean(rule && typeof rule === 'object' && !Array.isArray(rule))
+}
+
+function formatExactAnswerDisplay(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeText(item)).filter(Boolean).join(' / ')
+  }
+
+  if (value && typeof value === 'object') {
+    return normalizeText(value.displayAnswer || value.summary || '')
+  }
+
+  return normalizeText(value)
+}
+
+function formatQuestionAnswer(question, value) {
+  const normalizedValue = normalizeText(value)
+
+  if (!normalizedValue) {
+    return 'No answer'
+  }
+
+  if (!question?.isMathEnabled) {
+    return normalizedValue
+  }
+
+  const evaluatedValue = evaluateMathExpression(normalizedValue)
+
+  if (!evaluatedValue.valid) {
+    return normalizedValue
+  }
+
+  const formattedMathValue = formatMathPreviewValue(evaluatedValue.value)
+  return normalizedValue === formattedMathValue
+    ? formattedMathValue
+    : `${normalizedValue} (= ${formattedMathValue})`
+}
+
+function evaluateKeywordRule(userValue, rule) {
+  const normalizedValue = normalizeCompactText(userValue)
+  const minLength = Number(rule.minLength || 0)
+
+  if (normalizedValue.length < minLength) {
+    return false
+  }
+
+  if (Array.isArray(rule.groups) && rule.groups.length) {
+    return rule.groups.every((group) =>
+      (group || []).some((keyword) => normalizedValue.includes(normalizeCompactText(keyword)))
+    )
+  }
+
+  if (Array.isArray(rule.keywordsAll) && rule.keywordsAll.length) {
+    return rule.keywordsAll.every((keyword) => normalizedValue.includes(normalizeCompactText(keyword)))
+  }
+
+  if (Array.isArray(rule.keywords) && rule.keywords.length) {
+    return rule.keywords.some((keyword) => normalizedValue.includes(normalizeCompactText(keyword)))
+  }
+
+  return false
+}
+
+function parseDatasetValues(value) {
+  return normalizeText(value)
+    .split(/[\s,;\n]+/g)
+    .map((token) => token.trim())
+    .filter(Boolean)
+    .map((token) => Number(token))
+    .filter((token) => Number.isFinite(token))
+}
+
+function getDatasetMedian(values) {
+  if (!values.length) {
+    return NaN
+  }
+
+  const sortedValues = [...values].sort((left, right) => left - right)
+  const middleIndex = Math.floor(sortedValues.length / 2)
+
+  if (sortedValues.length % 2 === 1) {
+    return sortedValues[middleIndex]
+  }
+
+  return (sortedValues[middleIndex - 1] + sortedValues[middleIndex]) / 2
+}
+
+function evaluateDatasetRule(userValue, rule) {
+  const datasetValues = parseDatasetValues(userValue)
+  const minCount = Number(rule.minCount || 0)
+
+  if (!datasetValues.length || datasetValues.length < minCount) {
+    return false
+  }
+
+  const meanValue = datasetValues.reduce((sum, value) => sum + value, 0) / datasetValues.length
+  const medianValue = getDatasetMedian(datasetValues)
+  const datasetRule = normalizeCompactText(rule.rule || rule.condition)
+
+  switch (datasetRule) {
+    case 'mean_gt_median':
+      return meanValue > medianValue
+    case 'mean_gte_median':
+      return meanValue >= medianValue
+    case 'mean_lt_median':
+      return meanValue < medianValue
+    case 'mean_lte_median':
+      return meanValue <= medianValue
+    default:
+      return false
+  }
+}
+
+function evaluateStructuredAnswer(question, userValue, rule) {
+  const normalizedUserValue = normalizeText(userValue)
+  const ruleType = normalizeCompactText(rule.type)
+
+  if (!normalizedUserValue) {
+    return false
+  }
+
+  switch (ruleType) {
+    case 'math_expression':
+      return areMathValuesEquivalent(normalizedUserValue, rule.value)
+    case 'exact':
+      return normalizeCompactText(normalizedUserValue) === normalizeCompactText(rule.value)
+    case 'any_of':
+      return (rule.values || []).some(
+        (candidate) => normalizeCompactText(normalizedUserValue) === normalizeCompactText(candidate)
+      )
+    case 'dataset_condition':
+      return evaluateDatasetRule(normalizedUserValue, rule)
+    case 'keywords_all':
+      return evaluateKeywordRule(normalizedUserValue, {
+        ...rule,
+        keywordsAll: rule.keywords || rule.keywordsAll
+      })
+    case 'keyword_groups':
+      return evaluateKeywordRule(normalizedUserValue, rule)
+    case 'keywords_any':
+    default:
+      return evaluateKeywordRule(normalizedUserValue, rule)
+  }
+}
+
+function evaluateQuestionAnswer(question, answer) {
+  const normalizedAnswer = normalizeText(answer)
+  const questionResultBase = {
+    prompt: question.question,
+    sectionTitle: question.sectionName,
+    userAnswer: formatQuestionAnswer(question, answer),
+    correctAnswer: '',
+    explanation: question.explanation || ''
+  }
+
+  if (!question.required && !normalizedAnswer) {
+    return {
+      answered: false,
+      correct: true,
+      pointsEarned: 0,
+      pointsPossible: question.points,
+      questionResult: null
+    }
+  }
+
+  if (!normalizedAnswer) {
+    return {
+      answered: false,
+      correct: false,
+      pointsEarned: 0,
+      pointsPossible: question.points,
+      questionResult: null
+    }
+  }
+
+  if (!question.autoGradable) {
+    return {
+      answered: true,
+      correct: true,
+      pointsEarned: question.points,
+      pointsPossible: question.points,
+      questionResult: null
+    }
+  }
+
+  let isCorrect = false
+  const correctAnswer = question.correctAnswer
+
+  if (question.isMathEnabled) {
+    isCorrect = areMathValuesEquivalent(normalizedAnswer, correctAnswer)
+  } else if (Array.isArray(correctAnswer)) {
+    isCorrect = correctAnswer.some(
+      (candidate) => normalizeCompactText(normalizedAnswer) === normalizeCompactText(candidate)
+    )
+  } else if (isStructuredRule(correctAnswer)) {
+    isCorrect = evaluateStructuredAnswer(question, normalizedAnswer, correctAnswer)
+  } else {
+    isCorrect = normalizeCompactText(normalizedAnswer) === normalizeCompactText(correctAnswer)
+  }
+
+  return {
+    answered: true,
+    correct: isCorrect,
+    pointsEarned: isCorrect ? question.points : 0,
+    pointsPossible: question.points,
+    questionResult: {
+      ...questionResultBase,
+      correct: isCorrect,
+      correctAnswer: formatExactAnswerDisplay(correctAnswer)
+    }
+  }
+}
+
+function buildEvaluationMessage(quest, result, hasManualOnlyQuestions) {
+  if (!result.isValid) {
+    return result.message
+  }
+
+  if (quest?.task?.mode === 'assessment') {
+    return result.passed
+      ? `Assessment complete. You scored ${result.correctCount}/${result.totalQuestions} (${result.scorePercent}%).`
+      : `You scored ${result.correctCount}/${result.totalQuestions} (${result.scorePercent}%). Review the corrections and try again.`
+  }
+
+  if (result.passed) {
+    if (hasManualOnlyQuestions) {
+      return quest?.completionText || 'Quest complete. Your responses were saved successfully.'
+    }
+
+    return quest?.completionText || 'Quest complete. All required checks were satisfied.'
+  }
+
+  return 'Some required answers still need attention before this quest can be completed.'
+}
+
+export function createSubmissionTemplate(quest, taskContent = null) {
+  const resolvedTaskContent = getResolvedTaskContent(quest, taskContent)
+  return buildTemplate(resolvedTaskContent?.questions || [])
+}
+
+export function normalizeSubmission(quest, savedAnswer, taskContent = null) {
+  const resolvedTaskContent = getResolvedTaskContent(quest, taskContent)
+  const template = createSubmissionTemplate(quest, resolvedTaskContent)
 
   if (!savedAnswer || typeof savedAnswer !== 'object' || Array.isArray(savedAnswer)) {
     const legacyValue = normalizeText(savedAnswer)
+    const questions = resolvedTaskContent?.questions || []
 
-    if (legacyValue && quest?.task?.fields?.length === 1) {
+    if (legacyValue && questions.length === 1) {
       return {
         ...template,
-        [quest.task.fields[0].key]: legacyValue
+        [questions[0].key]: legacyValue
       }
     }
 
@@ -53,476 +308,186 @@ export function normalizeSubmission(quest, savedAnswer) {
   }
 }
 
-export function evaluateQuestSubmission(quest, submission) {
+export function evaluateQuestSubmission(quest, taskContent, submission) {
+  const resolvedTaskContent = getResolvedTaskContent(quest, taskContent)
+
   if (!quest) {
     return {
       passed: false,
+      isValid: false,
       message: 'Quest data is unavailable.'
     }
   }
 
-  switch (quest.id) {
-    case 'quest-1':
-      return evaluateQuestOne(submission)
-    case 'quest-2':
-      return evaluateQuestTwo(submission)
-    case 'quest-3':
-      return {
-        passed: true,
-        message: quest.completionText
-      }
-    case 'quest-4':
-      return evaluateQuestFour(submission, quest.completionText)
-    case 'quest-5':
-      return evaluateQuestFive(submission, quest.completionText)
-    case 'quest-6':
-      return evaluateQuestSix(quest, submission)
-    default:
-      return {
-        passed: false,
-        message: 'No evaluator is configured for this quest.'
-      }
-  }
-}
-
-function evaluateQuestOne(submission = {}) {
-  const higherAverage = normalizeText(submission.higherAverage)
-  const wholeTruth = normalizeText(submission.wholeTruth)
-  const misleading = normalizeText(submission.misleading)
-  const wholeTruthLooksCorrect =
-    includesAnyKeyword(wholeTruth, [
-      'not the whole truth',
-      'not entirely',
-      'not completely',
-      'partial',
-      'partly',
-      'no'
-    ]) || includesKeywordGroups(wholeTruth, [['higher average'], ['but', 'however']])
-  const misleadingLooksCorrect = includesAnyKeyword(misleading, [
-    'outlier',
-    'extreme',
-    '1200',
-    'one very large',
-    'very large',
-    'unusual',
-    'consistent',
-    'steady'
-  ])
-
-  if (!higherAverage || wholeTruth.length < 20 || misleading.length < 20) {
-    return {
-      passed: false,
-      message: 'Complete all Quest 1 answers thoughtfully before submitting.'
-    }
-  }
-
-  if (higherAverage !== 'Merchant B') {
-    return {
-      passed: false,
-      message: 'Recheck the averages. One merchant does have the higher average, even if the claim is incomplete.'
-    }
-  }
-
-  if (!wholeTruthLooksCorrect || !misleadingLooksCorrect) {
-    return {
-      passed: false,
-      message:
-        'Your explanation needs the key idea: Merchant B has the higher mean, but one extreme sale makes the claim incomplete and can hide consistency.'
-    }
-  }
-
-  return {
-    passed: true,
-    message:
-      'Quest 1 complete. Merchant B has the higher average, but the data is misleading because one unusually large value affects the result.'
-  }
-}
-
-function evaluateQuestTwo(submission = {}) {
-  const answers = {
-    ginebraMean: normalizeNumber(submission.ginebraMean),
-    tntMean: normalizeNumber(submission.tntMean),
-    ginebraMedian: normalizeNumber(submission.ginebraMedian),
-    tntMedian: normalizeNumber(submission.tntMedian),
-    ginebraMode: normalizeCompactText(submission.ginebraMode),
-    tntMode: normalizeNumber(submission.tntMode),
-    consistentTeam: normalizeCompactText(submission.consistentTeam)
-  }
-
-  const requiredValues = Object.values(answers)
-  if (requiredValues.some((value) => !value)) {
-    return {
-      passed: false,
-      message: 'Answer every Quest 2 field before submitting.'
-    }
-  }
-
-  const checks = [
-    answers.ginebraMean === 20,
-    answers.tntMean === 20,
-    answers.ginebraMedian === 20,
-    answers.tntMedian === 20,
-    ['no mode', 'none', 'no'].includes(answers.ginebraMode),
-    answers.tntMode === 20,
-    ['team tnt', 'tnt'].includes(answers.consistentTeam)
-  ]
-
-  if (checks.every(Boolean)) {
-    return {
-      passed: true,
-      message:
-        'Quest 2 complete. Both teams have the same mean and median, but Team TNT is more consistent because its scores do not change.'
-    }
-  }
-
-  return {
-    passed: false,
-    message:
-      'Some Quest 2 answers still need correction. Recheck the mean, median, mode, and which team stays the most consistent.'
-  }
-}
-
-function evaluateSingleChoice(selectedValue, expectedValue, successMessage, failureMessage) {
-  if (normalizeText(selectedValue) === normalizeText(expectedValue)) {
-    return {
-      passed: true,
-      message: successMessage
-    }
-  }
-
-  return {
-    passed: false,
-    message: failureMessage
-  }
-}
-
-function evaluateQuestFour(submission = {}, successMessage) {
-  const answers = {
-    euclidMean: normalizeNumber(submission.euclidMean),
-    pascalMean: normalizeNumber(submission.pascalMean),
-    euclidMedian: normalizeNumber(submission.euclidMedian),
-    pascalMedian: normalizeNumber(submission.pascalMedian),
-    bestMeasure: normalizeCompactText(submission.bestMeasure),
-    fairnessReflection: normalizeText(submission.fairnessReflection)
-  }
-
-  if (Object.values(answers).some((value) => !value)) {
-    return {
-      passed: false,
-      message: 'Answer every Quest 4 task and reflection before submitting.'
-    }
-  }
-
-  const correctNumbers =
-    answers.euclidMean === 72.8 &&
-    answers.pascalMean === 82 &&
-    answers.euclidMedian === 88 &&
-    answers.pascalMedian === 80
-
-  if (!correctNumbers) {
-    return {
-      passed: false,
-      message: 'Recheck the mean and median values for Section Euclid and Section Pascal.'
-    }
-  }
-
-  if (
-    !answers.bestMeasure.includes('median') ||
-    !includesAnyKeyword(answers.bestMeasure, ['outlier', 'extreme', '9', 'very low'])
-  ) {
-    return {
-      passed: false,
-      message: 'Think about the extreme score in Section Euclid and which measure handles that fairly.'
-    }
-  }
-
-  if (answers.fairnessReflection.length < 12) {
-    return {
-      passed: false,
-      message: 'Add a short reflection about whether average is always fair.'
-    }
-  }
-
-  return {
-    passed: true,
-    message: successMessage
-  }
-}
-
-function evaluateQuestFive(submission = {}, successMessage) {
-  const temperatureMeasure = normalizeCompactText(submission.temperatureMeasure)
-  const temperatureExplanation = normalizeText(submission.temperatureExplanation)
-  const customDataset = parseNumberList(submission.customDataset)
-  const trustMean = normalizeCompactText(submission.trustMean)
-  const trustMedian = normalizeCompactText(submission.trustMedian)
-
-  if (!temperatureMeasure || !temperatureExplanation || !trustMean || !trustMedian) {
-    return {
-      passed: false,
-      message: 'Complete all Quest 5 responses before submitting.'
-    }
-  }
-
-  if (temperatureMeasure !== 'mean') {
-    return {
-      passed: false,
-      message:
-        'Recheck Question 1. The temperature values are close together, so the recommended answer is mean.'
-    }
-  }
-
-  if (
-    temperatureExplanation.length < 20 ||
-    !includesAnyKeyword(temperatureExplanation, [
-      'all values',
-      'average',
-      'close together',
-      'no outlier',
-      'no extreme',
-      'fairly close'
-    ])
-  ) {
-    return {
-      passed: false,
-      message:
-        'Explain that the temperatures are fairly close together and that the mean uses all values without a strong outlier.'
-    }
-  }
-
-  if (customDataset.length < 3) {
-    return {
-      passed: false,
-      message: 'Create a dataset with at least three numbers for Question 2.'
-    }
-  }
-
-  const customMean = customDataset.reduce((sum, value) => sum + value, 0) / customDataset.length
-  const customMedian = calculateMedian(customDataset)
-
-  if (!(customMean > customMedian)) {
-    return {
-      passed: false,
-      message: 'Adjust your dataset so the mean is high while the median stays low.'
-    }
-  }
-
-  const trustMeanLooksCorrect = includesAnyKeyword(trustMean, [
-    'no outlier',
-    'balanced',
-    'all values',
-    'normal',
-    'symmetric',
-    'close together'
-  ])
-  const trustMedianLooksCorrect = includesAnyKeyword(trustMedian, [
-    'outlier',
-    'extreme',
-    'skewed',
-    'unusual',
-    'very high',
-    'very low'
-  ])
-
-  if (trustMean.length < 12 || trustMedian.length < 12) {
-    return {
-      passed: false,
-      message: 'Write short reflections for when to trust the mean and when to trust the median.'
-    }
-  }
-
-  if (!trustMeanLooksCorrect || !trustMedianLooksCorrect) {
-    return {
-      passed: false,
-      message:
-        'Your reflections should explain that mean works best for balanced data, while median is safer when outliers or skewed values appear.'
-    }
-  }
-
-  return {
-    passed: true,
-    message: successMessage
-  }
-}
-
-function evaluateQuestSix(quest, submission = {}) {
-  const sections = quest?.task?.sections || []
-  const questions = sections.flatMap((section) =>
-    (section.questions || []).map((question) => ({
-      ...question,
-      sectionId: section.id,
-      sectionTitle: section.title
-    }))
-  )
-
-  if (questions.some((question) => !hasResponse(submission[question.key]))) {
+  if (!resolvedTaskContent?.questions?.length) {
     return {
       passed: false,
       isValid: false,
-      message: 'Answer every question in The Royal Trial before submitting.'
+      message: 'This quest is not available because its Google Sheets question content is missing.'
     }
   }
 
-  let correctCount = 0
+  const normalizedSubmission = normalizeSubmission(quest, submission, resolvedTaskContent)
+  const requiredQuestions = resolvedTaskContent.questions.filter((question) => question.required)
+
+  if (requiredQuestions.some((question) => !hasSubmissionValue(normalizedSubmission[question.key]))) {
+    return {
+      passed: false,
+      isValid: false,
+      message: 'Complete every required response before submitting.'
+    }
+  }
+
   const questionResults = {}
   const sectionScoreMap = {}
+  const autoGradableQuestions = resolvedTaskContent.questions.filter((question) => question.autoGradable)
+  const manualOnlyQuestions = resolvedTaskContent.questions.filter((question) => !question.autoGradable)
 
-  questions.forEach((question) => {
-    const isCorrect = isAssessmentAnswerCorrect(question, submission[question.key])
+  let correctCount = 0
+  let pointsEarned = 0
+  let totalPoints = 0
 
-    if (isCorrect) {
-      correctCount += 1
-      sectionScoreMap[question.sectionId] = Number(sectionScoreMap[question.sectionId] || 0) + 1
+  resolvedTaskContent.questions.forEach((question) => {
+    const evaluation = evaluateQuestionAnswer(question, normalizedSubmission[question.key])
+
+    if (question.autoGradable) {
+      totalPoints += evaluation.pointsPossible
+
+      if (evaluation.correct) {
+        correctCount += 1
+      }
+
+      pointsEarned += evaluation.pointsEarned
+
+      sectionScoreMap[question.sectionName] = sectionScoreMap[question.sectionName] || {
+        correctCount: 0,
+        totalQuestions: 0
+      }
+
+      sectionScoreMap[question.sectionName].totalQuestions += 1
+
+      if (evaluation.correct) {
+        sectionScoreMap[question.sectionName].correctCount += 1
+      }
     }
 
-    questionResults[question.key] = {
-      prompt: question.prompt,
-      sectionTitle: question.sectionTitle,
-      correct: isCorrect,
-      userAnswer: formatAssessmentAnswer(submission[question.key], question),
-      correctAnswer: formatAssessmentAnswer(question.correctAnswer, question),
-      explanation: question.explanation || ''
+    if (evaluation.questionResult) {
+      questionResults[question.key] = evaluation.questionResult
     }
   })
 
-  const sectionResults = sections.map((section) => ({
-    id: section.id,
-    title: section.title,
-    correctCount: Number(sectionScoreMap[section.id] || 0),
-    totalQuestions: section.questions?.length || 0
-  }))
+  const totalQuestions = autoGradableQuestions.length || requiredQuestions.length
+  const scorePercent =
+    totalPoints > 0
+      ? Math.round((pointsEarned / totalPoints) * 100)
+      : manualOnlyQuestions.length && requiredQuestions.length
+        ? 100
+        : 0
+  const passScore = quest?.task?.mode === 'assessment' ? Number(quest.task.passScore || 70) : 100
+  const allAutoGradableCorrect = autoGradableQuestions.every(
+    (question) => questionResults[question.key]?.correct === true
+  )
+  const allManualQuestionsAnswered = manualOnlyQuestions.every(
+    (question) => !question.required || hasSubmissionValue(normalizedSubmission[question.key])
+  )
 
-  const totalQuestions = questions.length
-  const scorePercent = totalQuestions ? Math.round((correctCount / totalQuestions) * 100) : 0
-  const passScore = Number(quest?.task?.passScore || 70)
-  const passed = scorePercent >= passScore
-  const message = passed
-    ? `The Royal Trial is complete. You scored ${correctCount}/${totalQuestions} (${scorePercent}%). END QUEST is now unlocked.`
-    : `You scored ${correctCount}/${totalQuestions} (${scorePercent}%). Review the correct answers below and try The Royal Trial again to unlock END QUEST.`
+  const passed =
+    quest?.task?.mode === 'assessment'
+      ? scorePercent >= passScore && allManualQuestionsAnswered
+      : allAutoGradableCorrect && allManualQuestionsAnswered
+
+  const sectionResults = resolvedTaskContent.sections
+    .map((section) => {
+      const sectionResult = sectionScoreMap[section.id]
+
+      if (!sectionResult) {
+        return null
+      }
+
+      return {
+        id: section.id,
+        title: section.title,
+        correctCount: sectionResult.correctCount,
+        totalQuestions: sectionResult.totalQuestions
+      }
+    })
+    .filter(Boolean)
+
+  const result = {
+    correctCount: autoGradableQuestions.length ? correctCount : requiredQuestions.length,
+    totalQuestions,
+    pointsEarned,
+    totalPoints,
+    scorePercent,
+    passScore,
+    passed,
+    sectionResults,
+    questionResults,
+    message: ''
+  }
+
+  const message = buildEvaluationMessage(quest, {
+    ...result,
+    isValid: true
+  }, manualOnlyQuestions.length > 0 && autoGradableQuestions.length === 0)
+
+  result.message = message
 
   return {
-    isValid: true,
-    completed: true,
     passed,
+    isValid: true,
     message,
-    result: {
-      correctCount,
-      totalQuestions,
-      scorePercent,
-      passScore,
-      passed,
-      sectionResults,
-      questionResults,
-      message
-    }
+    result
   }
 }
 
-function parseNumberList(value) {
-  return String(value || '')
-    .split(',')
-    .map((item) => Number(item.trim()))
-    .filter((item) => Number.isFinite(item))
+function getGenericSubmissionSummary(savedAnswer) {
+  return Object.entries(savedAnswer || {})
+    .filter(([key]) => !['assessmentResult', 'gradingResult'].includes(key))
+    .map(([key, value]) => `${key}: ${formatQuestionAnswer({ isMathEnabled: false }, value)}`)
 }
 
-function calculateMedian(values) {
-  const sortedValues = [...values].sort((first, second) => first - second)
-  const middleIndex = Math.floor(sortedValues.length / 2)
-
-  if (sortedValues.length % 2 === 0) {
-    return (sortedValues[middleIndex - 1] + sortedValues[middleIndex]) / 2
+export function getQuestSubmissionSummary(quest, savedAnswer, taskContent = null) {
+  if (quest?.id === 'quest-3') {
+    const answer = savedAnswer || {}
+    return [
+      `Current scene: ${answer.currentScene || 1}/3`,
+      `Scenes completed: ${answer.scenesRead || 0}/3`,
+      `Lesson read: ${answer.lessonRead ? 'Yes' : 'No'}`,
+      `Final hall: ${answer.finalHall || 'Not finished yet'}`
+    ]
   }
 
-  return sortedValues[middleIndex]
-}
-
-function normalizeNumber(value) {
-  const parsedNumber = Number(String(value || '').trim())
-  return Number.isFinite(parsedNumber) ? parsedNumber : NaN
-}
-
-function hasResponse(value) {
-  return String(value || '').trim().length > 0
-}
-
-function isAssessmentAnswerCorrect(question, value) {
-  if (question?.input === 'number') {
-    return normalizeNumber(value) === Number(question.correctAnswer)
+  if (quest?.id === 'end-quest') {
+    return [`Final status: ${savedAnswer?.finalStatus || 'Not completed yet'}`]
   }
 
-  return normalizeCompactText(value) === normalizeCompactText(question.correctAnswer)
-}
+  const resolvedTaskContent = getResolvedTaskContent(quest, taskContent)
+  const normalizedSubmission = normalizeSubmission(quest, savedAnswer, resolvedTaskContent)
+  const result = savedAnswer?.assessmentResult || savedAnswer?.gradingResult || null
 
-function formatAssessmentAnswer(value, question = {}) {
-  if (question?.input === 'number') {
-    const numericValue = normalizeNumber(value)
-    return Number.isFinite(numericValue) ? String(numericValue) : 'No answer'
+  const lines = []
+
+  if (result) {
+    lines.push(
+      `Score: ${result.correctCount || 0}/${result.totalQuestions || 0} (${result.scorePercent || 0}%)`
+    )
+    lines.push(`Result: ${result.passed ? 'Passed' : 'Needs review'}`)
   }
 
-  return normalizeText(value) || 'No answer'
-}
+  if (resolvedTaskContent?.questions?.length) {
+    resolvedTaskContent.questions.forEach((question) => {
+      const answerValue = normalizedSubmission[question.key]
 
-export function getQuestSubmissionSummary(quest, savedAnswer) {
-  const submission = normalizeSubmission(quest, savedAnswer)
+      if (!hasSubmissionValue(answerValue)) {
+        return
+      }
 
-  switch (quest?.id) {
-    case 'quest-1':
-      return [
-        `Higher average: ${submission.higherAverage || 'No saved answer'}`,
-        `Whole truth: ${submission.wholeTruth || 'No saved answer'}`,
-        `Misleading detail: ${submission.misleading || 'No saved answer'}`
-      ]
-    case 'quest-2':
-      return [
-        `Ginebra mean: ${submission.ginebraMean || 'No saved answer'}`,
-        `TNT mean: ${submission.tntMean || 'No saved answer'}`,
-        `Ginebra median: ${submission.ginebraMedian || 'No saved answer'}`,
-        `TNT median: ${submission.tntMedian || 'No saved answer'}`,
-        `Ginebra mode: ${submission.ginebraMode || 'No saved answer'}`,
-        `TNT mode: ${submission.tntMode || 'No saved answer'}`,
-        `More consistent team: ${submission.consistentTeam || 'No saved answer'}`
-      ]
-    case 'quest-3':
-      return [
-        `Current scene: ${submission.currentScene || 1}/3`,
-        `Scenes completed: ${submission.scenesRead || 0}/3`,
-        `Lesson read: ${submission.lessonRead ? 'Yes' : 'No'}`,
-        `Final hall: ${submission.finalHall || 'Not finished yet'}`
-      ]
-    case 'quest-4':
-      return [
-        `Euclid mean: ${submission.euclidMean || 'No saved answer'}`,
-        `Pascal mean: ${submission.pascalMean || 'No saved answer'}`,
-        `Euclid median: ${submission.euclidMedian || 'No saved answer'}`,
-        `Pascal median: ${submission.pascalMedian || 'No saved answer'}`,
-        `Best measure: ${submission.bestMeasure || 'No saved answer'}`,
-        `Reflection: ${submission.fairnessReflection || 'No saved answer'}`
-      ]
-    case 'quest-5':
-      return [
-        `Best measure for temperatures: ${submission.temperatureMeasure || 'No saved answer'}`,
-        `Explanation: ${submission.temperatureExplanation || 'No saved answer'}`,
-        `Custom dataset: ${submission.customDataset || 'No saved answer'}`,
-        `Trust mean: ${submission.trustMean || 'No saved answer'}`,
-        `Trust median: ${submission.trustMedian || 'No saved answer'}`
-      ]
-    case 'quest-6': {
-      const result = submission.assessmentResult || {}
-      const sectionLines = (result.sectionResults || []).map(
-        (section) => `${section.title}: ${section.correctCount}/${section.totalQuestions}`
-      )
-
-      return [
-        `Score: ${result.correctCount || 0}/${result.totalQuestions || 10} (${result.scorePercent || 0}%)`,
-        `Assessment result: ${result.passed ? 'Passed' : 'Completed for review'}`,
-        ...sectionLines,
-        'All ten answers were submitted to the royal assessment.'
-      ]
-    }
-    case 'end-quest':
-      return [`Final status: ${submission.finalStatus || 'Not completed yet'}`]
-    default:
-      return ['No saved answer']
+      lines.push(`${question.question}: ${formatQuestionAnswer(question, answerValue)}`)
+    })
   }
+
+  return lines.length ? lines : getGenericSubmissionSummary(savedAnswer)
 }
 
 export function isDiscussionQuest(questId) {

@@ -1,16 +1,15 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ScoreSummaryCard from '@/components/admin/ScoreSummaryCard.vue'
 import StudentProgressPanel from '@/components/admin/StudentProgressPanel.vue'
-import { buildStudentPerformanceReport, downloadAdminJsonReport, printAdminPage } from '@/services/adminReports'
+import { exportStudentPerformanceReportToExcel, printAdminPage } from '@/services/adminReports'
 import { getStudentDetailData } from '@/services/adminService'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
 const route = useRoute()
-const router = useRouter()
 
 const detail = ref(null)
 const meta = ref(null)
@@ -62,25 +61,10 @@ function downloadReport() {
     return
   }
 
-  const report = buildStudentPerformanceReport({
-    detail: detail.value,
-    generatedBy: authStore.user?.fullName || authStore.user?.email || 'Teacher'
-  })
-
-  downloadAdminJsonReport(report, `student-report-${student.value?.fullName || 'learner'}`)
-}
-
-function openCertificate() {
-  if (!student.value) {
-    return
-  }
-
-  router.push({
-    name: 'admin-certificate',
-    params: {
-      id: student.value.userId
-    }
-  })
+  exportStudentPerformanceReportToExcel(
+    detail.value,
+    `student-report-${student.value?.fullName || 'learner'}`
+  )
 }
 
 watch(
@@ -129,14 +113,8 @@ onBeforeUnmount(() => {
             {{ isLoading ? 'Refreshing...' : 'Refresh Detail' }}
           </button>
           <button class="button button-secondary" type="button" @click="printAdminPage">Print Report</button>
-          <button class="button button-accent" type="button" @click="downloadReport">Download JSON</button>
-          <button
-            class="button button-primary"
-            type="button"
-            :disabled="!student.readyForCertificate"
-            @click="openCertificate"
-          >
-            Generate Certificate
+          <button class="button button-accent" type="button" @click="downloadReport">
+            Export Report to Excel
           </button>
         </div>
       </div>
@@ -167,9 +145,6 @@ onBeforeUnmount(() => {
           {{ summary.missingQuests.length ? summary.missingQuests.join(', ') : 'None' }}
         </p>
         <p class="text-soft"><strong>Pass / Fail:</strong> {{ summary.passFailResult }}</p>
-        <p class="text-soft">
-          <strong>Certificate Ready:</strong> {{ summary.readyForCertificate ? 'Yes' : 'No' }}
-        </p>
       </article>
     </section>
 

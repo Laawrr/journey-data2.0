@@ -25,8 +25,7 @@ const emit = defineEmits([
   'edit-student',
   'toggle-status',
   'delete-student',
-  'print-report',
-  'open-certificate'
+  'print-report'
 ])
 
 const openMenuId = ref('')
@@ -93,15 +92,7 @@ onBeforeUnmount(() => {
                 {{ student.accountStatus === 'BANNED' ? 'Unban' : 'Ban' }}
               </button>
               <button class="student-table__menu-item" type="button" :disabled="isBusy(student)" @click="runAction('print-report', student)">
-                Report
-              </button>
-              <button
-                class="student-table__menu-item"
-                type="button"
-                :disabled="!student.readyForCertificate || isBusy(student)"
-                @click="runAction('open-certificate', student)"
-              >
-                Certificate
+                Print Report
               </button>
               <button class="student-table__menu-item student-table__menu-item--danger" type="button" :disabled="isBusy(student)" @click="runAction('delete-student', student)">
                 Delete
@@ -192,15 +183,7 @@ onBeforeUnmount(() => {
                     {{ student.accountStatus === 'BANNED' ? 'Unban' : 'Ban' }}
                   </button>
                   <button class="student-table__menu-item" type="button" :disabled="isBusy(student)" @click="runAction('print-report', student)">
-                    Report
-                  </button>
-                  <button
-                    class="student-table__menu-item"
-                    type="button"
-                    :disabled="!student.readyForCertificate || isBusy(student)"
-                    @click="runAction('open-certificate', student)"
-                  >
-                    Certificate
+                    Print Report
                   </button>
                   <button class="student-table__menu-item student-table__menu-item--danger" type="button" :disabled="isBusy(student)" @click="runAction('delete-student', student)">
                     Delete

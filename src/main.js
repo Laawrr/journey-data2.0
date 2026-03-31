@@ -23,15 +23,23 @@ async function bootstrap() {
   setupInstallPromptListeners(pwaStore)
 
   await authStore.restoreSession()
-
-  if (authStore.user && !authStore.isTeacher) {
-    await progressStore.loadUserProgress(authStore.user)
-  }
+  progressStore.restoreSessionSnapshot(authStore.user)
 
   const router = createAppRouter(pinia)
 
   app.use(router)
   app.mount('#app')
+
+  if (authStore.user && !authStore.isTeacher) {
+    if (progressStore.syncPending) {
+      progressStore.syncProgress(authStore.user)
+    } else {
+      progressStore.loadUserProgress(authStore.user, {
+        force: true,
+        background: true
+      })
+    }
+  }
 
   registerServiceWorker()
 }
