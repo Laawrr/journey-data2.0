@@ -2,7 +2,6 @@
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { resolvePostAuthRoute } from '@/services/introState'
-import { UNLOCKED_DEMO_LOGIN } from '@/services/localDb'
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
 import { validatePassword, validateRequired } from '@/services/validators'
@@ -50,7 +49,7 @@ async function handleSubmit() {
       : 'Signed in. Your learning dashboard is ready.'
 
     const redirectPath = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
-    await router.push(resolvePostAuthRoute(authStore.user, redirectPath))
+    await router.push(resolvePostAuthRoute(authStore.user, progressStore.progress, redirectPath))
   } catch (error) {
     errors.form = error.message || authStore.error || 'Unable to log in.'
   }
@@ -115,16 +114,6 @@ async function handleSubmit() {
           Need an account?
           <RouterLink class="link-inline" :to="{ name: 'signup' }">Create one here.</RouterLink>
         </p>
-
-        <div class="demo-note">
-          <strong>Teacher demo account</strong>
-          <span><code>teacher@numeria.edu</code> / <code>Teacher123!</code></span>
-        </div>
-
-        <div class="demo-note">
-          <strong>Student demo account with all quests unlocked</strong>
-          <span><code>{{ UNLOCKED_DEMO_LOGIN.email }}</code> / <code>{{ UNLOCKED_DEMO_LOGIN.password }}</code></span>
-        </div>
       </section>
     </div>
   </section>
@@ -164,25 +153,4 @@ async function handleSubmit() {
   color: inherit;
 }
 
-.demo-note {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.95rem 1rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(135, 76, 98, 0.08);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(247, 251, 250, 0.76)),
-    rgba(167, 210, 203, 0.18);
-  color: var(--color-text-soft);
-  font-size: 0.92rem;
-}
-
-.demo-note strong {
-  color: var(--color-primary);
-}
-
-.demo-note code {
-  color: var(--color-primary);
-  font-weight: 800;
-}
 </style>

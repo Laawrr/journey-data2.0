@@ -109,14 +109,14 @@ async function installOfflineApp() {
             type="button"
             @click="installOfflineApp"
           >
-            Download Offline Version
+            Install App
           </button>
           <button class="button button-secondary" type="button" @click="replayIntro">
             Replay Intro Tutorial
           </button>
         </div>
         <p v-if="pwaStore.isInstalled" class="dashboard-offline-note">
-          Offline version installed. Your cached quest progress stays available without a connection.
+          App installed on this device for quicker access.
         </p>
       </div>
 

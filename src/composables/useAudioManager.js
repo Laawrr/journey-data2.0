@@ -1,11 +1,5 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { INTRO_AUDIO_LIBRARY, INTRO_AUDIO_PREFERENCE_KEYS } from '@/data/introAudio'
-import { getJson, setJson } from '@/services/storage'
-
-function getStoredPreference(key, fallback = true) {
-  const value = getJson(key, fallback)
-  return typeof value === 'boolean' ? value : fallback
-}
+import { INTRO_AUDIO_LIBRARY } from '@/data/introAudio'
 
 function getAudioContextClass() {
   if (typeof window === 'undefined') {
@@ -52,8 +46,8 @@ function buildMusicPhrase(level = 'soft') {
 }
 
 export function useAudioManager() {
-  const musicEnabled = ref(getStoredPreference(INTRO_AUDIO_PREFERENCE_KEYS.music, true))
-  const sfxEnabled = ref(getStoredPreference(INTRO_AUDIO_PREFERENCE_KEYS.sfx, true))
+  const musicEnabled = ref(true)
+  const sfxEnabled = ref(true)
   const musicPlaying = ref(false)
   const autoplayBlocked = ref(false)
   const musicLevel = ref('soft')
@@ -71,10 +65,6 @@ export function useAudioManager() {
   let musicElement = null
   let musicLoopTimer = 0
   let activeNodes = new Set()
-
-  function persistPreference(key, value) {
-    setJson(key, value)
-  }
 
   function ensureContext() {
     const AudioContextClass = getAudioContextClass()
@@ -403,7 +393,6 @@ export function useAudioManager() {
 
   async function setMusicEnabled(value) {
     musicEnabled.value = Boolean(value)
-    persistPreference(INTRO_AUDIO_PREFERENCE_KEYS.music, musicEnabled.value)
 
     if (musicEnabled.value) {
       await playMusic(activeMusicKey.value, { level: musicLevel.value })
@@ -417,7 +406,6 @@ export function useAudioManager() {
 
   function setSfxEnabled(value) {
     sfxEnabled.value = Boolean(value)
-    persistPreference(INTRO_AUDIO_PREFERENCE_KEYS.sfx, sfxEnabled.value)
     applyLevels()
     return sfxEnabled.value
   }

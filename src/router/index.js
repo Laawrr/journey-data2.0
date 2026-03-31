@@ -191,7 +191,7 @@ export function createAppRouter(pinia) {
 
     if (to.meta.guestOnly && authStore.isAuthenticated) {
       const redirectPath = typeof to.query.redirect === 'string' ? to.query.redirect : '/dashboard'
-      return resolvePostAuthRoute(authStore.user, redirectPath)
+      return resolvePostAuthRoute(authStore.user, progressStore.progress, redirectPath)
     }
 
     if (to.meta.requiresAuth && !authStore.isAuthenticated) {
@@ -211,8 +211,8 @@ export function createAppRouter(pinia) {
       return resolveDefaultRouteForUser(authStore.user)
     }
 
-    if (to.meta.studentOnly && to.name !== 'intro' && !hasSeenIntro(authStore.user)) {
-      return resolvePostAuthRoute(authStore.user, to.fullPath)
+    if (to.meta.studentOnly && to.name !== 'intro' && !hasSeenIntro(progressStore.progress)) {
+      return resolvePostAuthRoute(authStore.user, progressStore.progress, to.fullPath)
     }
 
     if (to.name === 'quest' || to.name === 'quest-scene') {

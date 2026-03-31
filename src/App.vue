@@ -15,12 +15,9 @@ const pageShellClass = computed(() => ({
   'page-shell': true,
   'page-shell--fullscreen': Boolean(route.meta.fullscreenShell)
 }))
-const isTeacherSession = computed(() => authStore.isAuthenticated && authStore.isTeacher)
 const isStudentSession = computed(() => authStore.isAuthenticated && !authStore.isTeacher)
-const offlineMessage = computed(() =>
-  isTeacherSession.value
-    ? 'Offline mode is active. Recently cached admin summaries, student lists, and leaderboard data remain available until the connection returns.'
-    : 'Offline mode is active. Cached progress stays available and will sync when the connection returns.'
+const offlineMessage = computed(
+  () => 'Connection lost. Google Sheets data cannot be loaded or saved until you reconnect.'
 )
 
 function resolveRouteTransition(currentRoute) {
@@ -62,7 +59,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-else-if="isStudentSession && progressStore.syncPending" class="network-banner network-banner--soft">
-      Progress is saved locally and waiting to sync with Google Sheets.
+      Current changes are waiting to save to Google Sheets.
     </div>
 
     <Navbar v-if="shouldShowNavbar" />

@@ -15,7 +15,7 @@ Vue views / Pinia stores
   -> switch(action)
   -> read/write Google Sheets tabs
   -> jsonResponse(...)
-  -> frontend stores update local cache and UI
+  -> frontend stores update in-memory UI state
 ```
 
 The backend uses five tabs:
@@ -26,8 +26,8 @@ The backend uses five tabs:
 - `Responses`
 - `ActivityLogs`
 
-The frontend still works in `local-cache` mode when the browser is offline or `VITE_API_URL` is not
-configured. This file documents the real Google Apps Script path.
+The frontend depends on the Apps Script backend as the only persistence path. If the browser is
+offline or `VITE_API_URL` is not configured, the app cannot save or load production data.
 
 ## 2. Student Flow
 

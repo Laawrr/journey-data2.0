@@ -11,7 +11,6 @@ Sheets through a Google Apps Script web app backend.
 - Pinia
 - Google Sheets
 - Google Apps Script Web App
-- localStorage support
 
 ## Features
 
@@ -21,8 +20,8 @@ Sheets through a Google Apps Script web app backend.
 - Final overall result marked as `PASSED`
 - Google Sheets sync for users, progress, scores, responses, and activity logs
 - Teacher/admin dashboards, student management, reports, leaderboard, and certificates
-- Offline-friendly cached session and progress
-- Sync retry when connection returns
+- Google Sheets-only persistence for accounts, progress, quiz results, and completion state
+- Save retry messaging when connection returns
 - Printable and downloadable final summary report
 
 ## Project Structure
@@ -114,19 +113,20 @@ Quick version:
 4. Deploy it as a Web App.
 5. Copy the deployment URL into `VITE_API_URL`.
 
-## Offline-Friendly Behavior
+## Persistence Behavior
 
-The app keeps working with saved local progress when the backend is unavailable.
+The app uses Google Sheets through the Apps Script web app as its only persistence layer.
 
-Cached locally:
+Stored remotely:
 
-- user session
+- user accounts
 - quest progress
 - quest answers
-- final summary snapshot
-- pending sync flag
+- scores and final result
+- activity logs
 
-When the browser comes back online, the app tries to sync progress to the backend again.
+If the browser goes offline, the current in-memory screen state remains visible, but new saves wait
+until the Google Sheets connection is available again.
 
 ## Final Summary Export
 
@@ -160,4 +160,4 @@ On the final summary page the learner can:
 - Each quest unlocks only after the previous one is completed.
 - `END QUEST` unlocks only after Quest 6 is completed.
 - The learner becomes `PASSED` only after `END QUEST` is completed.
-- Progress, scores, and final result are stored in frontend state and prepared for backend saving.
+- Progress, scores, and final result are loaded from and synced back to Google Sheets.

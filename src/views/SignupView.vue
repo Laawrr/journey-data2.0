@@ -70,7 +70,7 @@ async function handleSubmit() {
       await progressStore.loadUserProgress(authStore.user)
     }
     helperText.value = 'Account created. Your quest journey is ready to begin.'
-    await router.push(resolvePostAuthRoute(authStore.user))
+    await router.push(resolvePostAuthRoute(authStore.user, progressStore.progress))
   } catch (error) {
     errors.form = error.message || authStore.error || 'Unable to sign up.'
   }

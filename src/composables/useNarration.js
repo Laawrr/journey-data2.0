@@ -1,6 +1,4 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { INTRO_AUDIO_PREFERENCE_KEYS } from '@/data/introAudio'
-import { removeValue } from '@/services/storage'
 
 export function normalizeNarrationText(value) {
   return String(value || '').replace(/\s+/g, ' ').trim()
@@ -31,12 +29,6 @@ export function useNarration(options = {}) {
   let activeCharIndex = 0
   let suppressPauseEvent = false
   let suppressResumeEvent = false
-
-  function persistPreference(value) {
-    if (!value) {
-      removeValue(INTRO_AUDIO_PREFERENCE_KEYS.narration)
-    }
-  }
 
   function syncVoices() {
     if (!speechSupported.value) {
@@ -140,7 +132,6 @@ export function useNarration(options = {}) {
 
   function setNarrationEnabled(value) {
     narrationEnabled.value = Boolean(value)
-    persistPreference(narrationEnabled.value)
 
     if (!narrationEnabled.value) {
       stopSpeaking()
