@@ -49,19 +49,8 @@ const mathPreview = computed(() => {
   }
 })
 
-const mathKeys = ['+', '-', '*', '/', '(', ')']
-
 function updateValue(value) {
   emit('update:modelValue', value)
-}
-
-function insertMathSymbol(symbol) {
-  if (props.disabled) {
-    return
-  }
-
-  const currentValue = String(props.modelValue || '')
-  updateValue(`${currentValue}${symbol}`)
 }
 
 function formatAnswer(value) {
@@ -145,19 +134,6 @@ function formatAnswer(value) {
       />
 
       <div v-if="question.isMathEnabled" class="question-field__math-tools">
-        <div class="question-field__symbols" aria-label="Math symbols">
-          <button
-            v-for="symbol in mathKeys"
-            :key="symbol"
-            class="question-field__symbol"
-            type="button"
-            :disabled="disabled"
-            @click="insertMathSymbol(symbol)"
-          >
-            {{ symbol }}
-          </button>
-        </div>
-
         <p
           v-if="mathPreview"
           class="question-field__math-preview"
@@ -285,8 +261,7 @@ function formatAnswer(value) {
 
 .question-field__options,
 .question-field__input-shell,
-.question-field__math-tools,
-.question-field__symbols {
+.question-field__math-tools {
   display: grid;
   gap: 0.8rem;
 }
@@ -348,29 +323,6 @@ function formatAnswer(value) {
   min-height: 140px;
 }
 
-.question-field__symbols {
-  grid-template-columns: repeat(auto-fit, minmax(42px, auto));
-}
-
-.question-field__symbol {
-  min-height: 2.3rem;
-  border: 1px solid rgba(135, 76, 98, 0.14);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--color-primary);
-  font-weight: 800;
-  transition:
-    background var(--transition-base),
-    transform var(--transition-base),
-    border-color var(--transition-base);
-}
-
-.question-field__symbol:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: rgba(135, 76, 98, 0.24);
-  background: rgba(242, 211, 136, 0.18);
-}
-
 .question-field__math-preview {
   color: var(--color-primary);
   font-weight: 700;
@@ -402,10 +354,6 @@ function formatAnswer(value) {
 @media (max-width: 640px) {
   .question-field {
     padding: 0.9rem;
-  }
-
-  .question-field__symbols {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 </style>

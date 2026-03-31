@@ -41,7 +41,15 @@ export const QUEST_THREE_SCENES = [
       'Mean uses all values in the dataset.',
       'It is affected by extreme numbers.',
       'One outlier can pull the mean away from the rest of the data.'
-    ]
+    ],
+    interactive: {
+      type: 'mean-lab',
+      title: 'Interactive Mean Lab',
+      description:
+        'Drag the data points and watch how the average shifts whenever one value moves away from the rest.',
+      focusNote:
+        'Try pulling one point far to the right, then bring it back toward the group to see how the mean reacts.'
+    }
   },
   {
     id: 'hall-of-median',
@@ -78,7 +86,15 @@ export const QUEST_THREE_SCENES = [
       '"I am not shaken by the extremes."',
       'Median is helpful when the data contains an outlier.',
       'It shows the middle without letting one extreme value take control.'
-    ]
+    ],
+    interactive: {
+      type: 'median-lab',
+      title: 'Interactive Median Lab',
+      description:
+        'Arrange and drag the values, then watch the ordered set reveal the middle number or middle pair.',
+      focusNote:
+        'Switch between odd and even sets, then drag the outer values and the middle values to see when the median changes.'
+    }
   },
   {
     id: 'chamber-of-the-mode',
@@ -113,7 +129,15 @@ export const QUEST_THREE_SCENES = [
       'Mode is powerful when identifying trends and popularity.',
       '"Where numbers repeat, stories begin."',
       'Use mode when you want to know what happens most often.'
-    ]
+    ],
+    interactive: {
+      type: 'mode-lab',
+      title: 'Interactive Mode Lab',
+      description:
+        'Drag the values until some numbers repeat, then watch the most frequent value rise as the mode.',
+      focusNote:
+        'Stack two or more points on the same number line position and compare the frequency chips below to spot the mode.'
+    }
   }
 ]
 

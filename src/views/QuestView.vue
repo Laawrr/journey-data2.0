@@ -6,6 +6,7 @@ import QuestThreeLesson from '@/components/quest/QuestThreeLesson.vue'
 import QuestFloatingNarration from '@/components/quest/QuestFloatingNarration.vue'
 import QuestLayout from '@/components/QuestLayout.vue'
 import QuestAssessmentPanel from '@/components/quest/QuestAssessmentPanel.vue'
+import QuestCalculator from '@/components/quest/QuestCalculator.vue'
 import QuestQuizLauncher from '@/components/quest/QuestQuizLauncher.vue'
 import QuestSolutionPanel from '@/components/quest/QuestSolutionPanel.vue'
 import QuestTutorialPanel from '@/components/quest/QuestTutorialPanel.vue'
@@ -56,6 +57,7 @@ const errorMessage = ref('')
 const isSubmitting = ref(false)
 const hasQuizStarted = ref(false)
 const isQuizLauncherOpen = ref(false)
+const hasLoadedSavedSubmission = ref(false)
 const questPageRef = ref(null)
 const taskContentRef = ref(null)
 const {
@@ -80,6 +82,7 @@ const questStatus = computed(() => (quest.value ? progressStore.getQuestStatus(q
 const isCompleted = computed(() => Boolean(questRecord.value?.completed))
 const progressValue = computed(() => (quest.value ? progressStore.getQuestProgressValue(quest.value.id) : 0))
 const isQuestThree = computed(() => quest.value?.id === 'quest-3')
+const showQuestCalculator = computed(() => ['quest-2', 'quest-4'].includes(quest.value?.id || ''))
 const isAssessmentQuest = computed(() => quest.value?.task?.mode === 'assessment')
 const isQuizQuest = computed(() => ['form', 'assessment'].includes(quest.value?.task?.mode || ''))
 const taskContent = computed(() => (quest.value ? getQuestContentDefinition(quest.value.id) : null))
@@ -117,6 +120,13 @@ const questTutorial = computed(() => getQuestTutorial(quest.value?.id))
 const questSolution = computed(() =>
   isQuestThree.value ? getQuestSolution(quest.value?.id) : buildQuestSolutionFromContent(quest.value?.id)
 )
+const savedSubmissionSummary = computed(() => {
+  if (!quest.value || !hasLoadedSavedSubmission.value || !isCompleted.value) {
+    return []
+  }
+
+  return getQuestSubmissionSummary(quest.value, questRecord.value?.answer, taskContent.value)
+})
 const currentResult = computed(
   () =>
     questRecord.value?.answer?.assessmentResult ||
@@ -249,10 +259,20 @@ function hasSubmissionValue(value) {
   return String(value || '').trim().length > 0
 }
 
-function scrollQuestTop() {
+function hasSavedResponse(answer) {
+  if (!answer || typeof answer !== 'object' || Array.isArray(answer)) {
+    return hasSubmissionValue(answer)
+  }
+
+  return Object.entries(answer).some(
+    ([key, value]) => !['assessmentResult', 'gradingResult'].includes(key) && hasSubmissionValue(value)
+  )
+}
+
+function scrollQuestTop(behavior = 'auto') {
   window.scrollTo({
     top: 0,
-    behavior: 'smooth'
+    behavior
   })
 }
 
@@ -270,6 +290,7 @@ function hydrateQuestState() {
     submission.value = {}
     feedback.value = ''
     errorMessage.value = ''
+    hasLoadedSavedSubmission.value = false
     currentScene.value = 1
     hasQuizStarted.value = false
     isQuizLauncherOpen.value = false
@@ -277,11 +298,14 @@ function hydrateQuestState() {
   }
 
   submission.value = normalizeSubmission(quest.value, questRecord.value.answer, taskContent.value)
-  feedback.value = questRecord.value.completed
-    ? questRecord.value.answer?.assessmentResult?.message ||
-      questRecord.value.answer?.gradingResult?.message ||
-      quest.value.completionText
-    : ''
+  hasLoadedSavedSubmission.value = Boolean(questRecord.value.completed && hasSavedResponse(questRecord.value.answer))
+  feedback.value = hasLoadedSavedSubmission.value
+    ? ''
+    : questRecord.value.completed
+      ? questRecord.value.answer?.assessmentResult?.message ||
+        questRecord.value.answer?.gradingResult?.message ||
+        quest.value.completionText
+      : ''
   errorMessage.value = ''
   if (isQuestThree.value) {
     currentScene.value = resolveQuestThreeRouteSceneOrder()
@@ -321,12 +345,13 @@ async function bootstrapQuest() {
   }
 
   hydrateQuestState()
-  scrollQuestTop()
-  await progressStore.startQuest(quest.value.id)
+  scrollQuestTop('auto')
+  void progressStore.startQuest(quest.value.id)
   showTransitionScene(getQuestEntryScene(quest.value))
 }
 
 function handleQuestSuccess(message) {
+  hasLoadedSavedSubmission.value = false
   feedback.value = message
   errorMessage.value = ''
 
@@ -483,7 +508,7 @@ async function handleQuestThreeAdvance() {
     })
 
     submission.value = answerPayload
-    await progressStore.saveQuestCheckpoint(quest.value.id, answerPayload)
+    void progressStore.saveQuestCheckpoint(quest.value.id, answerPayload)
     await router.push({
       name: 'quest-scene',
       params: {
@@ -510,7 +535,7 @@ async function handleQuestThreeBack() {
     })
 
     submission.value = answerPayload
-    await progressStore.saveQuestCheckpoint(quest.value.id, answerPayload)
+    void progressStore.saveQuestCheckpoint(quest.value.id, answerPayload)
     await router.push({
       name: 'quest-scene',
       params: {
@@ -540,7 +565,7 @@ async function handleQuestThreeFinish() {
     })
 
     submission.value = answerPayload
-    await progressStore.completeQuest(quest.value.id, answerPayload)
+    void progressStore.completeQuest(quest.value.id, answerPayload)
     handleQuestSuccess(quest.value.completionText)
   } finally {
     isSubmitting.value = false
@@ -640,7 +665,7 @@ watch(
 
     currentScene.value = resolveQuestThreeRouteSceneOrder()
     errorMessage.value = ''
-    scrollQuestTop()
+    scrollQuestTop('auto')
   }
 )
 </script>
@@ -734,6 +759,8 @@ watch(
 
       <template #task>
         <div ref="taskContentRef" class="stack-md">
+          <QuestCalculator v-if="showQuestCalculator" />
+
           <SummaryCard
             v-if="quest.task.mode === 'discussion'"
             title="Discussion-ready content area"
@@ -795,28 +822,31 @@ watch(
           <span v-else-if="feedback" class="success-text">{{ feedback }}</span>
 
           <SummaryCard
-            v-if="isCompleted"
+            v-if="savedSubmissionSummary.length"
+            eyebrow="Progress record"
             title="Saved submission"
             description="Your latest completed response is loaded from your Google Sheets progress record."
             tone="accent"
           >
-            <ul class="quest-list">
-              <li
-                v-for="item in getQuestSubmissionSummary(quest, questRecord?.answer, taskContent)"
-                :key="item"
-              >
-                {{ item }}
-              </li>
-            </ul>
+            <div class="quest-review-card__summary">
+              <ul class="quest-list quest-list--compact">
+                <li v-for="item in savedSubmissionSummary" :key="item">
+                  {{ item }}
+                </li>
+              </ul>
+            </div>
           </SummaryCard>
 
           <SummaryCard
             v-if="isCompleted && questSolution"
+            eyebrow="Review guide"
             title="Correct answers and solution guide"
             description="Use this review block to compare your completed work with the intended reasoning."
             tone="accent"
           >
-            <QuestSolutionPanel :solution="questSolution" />
+            <div class="quest-review-card__solution">
+              <QuestSolutionPanel :solution="questSolution" />
+            </div>
           </SummaryCard>
 
           <div class="pill-row">
@@ -887,7 +917,7 @@ watch(
       @secondary="handleResultSecondary"
     />
 
-    <QuestFloatingNarration :content-ref="questPageRef" :page-title="quest.title" />
+    <QuestFloatingNarration v-if="!isQuestThree" :content-ref="questPageRef" :page-title="quest.title" />
   </section>
 </template>
 
@@ -973,6 +1003,23 @@ watch(
   gap: 0.55rem;
   color: var(--color-text);
   line-height: 1.6;
+}
+
+.quest-list--compact {
+  gap: 0.45rem;
+}
+
+.quest-review-card__summary,
+.quest-review-card__solution {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: calc(var(--radius-lg) - 8px);
+  border: 1px solid rgba(135, 76, 98, 0.12);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 249, 236, 0.58)),
+    rgba(255, 255, 255, 0.54);
 }
 
 .discussion-placeholder {
