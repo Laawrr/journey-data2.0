@@ -4,6 +4,8 @@ import QuestLabelCapsule from '@/components/QuestLabelCapsule.vue'
 import QuestFloatingNarration from '@/components/quest/QuestFloatingNarration.vue'
 import QuestSolutionPanel from '@/components/quest/QuestSolutionPanel.vue'
 import QuestThreeMeanLab from '@/components/quest/QuestThreeMeanLab.vue'
+import QuestThreeMedianLab from '@/components/quest/QuestThreeMedianLab.vue'
+import QuestThreeModeLab from '@/components/quest/QuestThreeModeLab.vue'
 
 const props = defineProps({
   quest: {
@@ -68,7 +70,9 @@ const emit = defineEmits(['advance', 'back', 'finish', 'dashboard', 'continue'])
 const questThreePageRef = ref(null)
 
 const isFinalScene = computed(() => props.currentScene === props.totalScenes)
-const showMeanLab = computed(() => props.scene?.id === 'temple-of-the-mean')
+const showMeanLab = computed(() => props.scene?.interactive?.type === 'mean-lab')
+const showMedianLab = computed(() => props.scene?.interactive?.type === 'median-lab')
+const showModeLab = computed(() => props.scene?.interactive?.type === 'mode-lab')
 const canGoBack = computed(() => props.currentScene > 1)
 const completedSceneCount = computed(() =>
   props.isCompleted ? props.totalScenes : props.readScenesCount
@@ -206,7 +210,15 @@ const primaryAction = computed(() => {
           </section>
 
           <section v-if="showMeanLab" class="quest-three__section quest-three__section--lab">
-            <QuestThreeMeanLab />
+            <QuestThreeMeanLab :interactive="scene.interactive" />
+          </section>
+
+          <section v-if="showMedianLab" class="quest-three__section quest-three__section--lab">
+            <QuestThreeMedianLab :interactive="scene.interactive" />
+          </section>
+
+          <section v-if="showModeLab" class="quest-three__section quest-three__section--lab">
+            <QuestThreeModeLab :interactive="scene.interactive" />
           </section>
 
           <section class="quest-three__section">
@@ -227,28 +239,32 @@ const primaryAction = computed(() => {
     </section>
 
     <section class="page-card section-card quest-three__footer animate-fade-up" style="--delay: 0.14s">
-      <button class="button button-ghost" type="button" @click="emit('dashboard')">Return to Dashboard</button>
-
-      <div class="quest-three__nav-actions">
-        <button
-          v-if="canGoBack"
-          class="button button-secondary"
-          type="button"
-          :disabled="isSubmitting"
-          @click="emit('back')"
-        >
-          Back
+      <div class="quest-three__footer-shell">
+        <button class="button button-ghost quest-three__dashboard-button" type="button" @click="emit('dashboard')">
+          Return to Dashboard
         </button>
 
-        <button
-          class="button quest-three__primary"
-          :class="primaryTone"
-          type="button"
-          :disabled="isSubmitting"
-          @click="emit(primaryAction)"
-        >
-          {{ primaryLabel }}
-        </button>
+        <div class="quest-three__nav-actions" :class="{ 'quest-three__nav-actions--single': !canGoBack }">
+          <button
+            v-if="canGoBack"
+            class="button button-secondary"
+            type="button"
+            :disabled="isSubmitting"
+            @click="emit('back')"
+          >
+            Back
+          </button>
+
+          <button
+            class="button quest-three__primary"
+            :class="primaryTone"
+            type="button"
+            :disabled="isSubmitting"
+            @click="emit(primaryAction)"
+          >
+            {{ primaryLabel }}
+          </button>
+        </div>
       </div>
     </section>
 
@@ -652,21 +668,32 @@ const primaryAction = computed(() => {
 }
 
 .quest-three__footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(247, 251, 250, 0.84)),
     rgba(255, 255, 255, 0.78);
 }
 
+.quest-three__footer-shell {
+  display: grid;
+  gap: 1rem 1.2rem;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
 .quest-three__nav-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(140px, auto);
+  justify-content: end;
+  align-items: center;
   gap: 0.75rem;
+}
+
+.quest-three__nav-actions--single {
+  grid-auto-columns: minmax(180px, auto);
 }
 
 .quest-three__primary {
@@ -684,18 +711,26 @@ const primaryAction = computed(() => {
     min-height: 220px;
   }
 
-  .quest-three__footer {
-    flex-direction: column;
-    align-items: stretch;
+  .quest-three__footer-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .quest-three__dashboard-button {
+    width: 100%;
   }
 
   .quest-three__nav-actions {
     width: 100%;
-    justify-content: stretch;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: unset;
+    grid-auto-columns: unset;
   }
 
-  .quest-three__nav-actions .button,
-  .quest-three__footer > .button {
+  .quest-three__nav-actions--single {
+    grid-template-columns: 1fr;
+  }
+
+  .quest-three__nav-actions .button {
     width: 100%;
   }
 }

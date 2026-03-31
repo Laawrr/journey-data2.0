@@ -80,7 +80,7 @@ export const QUESTS = [
     ],
     task: createDynamicTask('form', 'Submit Quest 1'),
     completionText:
-      'Quest 1 complete. Your Google Sheets-backed responses were saved and the next quest is now unlocked.'
+      'Quest 1 complete. You uncovered what the average was hiding.'
   },
   {
     id: 'quest-2',
@@ -152,7 +152,7 @@ export const QUESTS = [
     ],
     task: createDynamicTask('form', 'Submit Quest 2'),
     completionText:
-      'Quest 2 complete. Your Google Sheets-backed responses were saved and the next quest is now unlocked.'
+      'Quest 2 complete. You proved which team was more consistent.'
   },
   {
     id: 'quest-3',
@@ -286,7 +286,7 @@ export const QUESTS = [
     ],
     task: createDynamicTask('form', 'Submit Quest 4'),
     completionText:
-      'Quest 4 complete. Your Google Sheets-backed responses were saved and the next quest is now unlocked.'
+      'Quest 4 complete. You chose the fairest measure for each class.'
   },
   {
     id: 'quest-5',

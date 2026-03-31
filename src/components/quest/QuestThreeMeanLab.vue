@@ -1,6 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue'
 
+const props = defineProps({
+  interactive: {
+    type: Object,
+    default: null
+  }
+})
+
 const MIN_VALUE = 0
 const MAX_VALUE = 20
 const VIEWBOX_WIDTH = 640
@@ -30,6 +37,17 @@ const plottedPoints = computed(() =>
   }))
 )
 const meanMarkerX = computed(() => valueToX(meanValue.value))
+const labTitle = computed(() => props.interactive?.title || 'Interactive Mean Lab')
+const labDescription = computed(
+  () =>
+    props.interactive?.description ||
+    'The mean marker uses every value. Pull one point far away and the average shifts with it.'
+)
+const labFocusNote = computed(
+  () =>
+    props.interactive?.focusNote ||
+    'Try pulling one point far to the right, then bring it back toward the group to see how the mean reacts.'
+)
 const ticks = computed(() =>
   Array.from({ length: MAX_VALUE - MIN_VALUE + 1 }, (_, index) => {
     const value = MIN_VALUE + index
@@ -82,12 +100,7 @@ function handlePointerMove(event) {
   updateDraggedPoint(event.clientX)
 }
 
-function handlePointerUp(event) {
-  if (!event) {
-    draggingIndex.value = -1
-    return
-  }
-
+function handlePointerUp() {
   draggingIndex.value = -1
 }
 
@@ -98,16 +111,16 @@ function resetPoints() {
 </script>
 
 <template>
-  <section class="mean-lab" aria-labelledby="mean-lab-title">
+  <section class="mean-lab" aria-labelledby="mean-lab-title" data-narration-ignore="true">
     <div class="mean-lab__header">
       <div>
         <p class="mean-lab__eyebrow">Interactive Mean Lab</p>
-        <h3 id="mean-lab-title" class="heading-sm">Drag the data points and watch the mean move</h3>
+        <h3 id="mean-lab-title" class="heading-sm">{{ labTitle }}</h3>
         <p class="text-soft">
-          The mean marker uses every value. Pull one point far away and the average shifts with it.
+          {{ labDescription }}
         </p>
       </div>
-      <button class="button button-ghost" type="button" @click="resetPoints">Reset points</button>
+      <button class="button button-ghost" type="button" @click="resetPoints">Reset values</button>
     </div>
 
     <div class="mean-lab__canvas">
@@ -120,6 +133,7 @@ function resetPoints() {
         @pointermove="handlePointerMove"
         @pointerup="handlePointerUp"
         @pointerleave="handlePointerUp"
+        @pointercancel="handlePointerUp"
       >
         <defs>
           <linearGradient id="mean-lab-axis" x1="0%" x2="100%" y1="0%" y2="0%">
@@ -166,6 +180,7 @@ function resetPoints() {
       <p class="mean-lab__formula">
         Mean = {{ sumValue }} / {{ pointLabels.length }} = <strong>{{ roundedMean }}</strong>
       </p>
+      <p class="mean-lab__tip">{{ labFocusNote }}</p>
     </div>
   </section>
 </template>
@@ -315,6 +330,12 @@ function resetPoints() {
   margin: 0;
   line-height: 1.65;
   color: var(--color-text);
+}
+
+.mean-lab__tip {
+  margin: 0;
+  line-height: 1.65;
+  color: var(--color-text-soft);
 }
 
 .mean-lab__formula strong {
