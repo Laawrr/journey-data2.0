@@ -216,13 +216,30 @@ function sanitizeQuestRecord(quest, record = {}, overallStatus = 'NOT_STARTED') 
   }
 
   if (quest.id === 'quest-3') {
+    const persistedComplete = Boolean(nextRecord.completed || nextRecord.passed)
     const flowComplete =
       getQuestThreeReadCount(nextRecord.answer, false) >= QUEST_THREE_SCENES.length ||
       Boolean(nextRecord.answer?.lessonRead)
-    const shouldComplete = Boolean(nextRecord.completed || nextRecord.passed) && flowComplete
+    const shouldComplete = persistedComplete || flowComplete
 
     nextRecord.completed = shouldComplete
     nextRecord.passed = shouldComplete
+
+    if (shouldComplete) {
+      const existingAnswer =
+        nextRecord.answer && typeof nextRecord.answer === 'object' && !Array.isArray(nextRecord.answer)
+          ? nextRecord.answer
+          : {}
+      nextRecord.answer = {
+        ...existingAnswer,
+        currentScene: QUEST_THREE_SCENES.length,
+        scenesRead: QUEST_THREE_SCENES.length,
+        lessonRead: true,
+        finalHall:
+          existingAnswer.finalHall || QUEST_THREE_SCENES[QUEST_THREE_SCENES.length - 1]?.title || ''
+      }
+    }
+
     return nextRecord
   }
 

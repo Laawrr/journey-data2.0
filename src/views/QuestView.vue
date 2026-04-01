@@ -567,7 +567,21 @@ async function handleQuestThreeFinish() {
   }
 }
 
-function returnToDashboard() {
+async function returnToDashboard() {
+  if (isQuestThree.value && currentScene.value >= QUEST_THREE_SCENES.length && !isCompleted.value) {
+    const answerPayload = buildQuestThreeSubmission(QUEST_THREE_SCENES.length, QUEST_THREE_SCENES.length, {
+      lessonRead: true,
+      lessonSummary: 'Completed the Royal Hall of Knowledge lesson.',
+      finalHall: questThreeScene.value?.title || QUEST_THREE_SCENES[QUEST_THREE_SCENES.length - 1]?.title || ''
+    })
+
+    submission.value = answerPayload
+    await progressStore.completeQuest(quest.value.id, answerPayload)
+    await progressStore.syncProgress(null, {
+      questIds: [quest.value.id]
+    })
+  }
+
   router.push({ name: 'dashboard' })
 }
 
