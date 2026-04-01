@@ -43,13 +43,6 @@ export const INTRO_AUDIO_LIBRARY = {
       src: '',
       volume: 0.3,
       fallback: 'quest-start'
-    },
-    achievement: {
-      key: 'achievement',
-      label: 'sfx-achievement.mp3',
-      src: '',
-      volume: 0.28,
-      fallback: 'soft-success'
     }
   }
 }

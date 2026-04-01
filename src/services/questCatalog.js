@@ -4,7 +4,7 @@ function createDynamicTask(mode, submitLabel, extra = {}) {
   return {
     mode,
     title: mode === 'assessment' ? 'Final Chapter Check' : 'Story Task',
-    prompt: mode === 'assessment' ? 'Finish each part of the final check.' : 'Answer each step.',
+    prompt: mode === 'assessment' ? 'Finish each part of the final check.' : 'Answer each question.',
     submitLabel,
     ...extra
   }
@@ -231,6 +231,8 @@ export const QUESTS = [
     storyLead: 'The School of Truth',
     storyNote: 'The Wise Mean welcomes the Data Explorer into the hall.',
     dataTitle: 'Class Scores',
+    dataHint:
+      'Study the data carefully and answer the questions on your own. Determine which measure best represents the data and explain your reasoning clearly in a few sentences.',
     dialogues: [
       {
         speaker: 'Wise Mean',

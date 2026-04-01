@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import QuestLabelCapsule from '@/components/QuestLabelCapsule.vue'
+import ProgressBar from '@/components/ProgressBar.vue'
 import QuestFloatingNarration from '@/components/quest/QuestFloatingNarration.vue'
 import QuestThreeMeanLab from '@/components/quest/QuestThreeMeanLab.vue'
 import QuestThreeMedianLab from '@/components/quest/QuestThreeMedianLab.vue'
@@ -73,6 +74,16 @@ const showMeanLab = computed(() => props.scene?.interactive?.type === 'mean-lab'
 const showMedianLab = computed(() => props.scene?.interactive?.type === 'median-lab')
 const showModeLab = computed(() => props.scene?.interactive?.type === 'mode-lab')
 const canGoBack = computed(() => props.currentScene > 1)
+const hideConceptBlock = computed(() =>
+  ['hall-of-median', 'chamber-of-the-mode'].includes(props.scene?.id || '')
+)
+const showStandaloneFormula = computed(
+  () => Boolean(props.scene?.formula) && props.scene?.id !== 'temple-of-the-mean'
+)
+const hasConceptBlock = computed(
+  () =>
+    !hideConceptBlock.value && (showStandaloneFormula.value || Boolean(props.scene?.conceptLines?.length))
+)
 const completedSceneCount = computed(() =>
   props.isCompleted ? props.totalScenes : props.readScenesCount
 )
@@ -113,6 +124,10 @@ function isWorkedExampleMath(line = '') {
   const normalizedLine = String(line || '').trim()
   return /\d/.test(normalizedLine) && /[=+\-/]/.test(normalizedLine)
 }
+
+function isFractionLine(line) {
+  return Boolean(line && typeof line === 'object' && line.type === 'fraction')
+}
 </script>
 
 <template>
@@ -139,6 +154,11 @@ function isWorkedExampleMath(line = '') {
           <p><span>Guide</span><strong>{{ scene.speaker }}</strong></p>
           <p><span>Progress</span><strong>{{ completedSceneCount }}/{{ totalScenes }} read</strong></p>
         </div>
+
+        <div class="quest-three__progress">
+          <span class="quest-three__progress-label">Quest Progress</span>
+          <ProgressBar :value="progressValue" label="Progress through this quest" />
+        </div>
       </div>
 
       <div class="quest-three__hero-side">
@@ -153,8 +173,6 @@ function isWorkedExampleMath(line = '') {
       <div class="quest-three__lesson-shell">
         <div class="quest-three__flow">
           <section class="quest-three__section">
-            <p class="quest-three__surface-label">{{ scene.speaker }}</p>
-
             <div class="quest-three__dialogue">
               <p
                 v-for="line in scene.dialogue"
@@ -168,11 +186,11 @@ function isWorkedExampleMath(line = '') {
           </section>
 
           <section class="quest-three__section">
-            <div class="quest-three__detail-grid">
-              <article class="quest-three__surface">
+            <article class="quest-three__surface quest-three__surface--lesson-main">
+              <div v-if="hasConceptBlock" class="quest-three__lesson-block">
                 <p class="quest-three__surface-label">{{ scene.conceptTitle }}</p>
 
-                <div v-if="scene.formula" class="quest-three__formula-card">
+                <div v-if="showStandaloneFormula" class="quest-three__formula-card">
                   <div class="quest-three__formula" role="math">
                     <span class="quest-three__formula-label">{{ scene.formula.label }}</span>
                     <span class="quest-three__formula-eq">=</span>
@@ -189,59 +207,66 @@ function isWorkedExampleMath(line = '') {
                 <ul v-else class="quest-three__list">
                   <li v-for="line in scene.conceptLines" :key="line">{{ line }}</li>
                 </ul>
-              </article>
+              </div>
 
-              <article class="quest-three__surface quest-three__surface--accent">
-                <div class="quest-three__example-head">
-                  <p class="quest-three__surface-label">{{ scene.example.title }}</p>
-                  <span class="quest-three__example-chip">Quest Example</span>
-                </div>
+              <div class="quest-three__lesson-block quest-three__lesson-block--example">
+                <div class="quest-three__example-wrap">
+                  <p v-if="scene.example.prompt" class="quest-three__example-prompt">{{ scene.example.prompt }}</p>
 
-                <p v-if="scene.example.prompt" class="quest-three__example-prompt">{{ scene.example.prompt }}</p>
+                  <div v-if="scene.example.steps?.length" class="quest-three__example-steps">
+                    <article v-for="step in scene.example.steps" :key="step.title" class="quest-three__example-step">
+                      <p class="quest-three__example-step-title">{{ step.title }}</p>
+                      <template v-for="(line, lineIndex) in step.lines || []" :key="`${step.title}-${lineIndex}`">
+                        <div v-if="isFractionLine(line)" class="quest-three__example-fraction-wrap" role="math">
+                          <span v-if="line.prefix" class="quest-three__formula-eq">{{ line.prefix }}</span>
+                          <span v-if="line.label" class="quest-three__formula-label">{{ line.label }}</span>
+                          <span v-if="line.label" class="quest-three__formula-eq">=</span>
+                          <span class="quest-three__fraction" aria-hidden="true">
+                            <span class="quest-three__fraction-top">{{ line.numerator }}</span>
+                            <span class="quest-three__fraction-bottom">{{ line.denominator }}</span>
+                          </span>
+                        </div>
+                        <p
+                          v-else
+                          class="quest-three__example-step-line"
+                          :class="{
+                            'quest-three__example-step-line--math': isWorkedExampleMath(line),
+                            'quest-three__example-step-line--answer': isWorkedExampleHighlight(line)
+                          }"
+                        >
+                          {{ line }}
+                        </p>
+                      </template>
+                    </article>
+                  </div>
 
-                <div v-if="scene.example.steps?.length" class="quest-three__example-steps">
-                  <article v-for="step in scene.example.steps" :key="step.title" class="quest-three__example-step">
-                    <p class="quest-three__example-step-title">{{ step.title }}</p>
-                    <p
-                      v-for="line in step.lines || []"
-                      :key="`${step.title}-${line}`"
-                      class="quest-three__example-step-line"
-                      :class="{
-                        'quest-three__example-step-line--math': isWorkedExampleMath(line),
-                        'quest-three__example-step-line--answer': isWorkedExampleHighlight(line)
-                      }"
-                    >
-                      {{ line }}
+                  <p v-else-if="scene.example.data" class="quest-three__example-data">{{ scene.example.data }}</p>
+
+                  <div v-if="scene.example.expression" class="quest-three__example-surface">
+                    <span class="quest-three__example-label">{{ scene.example.label }}</span>
+                    <div class="quest-three__example-formula" role="math">
+                      <span class="quest-three__formula-label">{{ scene.example.expression.label }}</span>
+                      <span class="quest-three__formula-eq">=</span>
+                      <span class="quest-three__fraction" aria-hidden="true">
+                        <span class="quest-three__fraction-top">{{ scene.example.expression.numerator }}</span>
+                        <span class="quest-three__fraction-bottom">{{ scene.example.expression.denominator }}</span>
+                      </span>
+                      <span class="quest-three__formula-eq">=</span>
+                      <span class="quest-three__result">{{ scene.example.result }}</span>
+                    </div>
+                  </div>
+
+                  <div v-else class="quest-three__example-block">
+                    <p v-for="row in scene.example.dataRows || []" :key="row" class="quest-three__example-row">
+                      {{ row }}
                     </p>
-                  </article>
-                </div>
-
-                <p v-else-if="scene.example.data" class="quest-three__example-data">{{ scene.example.data }}</p>
-
-                <div v-if="scene.example.expression" class="quest-three__example-surface">
-                  <span class="quest-three__example-label">{{ scene.example.label }}</span>
-                  <div class="quest-three__example-formula" role="math">
-                    <span class="quest-three__formula-label">{{ scene.example.expression.label }}</span>
-                    <span class="quest-three__formula-eq">=</span>
-                    <span class="quest-three__fraction" aria-hidden="true">
-                      <span class="quest-three__fraction-top">{{ scene.example.expression.numerator }}</span>
-                      <span class="quest-three__fraction-bottom">{{ scene.example.expression.denominator }}</span>
-                    </span>
-                    <span class="quest-three__formula-eq">=</span>
-                    <span class="quest-three__result">{{ scene.example.result }}</span>
+                    <p v-if="scene.example.result" class="quest-three__result-line">
+                      {{ scene.example.label }}: <strong>{{ scene.example.result }}</strong>
+                    </p>
                   </div>
                 </div>
-
-                <div v-else class="quest-three__example-block">
-                  <p v-for="row in scene.example.dataRows || []" :key="row" class="quest-three__example-row">
-                    {{ row }}
-                  </p>
-                  <p v-if="scene.example.result" class="quest-three__result-line">
-                    {{ scene.example.label }}: <strong>{{ scene.example.result }}</strong>
-                  </p>
-                </div>
-              </article>
-            </div>
+              </div>
+            </article>
           </section>
 
           <section v-if="showMeanLab" class="quest-three__section quest-three__section--lab">
@@ -436,6 +461,19 @@ function isWorkedExampleMath(line = '') {
   color: var(--color-primary);
 }
 
+.quest-three__progress {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.quest-three__progress-label {
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .quest-three__art-stage {
   position: relative;
   min-height: clamp(230px, 30vw, 340px);
@@ -474,9 +512,11 @@ function isWorkedExampleMath(line = '') {
 
 .quest-three__lesson-shell {
   display: grid;
-  gap: 1.5rem;
-  max-width: 920px;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 1360px;
   margin: 0 auto;
+  padding-inline: 0;
 }
 
 .quest-three__flow {
@@ -487,7 +527,8 @@ function isWorkedExampleMath(line = '') {
 .quest-three__section {
   display: grid;
   gap: 1rem;
-  padding-block: 1.6rem;
+  width: 100%;
+  padding-block: 1.45rem;
 }
 
 .quest-three__section:first-child {
@@ -498,16 +539,10 @@ function isWorkedExampleMath(line = '') {
   border-top: 1px solid rgba(135, 76, 98, 0.08);
 }
 
-.quest-three__detail-grid {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .quest-three__surface {
   display: grid;
   gap: 0.95rem;
-  padding: 1.15rem;
+  padding: 1rem;
   border-radius: calc(var(--radius-lg) + 2px);
   border: 1px solid rgba(135, 76, 98, 0.08);
   background:
@@ -520,6 +555,19 @@ function isWorkedExampleMath(line = '') {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 248, 229, 0.86)),
     rgba(255, 255, 255, 0.78);
+}
+
+.quest-three__surface--lesson-main {
+  gap: 1.1rem;
+}
+
+.quest-three__lesson-block {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.quest-three__lesson-block--example {
+  padding-top: 0.4rem;
 }
 
 .quest-three__surface-label {
@@ -536,29 +584,6 @@ function isWorkedExampleMath(line = '') {
 .quest-three__example-block {
   display: grid;
   gap: 0.8rem;
-}
-
-.quest-three__example-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.quest-three__example-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.9rem;
-  padding: 0.32rem 0.78rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.84);
-  border: 1px solid rgba(135, 76, 98, 0.08);
-  color: var(--color-primary);
-  font-size: 0.74rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .quest-three__dialogue-line,
@@ -589,17 +614,30 @@ function isWorkedExampleMath(line = '') {
   font-family: var(--font-heading);
   font-size: clamp(1.12rem, 2vw, 1.35rem);
   line-height: 1.45;
+  text-align: center;
+  max-width: 52ch;
+  margin-inline: auto;
+}
+
+.quest-three__example-wrap {
+  width: 100%;
+  max-width: 60rem;
+  margin-inline: auto;
+  display: grid;
+  gap: 0.85rem;
 }
 
 .quest-three__example-steps {
   display: grid;
   gap: 0.85rem;
+  width: 100%;
 }
 
 .quest-three__example-step {
   position: relative;
   display: grid;
   gap: 0.55rem;
+  width: 100%;
   padding: 0.95rem 1rem 0.95rem 1.15rem;
   border-radius: 20px;
   border: 1px solid rgba(135, 76, 98, 0.08);
@@ -630,13 +668,18 @@ function isWorkedExampleMath(line = '') {
 
 .quest-three__example-step-line {
   color: var(--color-text);
+  width: fit-content;
+  max-width: 100%;
+  justify-self: center;
+  text-align: center;
 }
 
 .quest-three__example-step-line--math,
 .quest-three__example-step-line--answer {
-  padding: 0.72rem 0.82rem;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.9);
+  width: fit-content;
+  max-width: min(100%, 36rem);
+  justify-self: center;
+  padding: 0.3rem 0.55rem;
 }
 
 .quest-three__example-step-line--math {
@@ -647,7 +690,22 @@ function isWorkedExampleMath(line = '') {
 .quest-three__example-step-line--answer {
   color: var(--color-primary);
   font-weight: 900;
-  box-shadow: inset 0 0 0 1px rgba(135, 76, 98, 0.08);
+}
+
+.quest-three__example-fraction-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: min(100%, 36rem);
+  justify-self: center;
+  gap: 0.45rem;
+  padding: 0.26rem 0.5rem;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.quest-three__example-fraction-wrap .quest-three__fraction {
+  min-width: min(100%, 250px);
 }
 
 .quest-three__example-data,
@@ -822,12 +880,6 @@ function isWorkedExampleMath(line = '') {
   min-width: min(100%, 180px);
 }
 
-@media (max-width: 980px) {
-  .quest-three__detail-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 760px) {
   .quest-three__art-stage {
     min-height: 220px;
@@ -876,8 +928,17 @@ function isWorkedExampleMath(line = '') {
     justify-content: flex-start;
   }
 
-  .quest-three__example-head {
-    align-items: flex-start;
+  .quest-three__example-fraction-wrap {
+    justify-content: flex-start;
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  .quest-three__example-step-line--math,
+  .quest-three__example-step-line--answer {
+    width: 100%;
+    max-width: 100%;
+    justify-self: stretch;
   }
 }
 </style>

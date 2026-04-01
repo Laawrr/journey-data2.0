@@ -1,7 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import StatusBadge from '@/components/StatusBadge.vue'
 import ScoreSummaryCard from '@/components/admin/ScoreSummaryCard.vue'
 import StudentProgressPanel from '@/components/admin/StudentProgressPanel.vue'
 import { exportStudentPerformanceReportToExcel, printAdminPage } from '@/services/adminReports'
@@ -99,7 +98,7 @@ onBeforeUnmount(() => {
             {{ student.currentQuestLabel }}
           </p>
           <div class="pill-row">
-            <StatusBadge :status="student.overallStatus" />
+            <span class="eyebrow">{{ student.overallStatus }}</span>
             <span class="eyebrow">{{ student.passed ? 'Passed' : 'Not Passed' }}</span>
             <span class="eyebrow">{{ student.completedQuestCount }} stages completed</span>
           </div>

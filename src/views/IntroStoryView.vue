@@ -252,7 +252,7 @@ async function goBack() {
 async function skipToFinal() {
   closeAudioPanel()
   await handleUserGesture()
-  await playSfx('achievement')
+  await playSfx('reveal')
   currentIndex.value = slides.length - 1
 }
 

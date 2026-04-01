@@ -68,13 +68,6 @@ async function handleInstall() {
           </template>
           <template v-else>
             <RouterLink class="button button-ghost" :to="{ name: 'dashboard' }">Dashboard</RouterLink>
-            <RouterLink
-              v-if="progressStore.hasPassedJourney"
-              class="button button-secondary"
-              :to="{ name: 'summary' }"
-            >
-              Summary
-            </RouterLink>
           </template>
           <button class="button button-primary" type="button" @click="handleLogout">Logout</button>
         </template>

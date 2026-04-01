@@ -16,7 +16,6 @@ const DashboardView = () => import('@/views/DashboardView.vue')
 const IntroStoryView = () => import('@/views/IntroStoryView.vue')
 const QuestView = () => import('@/views/QuestView.vue')
 const EndQuestView = () => import('@/views/EndQuestView.vue')
-const SummaryView = () => import('@/views/SummaryView.vue')
 const AdminLayout = () => import('@/views/AdminLayout.vue')
 const AdminDashboardView = () => import('@/views/AdminDashboardView.vue')
 const AdminStudentsView = () => import('@/views/AdminStudentsView.vue')
@@ -99,12 +98,7 @@ const routes = [
   },
   {
     path: '/summary',
-    name: 'summary',
-    component: SummaryView,
-    meta: {
-      requiresAuth: true,
-      studentOnly: true
-    }
+    redirect: '/dashboard'
   },
   {
     path: '/admin',
@@ -288,11 +282,7 @@ export function createAppRouter(pinia) {
       }
     }
 
-    if (to.name === 'end-quest' && !progressStore.isEndQuestUnlocked) {
-      return { name: 'dashboard' }
-    }
-
-    if (to.name === 'summary' && !progressStore.hasPassedJourney) {
+    if (to.name === 'end-quest' && !progressStore.isEndQuestUnlocked && !progressStore.hasPassedJourney) {
       return { name: 'dashboard' }
     }
 

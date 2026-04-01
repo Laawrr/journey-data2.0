@@ -28,6 +28,8 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const fieldLocked = computed(() => props.disabled || props.reviewMode)
+const inputDisabled = computed(() => props.disabled)
+const inputReadonly = computed(() => props.reviewMode)
 
 const mathPreview = computed(() => {
   if (props.reviewMode || !props.question?.isMathEnabled) {
@@ -56,6 +58,9 @@ const mathPreview = computed(() => {
 })
 
 function updateValue(value) {
+  if (fieldLocked.value) {
+    return
+  }
   emit('update:modelValue', value)
 }
 
@@ -75,7 +80,7 @@ function formatAnswer(value) {
   >
     <div class="question-field__top">
       <div class="question-field__heading">
-        <span class="question-field__number">Step {{ question.number }}</span>
+        <span class="question-field__number">Question {{ question.number }}</span>
         <span v-if="question.required && !reviewMode" class="question-field__required">Required</span>
       </div>
       <span
@@ -112,7 +117,7 @@ function formatAnswer(value) {
         <span>{{ option }}</span>
       </label>
       <p v-if="!question.possibleAnswers.length" class="question-field__missing">
-        Answer choices are not ready for this step yet.
+        Answer choices are not ready for this question yet.
       </p>
     </div>
 
@@ -120,9 +125,10 @@ function formatAnswer(value) {
       <textarea
         v-if="question.renderType === 'textarea'"
         class="field-textarea question-field__textarea"
-        :disabled="fieldLocked"
+        :disabled="inputDisabled"
+        :readonly="inputReadonly"
         :placeholder="
-          question.isMathEnabled ? 'Write your math step or answer.' : 'Write your answer.'
+          question.isMathEnabled ? 'Write your math work or answer.' : 'Write your answer.'
         "
         :value="modelValue || ''"
         @input="updateValue($event.target.value)"
@@ -131,9 +137,10 @@ function formatAnswer(value) {
       <input
         v-else
         class="field-input question-field__input"
-        :disabled="fieldLocked"
+        :disabled="inputDisabled"
+        :readonly="inputReadonly"
         :inputmode="question.isMathEnabled ? 'text' : question.inputMode || 'text'"
-        :placeholder="question.isMathEnabled ? 'Type a math step or final answer.' : 'Type your answer.'"
+        :placeholder="question.isMathEnabled ? 'Type your math work or final answer.' : 'Type your answer.'"
         :value="modelValue || ''"
         @input="updateValue($event.target.value)"
       />
@@ -194,6 +201,11 @@ function formatAnswer(value) {
 
 .question-field--review {
   opacity: 0.98;
+}
+
+.question-field--review .question-field__input,
+.question-field--review .question-field__textarea {
+  cursor: default;
 }
 
 .question-field--correct {

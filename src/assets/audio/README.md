@@ -9,7 +9,6 @@ Recommended future files:
 - `sfx-reveal.mp3`
 - `sfx-guardian.mp3`
 - `sfx-start.mp3`
-- `sfx-achievement.mp3`
 
 How to wire real files later:
 1. Add your files to a stable location.

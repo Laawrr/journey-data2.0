@@ -16,7 +16,7 @@ const pageShellClass = computed(() => ({
   'page-shell--fullscreen': Boolean(route.meta.fullscreenShell)
 }))
 const isStudentSession = computed(() => authStore.isAuthenticated && !authStore.isTeacher)
-const showBackgroundSaveBanner = computed(() => isStudentSession.value && progressStore.isSyncing)
+const showBackgroundSaveOverlay = computed(() => isStudentSession.value && progressStore.isSyncing)
 const showSessionRefreshBanner = computed(
   () => isStudentSession.value && progressStore.isRefreshingSession && !progressStore.syncPending
 )
@@ -29,7 +29,7 @@ function resolveRouteTransition(currentRoute) {
     return 'route-fade'
   }
 
-  const sceneRoutes = ['dashboard', 'quest', 'end-quest', 'summary']
+  const sceneRoutes = ['dashboard', 'quest', 'end-quest']
   return sceneRoutes.includes(String(currentRoute?.name || '')) ? 'route-scene' : 'route-soft'
 }
 
@@ -78,10 +78,6 @@ onBeforeUnmount(() => {
       Refreshing your Google Sheets session in the background.
     </div>
 
-    <div v-else-if="showBackgroundSaveBanner" class="network-banner network-banner--soft">
-      Saving your latest progress in the background.
-    </div>
-
     <div v-else-if="isStudentSession && progressStore.syncPending" class="network-banner network-banner--soft">
       Current changes are waiting to save to Google Sheets.
     </div>
@@ -94,6 +90,15 @@ onBeforeUnmount(() => {
           <component :is="Component" :key="currentRoute.fullPath" />
         </Transition>
       </RouterView>
+
+      <Transition name="save-overlay-fade">
+        <div v-if="showBackgroundSaveOverlay" class="save-overlay" aria-live="polite" aria-busy="true">
+          <div class="save-overlay__panel">
+            <span class="save-overlay__spinner" aria-hidden="true"></span>
+            <p class="save-overlay__text">Saving progress...</p>
+          </div>
+        </div>
+      </Transition>
     </main>
 
     <!-- Quest Read FAB + narration controls panel teleport here (sibling of main, outside route Transition). Do not use aria-hidden/pointer-events:none on this wrapper — they can block clicks. -->
@@ -142,5 +147,61 @@ onBeforeUnmount(() => {
 :global(.route-fade-enter-from),
 :global(.route-fade-leave-to) {
   opacity: 0;
+}
+
+.save-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 66;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(28, 22, 27, 0.24);
+  backdrop-filter: blur(4px);
+}
+
+.save-overlay__panel {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  min-width: min(280px, calc(100vw - 2rem));
+  padding: 1rem 1.25rem;
+  border-radius: 20px;
+  border: 1px solid rgba(135, 76, 98, 0.16);
+  background:
+    radial-gradient(circle at top right, rgba(242, 211, 136, 0.2), transparent 34%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(247, 251, 250, 0.92));
+  box-shadow: 0 14px 30px rgba(41, 30, 36, 0.18);
+}
+
+.save-overlay__spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  border: 3px solid rgba(135, 76, 98, 0.18);
+  border-top-color: rgba(135, 76, 98, 0.78);
+  animation: save-overlay-spin 820ms linear infinite;
+}
+
+.save-overlay__text {
+  margin: 0;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.save-overlay-fade-enter-active,
+.save-overlay-fade-leave-active {
+  transition: opacity 180ms ease;
+}
+
+.save-overlay-fade-enter-from,
+.save-overlay-fade-leave-to {
+  opacity: 0;
+}
+
+@keyframes save-overlay-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>
