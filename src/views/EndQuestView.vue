@@ -1,18 +1,12 @@
 <script setup>
 import { onMounted } from 'vue'
-import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionOverlay.vue'
 import { QUEST_BANNERS } from '@/data/storyArtwork'
-import { getQuestEntryScene } from '@/data/questMilestones'
-import { getQuestById } from '@/services/questCatalog'
 import { useProgressStore } from '@/stores/progress'
-import { useQuestFeedback } from '@/composables/useQuestFeedback'
 
 const progressStore = useProgressStore()
-const { transitionScene, showTransitionScene } = useQuestFeedback()
 
 onMounted(() => {
   progressStore.startQuest('end-quest')
-  showTransitionScene(getQuestEntryScene(getQuestById('end-quest')))
   if (!progressStore.hasPassedJourney) {
     void progressStore.markJourneyPassed()
   }
@@ -63,13 +57,6 @@ onMounted(() => {
       </article>
     </div>
 
-    <QuestTransitionOverlay
-      :visible="transitionScene.visible"
-      :eyebrow="transitionScene.eyebrow"
-      :title="transitionScene.title"
-      :subtitle="transitionScene.subtitle"
-      :tone="transitionScene.tone"
-    />
   </section>
 </template>
 

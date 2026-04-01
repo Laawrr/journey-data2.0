@@ -24,17 +24,19 @@ defineProps({
 </script>
 
 <template>
-  <Transition name="quest-transition">
-    <div v-if="visible" class="quest-transition" :class="`quest-transition--${tone}`" aria-live="polite">
-      <div class="quest-transition__scrim"></div>
-      <div class="quest-transition__panel">
-        <span v-if="eyebrow" class="eyebrow quest-transition__eyebrow">{{ eyebrow }}</span>
-        <h2 class="heading-lg quest-transition__title">{{ title }}</h2>
-        <p v-if="subtitle" class="quest-transition__subtitle">{{ subtitle }}</p>
-        <div class="quest-transition__line"></div>
+  <Teleport to="body">
+    <Transition name="quest-transition">
+      <div v-if="visible" class="quest-transition" :class="`quest-transition--${tone}`" aria-live="polite">
+        <div class="quest-transition__scrim"></div>
+        <div class="quest-transition__panel">
+          <span v-if="eyebrow" class="eyebrow quest-transition__eyebrow">{{ eyebrow }}</span>
+          <h2 class="heading-lg quest-transition__title">{{ title }}</h2>
+          <p v-if="subtitle" class="quest-transition__subtitle">{{ subtitle }}</p>
+          <div class="quest-transition__line"></div>
+        </div>
       </div>
-    </div>
-  </Transition>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>
