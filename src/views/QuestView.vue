@@ -11,7 +11,6 @@ import QuestQuizLauncher from '@/components/quest/QuestQuizLauncher.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
 import QuestCompleteBanner from '@/components/quest-feedback/QuestCompleteBanner.vue'
 import QuestResultModal from '@/components/quest-feedback/QuestResultModal.vue'
-import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionOverlay.vue'
 import { useQuestFeedback } from '@/composables/useQuestFeedback'
 import { getDialoguePresentation, getQuestCast } from '@/data/questDialogueCast'
 import {
@@ -23,9 +22,7 @@ import {
   getQuestThreeSceneSlug
 } from '@/data/questThreeLesson'
 import {
-  getForwardScene,
-  getQuestCompletionBanner,
-  getQuestEntryScene
+  getQuestCompletionBanner
 } from '@/data/questMilestones'
 import { getNextQuest, getQuestById, MAIN_QUESTS } from '@/services/questCatalog'
 import {
@@ -57,10 +54,8 @@ const taskContentRef = ref(null)
 const narrationPanelOpen = ref(false)
 let bootstrapSequence = 0
 const {
-  transitionScene,
   resultModal,
   activeBanner,
-  showTransitionScene,
   showResultModal,
   closeResultModal,
   showBanner,
@@ -343,7 +338,6 @@ async function bootstrapQuest() {
     hydrateQuestState()
     scrollQuestTop('auto')
     void progressStore.startQuest(quest.value.id)
-    showTransitionScene(getQuestEntryScene(quest.value))
   } finally {
     await minimumDelay
 
@@ -626,8 +620,6 @@ function handleResultSecondary() {
 
 async function moveForward() {
   closeResultModal()
-  showTransitionScene(getForwardScene(nextQuest.value), 760)
-  await wait(420)
 
   if (!nextQuest.value) {
     router.push({ name: 'dashboard' })
@@ -690,17 +682,26 @@ watch(
       { 'quest-page--with-read-fab': !isQuestLoading && !isQuestThree }
     ]"
   >
-    <section v-if="isQuestLoading" class="page-card section-card quest-loading animate-fade-up" style="--delay: 0.02s">
-      <div class="quest-loading__shell">
-        <span class="quest-loading__eyebrow">Opening Quest</span>
-        <h1 class="heading-lg quest-loading__title">{{ questLoadingTitle }}</h1>
-        <div class="quest-loading__dots" aria-label="Loading">
-          <span></span>
-          <span></span>
-          <span></span>
-        </div>
-      </div>
-    </section>
+    <template v-if="isQuestLoading">
+      <Teleport to="body">
+        <Transition name="quest-loading-modal">
+          <section class="quest-loading-modal" aria-live="polite">
+            <div class="quest-loading-modal__scrim"></div>
+            <div class="page-card section-card quest-loading animate-fade-up" style="--delay: 0.02s">
+              <div class="quest-loading__shell">
+                <span class="quest-loading__eyebrow">Opening Quest</span>
+                <h1 class="heading-lg quest-loading__title">{{ questLoadingTitle }}</h1>
+                <div class="quest-loading__dots" aria-label="Loading">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </Transition>
+      </Teleport>
+    </template>
 
     <template v-else>
       <QuestThreeLesson
@@ -871,14 +872,6 @@ watch(
         :page-title="quest.title"
       />
     </template>
-
-    <QuestTransitionOverlay
-      :visible="transitionScene.visible"
-      :eyebrow="transitionScene.eyebrow"
-      :title="transitionScene.title"
-      :subtitle="transitionScene.subtitle"
-      :tone="transitionScene.tone"
-    />
 
     <template v-if="!isQuestLoading">
       <QuestCompleteBanner
@@ -1086,7 +1079,8 @@ watch(
 }
 
 .quest-loading {
-  min-height: min(72vh, 34rem);
+  min-height: min(20rem, 42vh);
+  width: min(560px, calc(100% - 2rem));
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -1099,6 +1093,39 @@ watch(
       var(--quest-hero-bottom, rgba(247, 251, 250, 0.88))
     ),
     var(--quest-hero-base, rgba(255, 255, 255, 0.74));
+}
+
+.quest-loading-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.quest-loading-modal__scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at center, rgba(242, 211, 136, 0.12), transparent 28%),
+    rgba(20, 17, 20, 0.32);
+  backdrop-filter: blur(8px);
+}
+
+.quest-loading-modal > .quest-loading {
+  position: relative;
+  z-index: 1;
+}
+
+.quest-loading-modal-enter-active,
+.quest-loading-modal-leave-active {
+  transition: opacity 220ms ease;
+}
+
+.quest-loading-modal-enter-from,
+.quest-loading-modal-leave-to {
+  opacity: 0;
 }
 
 .quest-loading__shell {
