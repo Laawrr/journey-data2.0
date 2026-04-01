@@ -50,14 +50,14 @@ const liveResult = computed(() => {
 
 const liveResultLabel = computed(() => {
   if (!liveResult.value) {
-    return 'Ready for a new math check.'
+    return '0'
   }
 
   if (!liveResult.value.valid) {
-    return liveResult.value.error || 'Check your math step.'
+    return liveResult.value.error || 'Invalid expression'
   }
 
-  return `Result: ${formatMathPreviewValue(liveResult.value.value)}`
+  return formatMathPreviewValue(liveResult.value.value)
 })
 
 function togglePanel() {
@@ -98,36 +98,28 @@ function applyResult() {
   <section class="quest-calculator" data-narration-ignore="true">
     <div class="quest-calculator__header">
       <div class="quest-calculator__intro stack-sm">
-        <h3 class="heading-sm">Quick Calculator</h3>
-        <p class="text-soft">
-          Check your math without leaving this chapter.
-        </p>
+        <h3 class="heading-sm">Calculator</h3>
       </div>
 
       <button class="button button-ghost quest-calculator__toggle" type="button" @click="togglePanel">
-        {{ panelOpen ? 'Hide Helper' : 'Open Helper' }}
+        {{ panelOpen ? 'Hide' : 'Open' }}
       </button>
     </div>
 
     <div v-if="panelOpen" class="quest-calculator__panel" data-narration-ignore="true">
-      <label class="field-group">
-        <span class="field-label">Math step</span>
-        <input
-          :value="expression"
-          class="field-input quest-calculator__input"
-          inputmode="text"
-          placeholder="Example: (20 + 22 + 18 + 25 + 15) / 5"
-          @input="expression = $event.target.value"
-          @keydown.enter.prevent="applyResult"
-        />
-      </label>
-
       <div class="quest-calculator__display" :class="{ 'quest-calculator__display--error': errorMessage }">
-        <span class="quest-calculator__display-label">Quick Check</span>
-        <strong>{{ errorMessage || liveResultLabel }}</strong>
-        <p v-if="lastResult" class="quest-calculator__history">
-          Last solved: {{ lastExpression }} = {{ lastResult }}
-        </p>
+        <label class="field-group">
+          <input
+            :value="expression"
+            class="field-input quest-calculator__input"
+            inputmode="text"
+            placeholder="Enter expression"
+            @input="expression = $event.target.value"
+            @keydown.enter.prevent="applyResult"
+          />
+        </label>
+        <strong class="quest-calculator__result">{{ errorMessage || liveResultLabel }}</strong>
+        <p v-if="lastResult" class="quest-calculator__history">{{ lastExpression }} = {{ lastResult }}</p>
       </div>
 
       <div class="quest-calculator__controls">
@@ -153,13 +145,9 @@ function applyResult() {
         <div class="quest-calculator__actions">
           <button class="button button-secondary" type="button" @click="clearAll">Clear</button>
           <button class="button button-secondary" type="button" @click="deleteLastCharacter">Delete</button>
-          <button class="button button-accent" type="button" @click="applyResult">= Solve</button>
+          <button class="button button-accent" type="button" @click="applyResult">=</button>
         </div>
       </div>
-
-      <p class="text-soft quest-calculator__tip">
-        You can use decimals, brackets, and the four basic operations here.
-      </p>
     </div>
   </section>
 </template>
@@ -167,7 +155,7 @@ function applyResult() {
 <style scoped>
 .quest-calculator {
   display: grid;
-  gap: 1rem;
+  gap: 0.8rem;
   width: 100%;
   max-width: 32rem;
   margin-inline: auto;
@@ -183,49 +171,46 @@ function applyResult() {
 
 .quest-calculator__header {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  justify-content: space-between;
   align-items: center;
-  gap: 0.85rem;
-  text-align: center;
+  gap: 0.6rem;
 }
 
 .quest-calculator__intro {
-  align-items: center;
-  text-align: center;
+  align-items: start;
+  text-align: left;
   width: 100%;
 }
 
 .quest-calculator__toggle {
-  align-self: center;
+  align-self: auto;
 }
 
 .quest-calculator__panel {
   display: grid;
-  gap: 1rem;
+  gap: 0.85rem;
   width: 100%;
-  justify-items: center;
-}
-
-.quest-calculator__panel .field-group {
-  width: 100%;
-  max-width: 28rem;
 }
 
 .quest-calculator__input {
-  min-height: 54px;
+  min-height: 58px;
   font-family: var(--font-heading);
-  font-size: 1rem;
+  font-size: 1.08rem;
 }
 
 .quest-calculator__display {
   display: grid;
   gap: 0.45rem;
-  padding: 1rem;
+  padding: 0.85rem 0.95rem;
   border-radius: 22px;
   border: 1px solid rgba(135, 76, 98, 0.1);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 248, 229, 0.82)),
     rgba(255, 255, 255, 0.76);
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
 }
 
 .quest-calculator__display--error {
@@ -234,28 +219,23 @@ function applyResult() {
     rgba(255, 255, 255, 0.76);
 }
 
-.quest-calculator__display-label {
-  color: var(--color-primary);
-  font-size: 0.78rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.quest-calculator__display strong,
+.quest-calculator__result,
 .quest-calculator__history {
   margin: 0;
 }
 
-.quest-calculator__display strong {
+.quest-calculator__result {
   font-family: var(--font-heading);
-  font-size: 1.18rem;
-  line-height: 1.4;
+  font-size: 1.34rem;
+  line-height: 1.2;
+  text-align: right;
 }
 
 .quest-calculator__history {
   color: var(--color-text-soft);
   line-height: 1.6;
+  text-align: right;
+  font-size: 0.9rem;
 }
 
 .quest-calculator__controls {
@@ -308,14 +288,11 @@ function applyResult() {
 
 .quest-calculator__actions {
   align-content: start;
+  justify-items: stretch;
 }
 
 .quest-calculator__actions .button {
   width: 100%;
-}
-
-.quest-calculator__tip {
-  margin: 0;
 }
 
 @media (max-width: 780px) {

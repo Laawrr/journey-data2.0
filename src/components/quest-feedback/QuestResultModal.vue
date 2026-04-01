@@ -36,30 +36,32 @@ const eyebrowLabel = computed(() =>
 </script>
 
 <template>
-  <Transition name="quest-result">
-    <div v-if="open" class="quest-result" role="dialog" aria-modal="true" @click.self="emit('secondary')">
-      <div class="quest-result__scrim"></div>
-      <section class="quest-result__panel page-card section-card stack-md" :class="`quest-result__panel--${variant}`">
-        <div class="quest-result__top">
-          <div class="quest-result__copy">
-            <span class="eyebrow quest-result__eyebrow">{{ eyebrowLabel }}</span>
-            <h2 class="heading-md quest-result__title">{{ title }}</h2>
+  <Teleport to="body">
+    <Transition name="quest-result">
+      <div v-if="open" class="quest-result" role="dialog" aria-modal="true" @click.self="emit('secondary')">
+        <div class="quest-result__scrim"></div>
+        <section class="quest-result__panel page-card section-card stack-md" :class="`quest-result__panel--${variant}`">
+          <div class="quest-result__top">
+            <div class="quest-result__copy">
+              <span class="eyebrow quest-result__eyebrow">{{ eyebrowLabel }}</span>
+              <h2 class="heading-md quest-result__title">{{ title }}</h2>
+            </div>
           </div>
-        </div>
 
-        <p class="text-soft quest-result__message">{{ message }}</p>
+          <p class="text-soft quest-result__message">{{ message }}</p>
 
-        <div class="pill-row quest-result__actions">
-          <button class="button button-accent" type="button" @click="emit('primary')">
-            {{ primaryLabel }}
-          </button>
-          <button class="button button-ghost" type="button" @click="emit('secondary')">
-            {{ secondaryLabel }}
-          </button>
-        </div>
-      </section>
-    </div>
-  </Transition>
+          <div class="pill-row quest-result__actions">
+            <button class="button button-accent" type="button" @click="emit('primary')">
+              {{ primaryLabel }}
+            </button>
+            <button class="button button-ghost" type="button" @click="emit('secondary')">
+              {{ secondaryLabel }}
+            </button>
+          </div>
+        </section>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>
