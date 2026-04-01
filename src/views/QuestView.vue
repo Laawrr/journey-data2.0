@@ -223,10 +223,6 @@ const showQuizAssessment = computed(
 )
 const questLoadingTitle = computed(() => quest.value?.pageTitle || quest.value?.title || 'Loading Quest')
 
-function wait(delay) {
-  return new Promise((resolve) => window.setTimeout(resolve, delay))
-}
-
 function hasSubmissionValue(value) {
   if (Array.isArray(value)) {
     return value.length > 0
@@ -315,11 +311,9 @@ function buildQuestThreeSubmission(sceneNumber, scenesReadCount, overrides = {})
 
 async function bootstrapQuest() {
   const requestId = ++bootstrapSequence
-  const minimumDelay = wait(260)
   isQuestLoading.value = true
 
   if (!quest.value) {
-    await minimumDelay
     if (requestId === bootstrapSequence) {
       isQuestLoading.value = false
     }
@@ -339,8 +333,6 @@ async function bootstrapQuest() {
     scrollQuestTop('auto')
     void progressStore.startQuest(quest.value.id)
   } finally {
-    await minimumDelay
-
     if (requestId === bootstrapSequence) {
       isQuestLoading.value = false
     }
@@ -365,7 +357,7 @@ function handleQuestSuccess(message) {
       : 'Chapter Complete',
     message,
     primaryLabel: completionPrimaryLabel.value,
-    secondaryLabel: 'Stay on this page'
+    secondaryLabel: 'Back to Dashboard'
   })
 }
 
@@ -615,6 +607,11 @@ function handleQuestThreeContinue() {
 }
 
 function handleResultSecondary() {
+  if (resultModal.variant !== 'retry') {
+    returnToDashboard()
+    return
+  }
+
   closeResultModal()
 }
 

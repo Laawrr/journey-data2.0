@@ -788,7 +788,7 @@ export const useProgressStore = defineStore('progress', {
       this.refreshDerivedState()
       this.markSyncPending()
       this.scheduleSyncProgress(null, {
-        delayMs: 150
+        delayMs: 40
       })
       return true
     },
@@ -806,7 +806,7 @@ export const useProgressStore = defineStore('progress', {
       this.refreshDerivedState()
       this.markSyncPending()
       this.scheduleSyncProgress(null, {
-        delayMs: 180
+        delayMs: 60
       })
       return true
     },
@@ -850,7 +850,7 @@ export const useProgressStore = defineStore('progress', {
       this.refreshDerivedState()
       this.markSyncPending()
       this.scheduleSyncProgress(null, {
-        delayMs: 180
+        delayMs: 60
       })
       return true
     },

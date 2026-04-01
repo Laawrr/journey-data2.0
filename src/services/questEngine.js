@@ -258,12 +258,18 @@ function evaluateQuestionAnswer(question, answer) {
   }
 }
 
-function buildEvaluationMessage(quest, result, hasManualOnlyQuestions) {
+function buildEvaluationMessage(quest, result, hasManualOnlyQuestions, hasAutoGradableQuestions) {
   if (!result.isValid) {
     return result.message
   }
 
   if (quest?.task?.mode === 'assessment') {
+    if (!hasAutoGradableQuestions) {
+      return result.passed
+        ? 'Final check complete. Your responses were submitted.'
+        : 'Submit every required response before finishing the final check.'
+    }
+
     return result.passed
       ? `Final check complete. You scored ${result.correctCount}/${result.totalQuestions} (${result.scorePercent}%).`
       : `You scored ${result.correctCount}/${result.totalQuestions} (${result.scorePercent}%). Read the notes and try again.`
@@ -369,6 +375,7 @@ export function evaluateQuestSubmission(quest, taskContent, submission) {
   const sectionScoreMap = {}
   const autoGradableQuestions = resolvedTaskContent.questions.filter((question) => question.autoGradable)
   const essayQuestions = resolvedTaskContent.questions.filter((question) => isEssayQuestion(question))
+  const hasAutoGradableQuestions = autoGradableQuestions.length > 0
 
   let correctCount = 0
   let pointsEarned = 0
@@ -404,13 +411,9 @@ export function evaluateQuestSubmission(quest, taskContent, submission) {
     }
   })
 
-  const totalQuestions = autoGradableQuestions.length || requiredQuestions.length
+  const totalQuestions = hasAutoGradableQuestions ? autoGradableQuestions.length : 0
   const scorePercent =
-    totalPoints > 0
-      ? Math.round((pointsEarned / totalPoints) * 100)
-      : essayQuestions.length && requiredQuestions.length
-        ? 100
-        : 0
+    totalPoints > 0 ? Math.round((pointsEarned / totalPoints) * 100) : 0
   const passScore = quest?.task?.mode === 'assessment' ? Number(quest.task.passScore || 70) : 100
   const allGatedAutoGradableCorrect = gatedGradedQuestions.every(
     (question) => questionEvaluations[question.key]?.correct === true
@@ -424,8 +427,12 @@ export function evaluateQuestSubmission(quest, taskContent, submission) {
 
   const passed =
     quest?.task?.mode === 'assessment'
-      ? scorePercent >= passScore && allEssayQuestionsAnswered
-      : allGatedAutoGradableCorrect && allGatedEssayQuestionsAnswered
+      ? hasAutoGradableQuestions
+        ? scorePercent >= passScore && allEssayQuestionsAnswered
+        : allEssayQuestionsAnswered
+      : hasAutoGradableQuestions
+        ? allGatedAutoGradableCorrect && allGatedEssayQuestionsAnswered
+        : allGatedEssayQuestionsAnswered
 
   const sectionResults = resolvedTaskContent.sections
     .map((section) => {
@@ -452,6 +459,7 @@ export function evaluateQuestSubmission(quest, taskContent, submission) {
     scorePercent,
     passScore,
     passed,
+    scored: hasAutoGradableQuestions,
     sectionResults,
     questionResults,
     message: ''
@@ -460,7 +468,7 @@ export function evaluateQuestSubmission(quest, taskContent, submission) {
   const message = buildEvaluationMessage(quest, {
     ...result,
     isValid: true
-  }, essayQuestions.length > 0 && autoGradableQuestions.length === 0)
+  }, essayQuestions.length > 0 && autoGradableQuestions.length === 0, hasAutoGradableQuestions)
 
   result.message = message
 
