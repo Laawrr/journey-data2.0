@@ -50,11 +50,11 @@ const liveResult = computed(() => {
 
 const liveResultLabel = computed(() => {
   if (!liveResult.value) {
-    return 'Ready for a new calculation.'
+    return 'Ready for a new math check.'
   }
 
   if (!liveResult.value.valid) {
-    return liveResult.value.error || 'Check your expression.'
+    return liveResult.value.error || 'Check your math step.'
   }
 
   return `Result: ${formatMathPreviewValue(liveResult.value.value)}`
@@ -83,7 +83,7 @@ function applyResult() {
   const result = evaluateMathExpression(expression.value)
 
   if (!result.valid) {
-    errorMessage.value = result.error || 'Unable to solve that expression.'
+    errorMessage.value = result.error || 'I could not solve that math step.'
     return
   }
 
@@ -97,22 +97,21 @@ function applyResult() {
 <template>
   <section class="quest-calculator" data-narration-ignore="true">
     <div class="quest-calculator__header">
-      <div class="stack-sm">
-        <p class="quest-calculator__eyebrow">Quest 2 Helper</p>
-        <h3 class="heading-sm">Marketplace Calculator</h3>
+      <div class="quest-calculator__intro stack-sm">
+        <h3 class="heading-sm">Quick Calculator</h3>
         <p class="text-soft">
-          Check mean, median, and mode steps without leaving the challenge page.
+          Check your math without leaving this chapter.
         </p>
       </div>
 
-      <button class="button button-ghost" type="button" @click="togglePanel">
-        {{ panelOpen ? 'Hide Calculator' : 'Open Calculator' }}
+      <button class="button button-ghost quest-calculator__toggle" type="button" @click="togglePanel">
+        {{ panelOpen ? 'Hide Helper' : 'Open Helper' }}
       </button>
     </div>
 
     <div v-if="panelOpen" class="quest-calculator__panel" data-narration-ignore="true">
       <label class="field-group">
-        <span class="field-label">Expression</span>
+        <span class="field-label">Math step</span>
         <input
           :value="expression"
           class="field-input quest-calculator__input"
@@ -124,7 +123,7 @@ function applyResult() {
       </label>
 
       <div class="quest-calculator__display" :class="{ 'quest-calculator__display--error': errorMessage }">
-        <span class="quest-calculator__display-label">Live Check</span>
+        <span class="quest-calculator__display-label">Quick Check</span>
         <strong>{{ errorMessage || liveResultLabel }}</strong>
         <p v-if="lastResult" class="quest-calculator__history">
           Last solved: {{ lastExpression }} = {{ lastResult }}
@@ -159,8 +158,7 @@ function applyResult() {
       </div>
 
       <p class="text-soft quest-calculator__tip">
-        Use parentheses to group steps. The calculator accepts decimals, addition, subtraction,
-        multiplication, and division.
+        You can use decimals, brackets, and the four basic operations here.
       </p>
     </div>
   </section>
@@ -170,6 +168,9 @@ function applyResult() {
 .quest-calculator {
   display: grid;
   gap: 1rem;
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
   padding: 1rem 1.05rem;
   border-radius: 28px;
   border: 1px solid rgba(135, 76, 98, 0.1);
@@ -182,24 +183,32 @@ function applyResult() {
 
 .quest-calculator__header {
   display: flex;
-  gap: 1rem;
-  justify-content: space-between;
-  align-items: start;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  text-align: center;
 }
 
-.quest-calculator__eyebrow {
-  margin: 0;
-  color: var(--color-primary);
-  font-size: 0.8rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.quest-calculator__intro {
+  align-items: center;
+  text-align: center;
+  width: 100%;
+}
+
+.quest-calculator__toggle {
+  align-self: center;
 }
 
 .quest-calculator__panel {
   display: grid;
   gap: 1rem;
+  width: 100%;
+  justify-items: center;
+}
+
+.quest-calculator__panel .field-group {
+  width: 100%;
+  max-width: 28rem;
 }
 
 .quest-calculator__input {
@@ -253,6 +262,9 @@ function applyResult() {
   display: grid;
   gap: 1rem;
   grid-template-columns: minmax(0, 1fr) minmax(190px, 220px);
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
 }
 
 .quest-calculator__keys,

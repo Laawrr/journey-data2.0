@@ -3,8 +3,8 @@ import { QUEST_BANNERS, STORY_ASSETS } from '@/data/storyArtwork'
 function createDynamicTask(mode, submitLabel, extra = {}) {
   return {
     mode,
-    title: mode === 'assessment' ? 'Assessment Activity' : 'Quest Activity',
-    prompt: 'This activity loads its question content directly from Google Sheets.',
+    title: mode === 'assessment' ? 'Final Chapter Check' : 'Story Task',
+    prompt: mode === 'assessment' ? 'Finish each part of the final check.' : 'Answer each step.',
     submitLabel,
     ...extra
   }
@@ -16,10 +16,11 @@ export const QUESTS = [
     type: 'quest',
     order: 1,
     isGraded: true,
-    title: 'THE GATE OF CURIOSITY',
-    pageTitle: 'Engage: THE GATE OF CURIOSITY',
-    subtitle: 'Study the numbers, question the claim, and explain what the king should notice.',
-    description: 'Compare Merchant A and Merchant B, then explain what the average hides.',
+    title: 'The Gate of Curiosity',
+    pageTitle: 'The Gate of Curiosity',
+    chapterTag: 'Story Scene',
+    subtitle: 'Two rice sellers make two different claims.',
+    description: 'The King asks the Data Explorers to decide fairly.',
     cardImage: QUEST_BANNERS.quest1,
     heroArtwork: [
       {
@@ -38,59 +39,56 @@ export const QUESTS = [
         className: 'quest-layout__art--merchant-b'
       }
     ],
-    instruction:
-      'Read the sales data of Merchant A and Merchant B carefully, then complete the Google Sheets-backed activity below.',
-    storyLead: 'The King calls two rice sellers from the palengke.',
+    showGuideCard: false,
+    storyLead: 'The Gate of Curiosity',
+    storyNote: 'The King listens to both sellers before he decides.',
+    dataTitle: 'Sales Data',
     dialogues: [
       {
         speaker: 'King',
-        text: 'Tell me, who is the better seller?'
+        text: 'I have called two rice sellers from the palengke.'
       },
       {
         speaker: 'Merchant A',
-        text: 'My sales are steady every day, Your Majesty.'
+        text: 'My sales are steady every day.'
       },
       {
         speaker: 'Merchant B',
-        text: 'My average is higher! I am the best!'
+        text: 'My average is higher.'
       },
       {
         speaker: 'King',
-        text: 'Data Explorers, help me. Who is telling the truth?'
+        text: 'Data Explorers, help me decide who is telling the truth.'
       }
     ],
     dataCards: [
       {
-        title: 'Sales Data',
+        title: 'Rice Seller Records',
         tone: 'secondary',
         items: [
           'Merchant A: 500, 550, 600, 650, 700',
           'Merchant B: 300, 500, 550, 600, 1200'
         ]
-      },
-      {
-        title: 'Review Focus',
-        tone: 'accent',
-        items: [
-          'Compare the averages carefully.',
-          'Look for values that may distort the result.',
-          'Use the quest activity panel below to submit your reasoning.'
-        ]
       }
     ],
-    task: createDynamicTask('form', 'Submit Quest 1'),
-    completionText:
-      'Quest 1 complete. You uncovered what the average was hiding.'
+    task: createDynamicTask('form', 'Finish Chapter 1', {
+      title: 'Story Task',
+      prompt: 'Open the task when you are ready.',
+      launcherSubtitle: 'Open the task when you are ready.',
+      launcherReminder: ''
+    }),
+    completionText: 'Chapter 1 complete. You found what the mean was hiding.'
   },
   {
     id: 'quest-2',
     type: 'quest',
     order: 2,
     isGraded: true,
-    title: 'THE MARKETPLACE CHALLENGE',
-    pageTitle: 'THE MARKETPLACE CHALLENGE',
-    subtitle: 'Compute the measures and decide which team is stronger by data, not by noise.',
-    description: 'Compute mean, median, mode, and consistency for two basketball teams.',
+    title: 'The Marketplace Challenge',
+    pageTitle: 'The Marketplace Challenge',
+    chapterTag: 'Story Scene',
+    subtitle: 'Two teams make two different claims.',
+    description: 'The King asks the Data Explorers to decide using data.',
     cardImage: QUEST_BANNERS.quest2,
     heroArtwork: [
       {
@@ -109,59 +107,55 @@ export const QUESTS = [
         className: 'quest-layout__art--ring'
       }
     ],
-    instruction:
-      'Work with your group to examine the data provided, then answer the Google Sheets-backed activity in order.',
-    storyLead: 'You are divided into Data Explorer Teams.',
+    showGuideCard: false,
+    storyLead: 'The Marketplace Challenge',
+    storyNote: 'The King asks both teams to prove their claim with data.',
+    dataTitle: 'Team Scores',
     dialogues: [
       {
         speaker: 'King',
-        text: 'Both teams claim they are better. Prove it using data.'
+        text: 'The Data Explorers are divided into teams.'
       },
       {
         speaker: 'Team Ginebra Captain',
-        text: 'We can score high points!'
+        text: 'We can score high points.'
       },
       {
         speaker: 'Team TNT Captain',
-        text: 'We are always consistent!'
+        text: 'We are consistent.'
       },
       {
         speaker: 'King',
-        text: 'Data Explorers, decide who is truly better.'
+        text: 'Use the data to decide which team is telling the truth.'
       }
     ],
     dataCards: [
       {
-        title: 'Scenario',
+        title: 'Basketball Scores',
         tone: 'secondary',
         items: [
-          'Two basketball teams claim superiority.',
           'Team Ginebra Scores: 20, 22, 18, 25, 15',
           'Team TNT Scores: 20, 20, 20, 20, 20'
         ]
-      },
-      {
-        title: 'Review Focus',
-        tone: 'accent',
-        items: [
-          'Compare center measures across both teams.',
-          'Check consistency, not just totals.',
-          'Use the question list below as the source of truth.'
-        ]
       }
     ],
-    task: createDynamicTask('form', 'Submit Quest 2'),
-    completionText:
-      'Quest 2 complete. You proved which team was more consistent.'
+    task: createDynamicTask('form', 'Finish Chapter 2', {
+      title: 'Story Task',
+      prompt: 'Open the task when you are ready.',
+      launcherSubtitle: 'Open the task when you are ready.',
+      launcherReminder: ''
+    }),
+    completionText: 'Chapter 2 complete. You found the steadier team.'
   },
   {
     id: 'quest-3',
     type: 'quest',
     order: 3,
     title: 'THE ROYAL HALL OF KNOWLEDGE',
-    pageTitle: 'STATION 3: THE GATE OF CURIOSITY',
-    subtitle: 'Travel through the Temple of the Mean, the Hall of Median, and the Chamber of the Mode.',
-    description: 'Read the three temple scenes in order and complete the lesson to unlock Quest 4.',
+    pageTitle: 'Chapter 3: The Royal Hall of Knowledge',
+    chapterTag: 'Learning Chapter',
+    subtitle: 'Walk through three halls and learn mean, median, and mode step by step.',
+    description: 'Read each hall in order. Finish the last hall to open the next quest.',
     cardImage: QUEST_BANNERS.quest3,
     heroArtwork: [
       {
@@ -180,21 +174,22 @@ export const QUESTS = [
         className: 'quest-layout__art--mode'
       }
     ],
-    instruction:
-      'Read each temple scene in order. Use Next to advance, and complete the quest only after Scene 3.',
+    instruction: 'Read Scene 1, 2, and 3 in order. Use Next to move ahead.',
+    guideTitle: 'Chapter Path',
+    flowSteps: ['Read Scene 1.', 'Read Scene 2.', 'Finish Scene 3 to clear the chapter.'],
     storyLead: 'The Royal Hall of Knowledge',
     dialogues: [
       {
         speaker: 'Guide',
-        text: 'Travel through the three halls and learn how mean, median, and mode reveal the center of data.'
+        text: 'Walk through the three halls and learn the center of data.'
       }
     ],
     dataCards: [
       {
-        title: 'Lesson Route',
+        title: 'Hall Map',
         tone: 'secondary',
         items: [
-          'Scene 1: The Royal Hall of Knowledge / The Temple of the Mean',
+          'Scene 1: The Temple of the Mean',
           'Scene 2: The Hall of Median',
           'Scene 3: The Chamber of the Mode'
         ]
@@ -202,23 +197,23 @@ export const QUESTS = [
     ],
     task: {
       mode: 'discussion',
-      title: 'Lesson Completion',
-      prompt: 'Quest 3 is completed only after the final scene is reached.',
-      submitLabel: 'Complete Lesson',
+      title: 'Finish the Chapter',
+      prompt: 'This chapter ends after the last hall.',
+      submitLabel: 'Finish Chapter 3',
       fields: []
     },
-    completionText:
-      'Quest 3 complete. You finished the Royal Hall of Knowledge lesson and unlocked Quest 4.'
+    completionText: 'Chapter 3 complete. The next part of the journey is open.'
   },
   {
     id: 'quest-4',
     type: 'quest',
     order: 4,
     isGraded: true,
-    title: 'THE SCHOOL OF TRUTH',
-    pageTitle: 'THE SCHOOL OF TRUTH',
-    subtitle: 'Compare the class scores carefully and decide which measure is fairest.',
-    description: 'Use mean, median, and reflection to judge two classes fairly.',
+    title: 'The School of Truth',
+    pageTitle: 'The School of Truth',
+    chapterTag: 'Story Scene',
+    subtitle: 'Two classes want the Best Class Award.',
+    description: 'The King asks which measure will help him decide fairly.',
     cardImage: QUEST_BANNERS.quest4,
     heroArtwork: [
       {
@@ -232,71 +227,60 @@ export const QUESTS = [
         className: 'quest-layout__art--prince'
       }
     ],
-    instruction:
-      'Study the class data carefully, then answer the Google Sheets-backed activity below.',
-    storyLead: 'The wise mean says:',
+    showGuideCard: false,
+    storyLead: 'The School of Truth',
+    storyNote: 'The Wise Mean welcomes the Data Explorer into the hall.',
+    dataTitle: 'Class Scores',
     dialogues: [
       {
-        speaker: 'The wise mean',
-        text: 'Welcome, brave Data Explorer. Two classes stand before you, each claiming the title of "Best Class."'
+        speaker: 'Wise Mean',
+        text: 'Welcome, Data Explorer.'
       },
       {
-        speaker: 'The wise mean',
-        text: 'Observe their scores carefully. Some numbers are close together, while others are extreme.'
+        speaker: 'Wise Mean',
+        text: 'Two classes both want the Best Class Award.'
       },
       {
-        speaker: 'The wise mean',
-        text: 'Use your understanding of data wisely, for only the fairest measure can reveal the truth.'
+        speaker: 'Section Euclid',
+        text: 'Our scores stay close to each other.'
       },
       {
-        speaker: 'King',
-        text: 'These classes both want the "Best Class Award." Who deserves it?'
-      },
-      {
-        speaker: 'Student from Section Euclid',
-        text: 'Our scores are close to each other.'
-      },
-      {
-        speaker: 'Student from Section Pascal',
-        text: 'We have very high scores!'
+        speaker: 'Section Pascal',
+        text: 'We have very high scores.'
       },
       {
         speaker: 'King',
-        text: 'Data Explorers, which measure will help me decide fairly?'
+        text: 'Which measure will help me decide fairly?'
       }
     ],
     dataCards: [
       {
-        title: 'Class Data',
+        title: 'Class Records',
         tone: 'secondary',
         items: [
           'Section Euclid: 85, 88, 90, 92, 9',
           'Section Pascal: 60, 75, 80, 95, 100'
         ]
-      },
-      {
-        title: 'Review Focus',
-        tone: 'accent',
-        items: [
-          'Compute the center measures for both sections.',
-          'Compare fairness when an outlier is present.',
-          'Use the activity panel below for the official question list.'
-        ]
       }
     ],
-    task: createDynamicTask('form', 'Submit Quest 4'),
-    completionText:
-      'Quest 4 complete. You chose the fairest measure for each class.'
+    task: createDynamicTask('form', 'Finish Chapter 4', {
+      title: 'Story Task',
+      prompt: 'Open the task when you are ready.',
+      launcherSubtitle: 'Open the task when you are ready.',
+      launcherReminder: ''
+    }),
+    completionText: 'Chapter 4 complete. You chose the fairest measure.'
   },
   {
     id: 'quest-5',
     type: 'quest',
     order: 5,
     isGraded: true,
-    title: 'ENRICHMENT: THE FINAL QUEST',
-    pageTitle: 'ENRICHMENT: THE FINAL QUEST',
-    subtitle: 'Decide when to trust the mean, when to trust the median, and create your own example.',
-    description: 'Interpret temperature data, invent a dataset, and reflect on choosing the right measure.',
+    title: 'Enrichment: The Final Quest',
+    pageTitle: 'Enrichment: The Final Quest',
+    chapterTag: 'Story Scene',
+    subtitle: 'The King asks about the true temperature.',
+    description: 'The Data Explorers study one weather record.',
     cardImage: QUEST_BANNERS.quest5,
     heroArtwork: [
       {
@@ -315,13 +299,14 @@ export const QUESTS = [
         className: 'quest-layout__art--median'
       }
     ],
-    instruction:
-      'Answer each activity carefully, then submit your Google Sheets-backed responses to unlock The Royal Trial.',
-    storyLead: 'The king asks for one more act of data wisdom.',
+    showGuideCard: false,
+    storyLead: 'Enrichment: The Final Quest',
+    storyNote: 'The King asks the Data Explorers to study the weather.',
+    dataTitle: 'Temperature Data',
     dialogues: [
       {
         speaker: 'King',
-        text: 'The weather in our kingdom changes every day.'
+        text: 'The weather in our kingdom changes each day.'
       },
       {
         speaker: 'King',
@@ -330,22 +315,18 @@ export const QUESTS = [
     ],
     dataCards: [
       {
-        title: 'Temperature Data',
+        title: 'Weather Record',
         tone: 'secondary',
         items: ['Daily temperature (deg C): 30, 31, 30, 32, 35']
-      },
-      {
-        title: 'Creative Challenge',
-        tone: 'accent',
-        items: [
-          'Create a dataset where the mean is high and the median is low.',
-          'Reflect on when each center measure is trustworthy.'
-        ]
       }
     ],
-    task: createDynamicTask('form', 'Submit Quest 5'),
-    completionText:
-      'Quest 5 complete. You finished the enrichment challenge and unlocked The Royal Trial.'
+    task: createDynamicTask('form', 'Finish Chapter 5', {
+      title: 'Story Task',
+      prompt: 'Open the task when you are ready.',
+      launcherSubtitle: 'Open the task when you are ready.',
+      launcherReminder: ''
+    }),
+    completionText: 'Chapter 5 complete. You are ready for the Royal Trial.'
   },
   {
     id: 'quest-6',
@@ -353,9 +334,10 @@ export const QUESTS = [
     order: 6,
     isGraded: true,
     title: 'THE ROYAL TRIAL',
-    pageTitle: 'THE ROYAL TRIAL',
-    subtitle: 'Stand before the throne, answer with precision, and prove your mastery of mean, median, and mode.',
-    description: 'Complete the final assessment on mean, median, and mode before the END QUEST opens.',
+    pageTitle: 'Chapter 6: The Royal Trial',
+    chapterTag: 'Final Chapter',
+    subtitle: 'Finish the final chapter check and show what you learned.',
+    description: 'Answer the last tasks on mean, median, and mode.',
     cardImage: QUEST_BANNERS.quest6,
     heroArtwork: [
       {
@@ -374,17 +356,21 @@ export const QUESTS = [
         className: 'quest-layout__art--mode'
       }
     ],
-    instruction:
-      'Complete every assessment item carefully. The questions, answer choices, and answer key are loaded from Google Sheets.',
-    storyLead: 'You must now defend the truth before the King.',
+    instruction: 'Read the short scene. Then finish each part of the final check.',
+    guideTitle: 'Chapter Path',
+    flowSteps: ['Read the final scene.', 'Work through each part.', 'Submit when every step is done.'],
+    storyLead: 'You now stand before the King.',
+    storyHint: 'Read the final scene before you begin.',
+    dataTitle: 'Final check notes',
+    dataHint: 'Use these notes while you work.',
     dialogues: [
       {
         speaker: 'King',
-        text: 'You have learned the secrets of Mean, Median, and Mode. Now prove your knowledge.'
+        text: 'You have learned mean, median, and mode. Now show what you know.'
       },
       {
         speaker: 'King',
-        text: 'Read each challenge with care. The truth must be defended with correct reasoning.'
+        text: 'Read each step with care.'
       },
       {
         speaker: 'You',
@@ -393,33 +379,35 @@ export const QUESTS = [
     ],
     dataCards: [
       {
-        title: 'Assessment Flow',
+        title: 'Final Check Notes',
         tone: 'secondary',
         items: [
-          'The final trial content is grouped dynamically by Google Sheets section.',
-          'Answer every required item before you submit.',
-          'Review the sheet-provided feedback after scoring.'
+          'The final check is split into parts.',
+          'Answer every required step.',
+          'Read the notes after scoring.'
         ]
       },
       {
-        title: 'Reminder',
+        title: 'What to Notice',
         tone: 'accent',
         items: [
-          'Check each item carefully before submitting.',
-          'Computed responses can accept math expressions when the sheet marks them as math-enabled.'
+          'Take your time.',
+          'Some math answers can use math expressions.',
+          'Check your work before you submit.'
         ]
       }
     ],
-    task: createDynamicTask('assessment', 'Submit Answers', {
-      introEyebrow: 'Before The Throne',
+    task: createDynamicTask('assessment', 'Finish Chapter 6', {
+      title: 'Final Chapter Check',
+      prompt: 'Finish each part of the final check.',
+      introEyebrow: 'Before the Throne',
       introLines: [
-        'The final assessment is loaded from Google Sheets.',
-        'Review each section carefully before you submit.'
+        'Read each part with care.',
+        'Finish every required step before you submit.'
       ],
       passScore: 70
     }),
-    completionText:
-      'The Royal Trial is complete. Your assessment has been recorded and the END QUEST is now unlocked.'
+    completionText: 'Chapter 6 complete. END QUEST is now open.'
   },
   {
     id: 'end-quest',

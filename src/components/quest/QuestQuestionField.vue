@@ -18,13 +18,19 @@ const props = defineProps({
   result: {
     type: Object,
     default: null
+  },
+  reviewMode: {
+    type: Boolean,
+    default: false
   }
 })
 
 const emit = defineEmits(['update:modelValue'])
 
+const fieldLocked = computed(() => props.disabled || props.reviewMode)
+
 const mathPreview = computed(() => {
-  if (!props.question?.isMathEnabled) {
+  if (props.reviewMode || !props.question?.isMathEnabled) {
     return null
   }
 
@@ -62,24 +68,25 @@ function formatAnswer(value) {
   <article
     class="question-field"
     :class="{
-      'question-field--correct': result?.correct,
-      'question-field--incorrect': result && result.correct === false
+      'question-field--correct': !reviewMode && result?.correct,
+      'question-field--incorrect': !reviewMode && result && result.correct === false,
+      'question-field--review': reviewMode
     }"
   >
     <div class="question-field__top">
       <div class="question-field__heading">
-        <span class="question-field__number">Question {{ question.number }}</span>
-        <span v-if="question.required" class="question-field__required">Required</span>
+        <span class="question-field__number">Step {{ question.number }}</span>
+        <span v-if="question.required && !reviewMode" class="question-field__required">Required</span>
       </div>
       <span
-        v-if="result"
+        v-if="result && !reviewMode"
         class="question-field__status"
         :class="{
           'question-field__status--correct': result.correct,
           'question-field__status--incorrect': result.correct === false
         }"
       >
-        {{ result.correct ? 'Correct' : 'Incorrect' }}
+        {{ result.correct ? 'Right' : 'Check Again' }}
       </span>
     </div>
 
@@ -95,7 +102,7 @@ function formatAnswer(value) {
       >
         <input
           :checked="String(modelValue || '') === option"
-          :disabled="disabled"
+          :disabled="fieldLocked"
           type="radio"
           :name="question.key"
           :value="option"
@@ -105,7 +112,7 @@ function formatAnswer(value) {
         <span>{{ option }}</span>
       </label>
       <p v-if="!question.possibleAnswers.length" class="question-field__missing">
-        Answer choices are missing from Google Sheets for this question.
+        Answer choices are not ready for this step yet.
       </p>
     </div>
 
@@ -113,9 +120,9 @@ function formatAnswer(value) {
       <textarea
         v-if="question.renderType === 'textarea'"
         class="field-textarea question-field__textarea"
-        :disabled="disabled"
+        :disabled="fieldLocked"
         :placeholder="
-          question.isMathEnabled ? 'Type your mathematical reasoning here.' : 'Write your answer here.'
+          question.isMathEnabled ? 'Write your math step or answer.' : 'Write your answer.'
         "
         :value="modelValue || ''"
         @input="updateValue($event.target.value)"
@@ -124,11 +131,9 @@ function formatAnswer(value) {
       <input
         v-else
         class="field-input question-field__input"
-        :disabled="disabled"
+        :disabled="fieldLocked"
         :inputmode="question.isMathEnabled ? 'text' : question.inputMode || 'text'"
-        :placeholder="
-          question.isMathEnabled ? 'Type a math expression or final answer' : 'Type your answer'
-        "
+        :placeholder="question.isMathEnabled ? 'Type a math step or final answer.' : 'Type your answer.'"
         :value="modelValue || ''"
         @input="updateValue($event.target.value)"
       />
@@ -139,13 +144,13 @@ function formatAnswer(value) {
           class="question-field__math-preview"
           :class="{ 'question-field__math-preview--invalid': !mathPreview.valid }"
         >
-          {{ mathPreview.valid ? `Preview: ${mathPreview.value}` : mathPreview.error }}
+          {{ mathPreview.valid ? `Quick check: ${mathPreview.value}` : mathPreview.error }}
         </p>
       </div>
     </div>
 
     <div
-      v-if="result"
+      v-if="result && !reviewMode"
       class="question-field__feedback"
       :class="{
         'question-field__feedback--correct': result.correct,
@@ -160,7 +165,7 @@ function formatAnswer(value) {
           result.correctAnswer !== ''
         "
       >
-        <strong>Correct answer:</strong> {{ formatAnswer(result.correctAnswer) }}
+        <strong>Right answer:</strong> {{ formatAnswer(result.correctAnswer) }}
       </p>
       <p v-if="result.explanation" class="text-soft">{{ result.explanation }}</p>
     </div>
@@ -181,10 +186,14 @@ function formatAnswer(value) {
     transform var(--transition-base);
 }
 
-.question-field:hover {
+.question-field:hover:not(.question-field--review) {
   transform: translateY(-1px);
   border-color: rgba(135, 76, 98, 0.18);
   box-shadow: 0 12px 22px rgba(89, 122, 116, 0.08);
+}
+
+.question-field--review {
+  opacity: 0.98;
 }
 
 .question-field--correct {
@@ -312,6 +321,11 @@ function formatAnswer(value) {
   border-color: var(--color-primary);
   background: radial-gradient(circle, var(--color-primary) 0 45%, transparent 48%);
   transform: scale(1.08);
+}
+
+.question-field--review .question-field__option:hover {
+  transform: none;
+  box-shadow: none;
 }
 
 .question-field__input,

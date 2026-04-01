@@ -13,7 +13,7 @@ export function getQuestMilestoneBadge(questId) {
     'quest-3': {
       emblem: 'TRUTH',
       title: 'Truth Seeker',
-      description: 'You completed the discussion checkpoint and kept the quest moving forward.'
+      description: 'You finished the learning hall and kept the journey moving.'
     },
     'quest-4': {
       emblem: 'MEDIAN',
@@ -28,12 +28,12 @@ export function getQuestMilestoneBadge(questId) {
     'quest-6': {
       emblem: 'TRIAL',
       title: 'Royal Defender',
-      description: 'You completed the final assessment and defended the truth before the king.'
+      description: 'You finished the final chapter check before the king.'
     },
     'end-quest': {
       emblem: 'FINAL',
       title: 'Quest Conqueror',
-      description: 'You completed the full learning path and reached the final result.',
+      description: 'You finished the full learning path and reached the final result.',
       tone: 'final'
     }
   }
@@ -49,17 +49,17 @@ export function getQuestEntryScene(quest) {
 
   if (quest.id === 'end-quest') {
     return {
-      eyebrow: 'Final Stage',
+      eyebrow: 'Final Chapter',
       title: 'Entering END QUEST',
-      subtitle: 'The final checkpoint is opening.',
+      subtitle: 'The final story step is opening.',
       tone: 'final'
     }
   }
 
   return {
-    eyebrow: `Entering Quest ${quest.order}`,
+    eyebrow: `Entering Chapter ${quest.order}`,
     title: quest.title,
-    subtitle: quest.subtitle || 'Preparing the challenge.',
+    subtitle: quest.subtitle || 'Preparing the next chapter.',
     tone: 'default'
   }
 }
@@ -68,8 +68,8 @@ export function getForwardScene(nextQuest) {
   if (!nextQuest) {
     return {
       eyebrow: 'Journey Updated',
-      title: 'Returning to the dashboard',
-      subtitle: 'Your latest quest progress has been recorded.',
+      title: 'Returning to the quest map',
+      subtitle: 'Your latest chapter progress has been saved.',
       tone: 'success'
     }
   }
@@ -78,15 +78,15 @@ export function getForwardScene(nextQuest) {
     return {
       eyebrow: 'Final Gate Open',
       title: 'Entering END QUEST',
-      subtitle: 'The last stage is now ready.',
+      subtitle: 'The last story step is now ready.',
       tone: 'final'
     }
   }
 
   return {
-    eyebrow: 'Preparing the Challenge',
+    eyebrow: 'Preparing the Next Chapter',
     title: `Entering ${nextQuest.title}`,
-    subtitle: 'The next scene of the learning quest is unfolding.',
+    subtitle: 'The next story scene is opening.',
     tone: 'default'
   }
 }
@@ -98,16 +98,16 @@ export function getQuestCompletionBanner(quest, nextQuest) {
 
   if (nextQuest?.id === 'end-quest') {
     return {
-      eyebrow: 'Quest Complete',
+      eyebrow: 'Chapter Complete',
       title: `${quest.title} cleared`,
-      message: 'END QUEST is now unlocked and ready for the final checkpoint.',
+      message: 'END QUEST is now open and ready for the final story step.',
       tone: 'final'
     }
   }
 
   if (nextQuest) {
     return {
-      eyebrow: 'Quest Complete',
+      eyebrow: 'Chapter Complete',
       title: `${quest.title} cleared`,
       message: `${nextQuest.title} is now ready.`,
       tone: 'success'
@@ -115,7 +115,7 @@ export function getQuestCompletionBanner(quest, nextQuest) {
   }
 
   return {
-    eyebrow: 'Quest Complete',
+    eyebrow: 'Chapter Complete',
     title: `${quest.title} cleared`,
     message: 'Your journey progress has been updated.',
     tone: 'success'

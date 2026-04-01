@@ -28,7 +28,10 @@ defineProps({
 </script>
 
 <template>
-  <article class="dialogue-box" :class="[`dialogue-box--${tone}`, `dialogue-box--${align}`]">
+  <article
+    class="dialogue-box"
+    :class="[`dialogue-box--${tone}`, `dialogue-box--${align || 'left'}`]"
+  >
     <div class="dialogue-box__avatar-shell">
       <img v-if="avatarSrc" class="dialogue-box__avatar" :src="avatarSrc" :alt="speaker" />
     </div>
@@ -50,8 +53,39 @@ defineProps({
   gap: 0.9rem;
 }
 
+.dialogue-box--left .dialogue-box__body {
+  text-align: left;
+}
+
 .dialogue-box--right {
   flex-direction: row-reverse;
+}
+
+.dialogue-box--right .dialogue-box__body {
+  text-align: right;
+}
+
+.dialogue-box--right .dialogue-box__heading {
+  justify-content: flex-end;
+}
+
+.dialogue-box--center {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.dialogue-box--center .dialogue-box__avatar-shell {
+  margin-inline: auto;
+}
+
+.dialogue-box--center .dialogue-box__body {
+  text-align: center;
+  max-width: 40rem;
+}
+
+.dialogue-box--center .dialogue-box__heading {
+  justify-content: center;
 }
 
 .dialogue-box__avatar-shell {
@@ -63,11 +97,15 @@ defineProps({
   padding: 0.35rem;
   border-radius: var(--radius-lg);
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.44);
+  border: 1px solid var(--dialogue-card-border, rgba(255, 255, 255, 0.44));
   background:
-    radial-gradient(circle at top center, rgba(242, 211, 136, 0.22), transparent 64%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(247, 251, 250, 0.32)),
-    rgba(255, 255, 255, 0.16);
+    radial-gradient(circle at top center, var(--dialogue-glow, rgba(242, 211, 136, 0.22)), transparent 64%),
+    linear-gradient(
+      180deg,
+      var(--dialogue-card-top, rgba(255, 255, 255, 0.5)),
+      var(--dialogue-card-bottom, rgba(247, 251, 250, 0.32))
+    ),
+    var(--dialogue-card-base, rgba(255, 255, 255, 0.16));
   box-shadow: 0 10px 24px rgba(89, 122, 116, 0.08);
   backdrop-filter: blur(14px) saturate(135%);
   -webkit-backdrop-filter: blur(14px) saturate(135%);
@@ -87,10 +125,14 @@ defineProps({
   gap: 0.55rem;
   padding: 1rem 1.1rem;
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.44);
+  border: 1px solid var(--dialogue-card-border, rgba(255, 255, 255, 0.44));
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.58), rgba(247, 251, 250, 0.42)),
-    rgba(255, 255, 255, 0.16);
+    linear-gradient(
+      180deg,
+      var(--dialogue-card-top, rgba(255, 255, 255, 0.58)),
+      var(--dialogue-card-bottom, rgba(247, 251, 250, 0.42))
+    ),
+    var(--dialogue-card-base, rgba(255, 255, 255, 0.16));
   box-shadow: 0 10px 24px rgba(89, 122, 116, 0.08);
   backdrop-filter: blur(15px) saturate(135%);
   -webkit-backdrop-filter: blur(15px) saturate(135%);
@@ -169,10 +211,18 @@ defineProps({
 }
 
 @media (max-width: 640px) {
-  .dialogue-box,
+  .dialogue-box--left {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .dialogue-box--right {
     flex-direction: column;
-    align-items: stretch;
+    align-items: flex-end;
+  }
+
+  .dialogue-box--center {
+    align-items: center;
   }
 
   .dialogue-box__avatar-shell {

@@ -1,5 +1,10 @@
 import { reactive } from 'vue'
 import { requestAction } from '@/services/api/client'
+import {
+  resolveQuestionPoints,
+  resolveQuestionQuizType,
+  hasQuestionCorrectAnswer
+} from '@/services/quizProgression'
 
 const DEFAULT_SECTION_NAME = 'main'
 
@@ -103,6 +108,7 @@ function resolveQuestionInputType(questionType) {
     case 'multiple_choice':
     case 'true_false':
       return 'radio'
+    case 'essay':
     case 'long_answer':
     case 'reflection':
     case 'discussion':
@@ -136,19 +142,11 @@ function resolveQuestionFlags(row, questionType) {
 }
 
 function isQuestionAutoGradable(question) {
-  if (question.questionType === 'discussion') {
+  if (question.quizType === 'essay') {
     return false
   }
 
-  if (question.questionType === 'reflection' && !question.correctAnswerRaw) {
-    return false
-  }
-
-  if (question.questionType === 'long_answer' && !question.correctAnswerRaw) {
-    return false
-  }
-
-  return Boolean(question.correctAnswerRaw)
+  return hasQuestionCorrectAnswer(question)
 }
 
 function buildQuestionRecord(row, index) {
@@ -156,8 +154,8 @@ function buildQuestionRecord(row, index) {
   const flags = resolveQuestionFlags(row, questionType)
   const possibleAnswers = parsePossibleAnswers(row.possibleAnswers || row.possible_answers)
   const correctAnswerRaw = toTrimmedText(row.correctAnswer || row.correct_answer)
-
-  return {
+  const configuredPoints = Math.max(0, toNumber(row.points, 1))
+  const baseQuestion = {
     questId: toTrimmedText(row.questId || row.quest_id),
     questSlug: toTrimmedText(row.questSlug || row.quest_slug),
     sectionName: normalizeSectionName(row.sectionName || row.section_name),
@@ -171,13 +169,30 @@ function buildQuestionRecord(row, index) {
     correctAnswerRaw,
     correctAnswer: normalizeCorrectAnswer(correctAnswerRaw),
     explanation: toTrimmedText(row.explanation),
-    points: Math.max(0, toNumber(row.points, 1)),
+    configuredPoints,
     required: toBoolean(row.required, true),
     sourceNotes: toTrimmedText(row.sourceNotes || row.source_notes),
     inputMode: flags.inputMode,
     answerFormat: flags.answerFormat,
     isMathEnabled: flags.isMathEnabled,
-    renderType: resolveQuestionInputType(questionType)
+    renderType: resolveQuestionInputType(questionType),
+    quizType: toTrimmedText(row.quizType || row.quiz_type),
+    progressionGate:
+      row.progressionGate ??
+      row.progression_gate ??
+      row.gatesProgression ??
+      row.gates_progression ??
+      ''
+  }
+  const quizType = resolveQuestionQuizType(baseQuestion)
+
+  return {
+    ...baseQuestion,
+    quizType,
+    points: resolveQuestionPoints({
+      ...baseQuestion,
+      quizType
+    })
   }
 }
 

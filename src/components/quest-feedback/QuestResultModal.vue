@@ -31,7 +31,7 @@ const props = defineProps({
 const emit = defineEmits(['primary', 'secondary'])
 
 const eyebrowLabel = computed(() =>
-  props.variant === 'retry' ? 'Try Again, Data Explorer' : 'Quest Cleared'
+  props.variant === 'retry' ? 'Keep Going' : 'Chapter Complete'
 )
 </script>
 

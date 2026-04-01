@@ -73,6 +73,14 @@ The frontend parser also accepts snake_case keys from returned data, including:
 - `input_mode`
 - `answer_format`
 
+`activityType` can also carry optional progression tokens using `|` separators when you need
+per-question control without changing the rest of the schema. Supported tokens include:
+
+- `essay` or `completion_only` to treat the row as an answer-only essay with no points
+- `graded` or `auto_graded` to force answer-key checking
+- `gate` or `gated` to make the row control progression in `form` quests
+- `optional`, `practice`, or `review` to keep the row from gating progression
+
 ## How To Review Current Answers
 
 Check the `QuestContent` sheet directly.
@@ -87,6 +95,8 @@ For each row, verify:
 6. `points` is correct for scored items.
 7. `required` is set correctly.
 8. `inputMode = math` or `answerFormat = math_expression` is used for math-entry rows.
+9. Use `activityType` tokens such as `essay|gate` or `graded|optional` when a row needs custom
+   progression behavior.
 
 ## Quest Coverage Checklist
 

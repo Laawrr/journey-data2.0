@@ -54,6 +54,32 @@ function isNarrationActive(blockId) {
     :class="[`presentation-slide--${slide.variant}`, { 'presentation-slide--artwork': hasBackgroundArtwork }]"
     :style="slideStyle"
   >
+    <div
+      v-if="slide.variant === 'standards'"
+      class="presentation-slide__corner-clouds"
+      aria-hidden="true"
+    >
+      <img
+        src="/story-assets/clouds.png"
+        alt=""
+        class="presentation-slide__corner-cloud presentation-slide__corner-cloud--tl"
+      />
+      <img
+        src="/story-assets/clouds.png"
+        alt=""
+        class="presentation-slide__corner-cloud presentation-slide__corner-cloud--tr"
+      />
+      <img
+        src="/story-assets/clouds.png"
+        alt=""
+        class="presentation-slide__corner-cloud presentation-slide__corner-cloud--bl"
+      />
+      <img
+        src="/story-assets/clouds.png"
+        alt=""
+        class="presentation-slide__corner-cloud presentation-slide__corner-cloud--br"
+      />
+    </div>
     <FloatingParticles :count="slide.variant === 'title' ? 24 : 18" />
     <div class="presentation-slide__glow presentation-slide__glow--one float-slow"></div>
     <div class="presentation-slide__glow presentation-slide__glow--two float-slow" style="--delay: -2.4s"></div>
@@ -318,12 +344,59 @@ function isNarrationActive(blockId) {
     linear-gradient(180deg, rgba(246, 250, 249, 0.98), rgba(255, 249, 241, 0.95));
 }
 
-.presentation-slide--standards,
 .presentation-slide--objectives {
   background:
     radial-gradient(circle at top right, rgba(242, 211, 136, 0.16), transparent 28%),
     radial-gradient(circle at bottom left, rgba(167, 210, 203, 0.18), transparent 34%),
     linear-gradient(180deg, rgba(252, 250, 245, 0.98), rgba(247, 251, 250, 0.96));
+}
+
+.presentation-slide--standards {
+  background: #6b2d4e;
+  color: #fff8fb;
+}
+
+.presentation-slide__corner-clouds {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.presentation-slide__corner-cloud {
+  position: absolute;
+  width: min(34vw, 280px);
+  height: auto;
+  object-fit: contain;
+  opacity: 0.32;
+  filter: blur(1px) drop-shadow(0 10px 36px rgba(255, 248, 252, 0.1));
+}
+
+.presentation-slide__corner-cloud--tl {
+  top: clamp(-3.25rem, -5vw, -1rem);
+  left: clamp(-4rem, -8vw, -1.75rem);
+  transform: rotate(-6deg);
+}
+
+.presentation-slide__corner-cloud--tr {
+  top: clamp(-3.25rem, -5vw, -1rem);
+  right: clamp(-4rem, -8vw, -1.75rem);
+  transform: scaleX(-1) rotate(-6deg);
+}
+
+.presentation-slide__corner-cloud--bl {
+  bottom: clamp(-3.5rem, -5.5vw, -1.25rem);
+  left: clamp(-4.5rem, -9vw, -2rem);
+  width: min(30vw, 250px);
+  transform: rotate(4deg);
+}
+
+.presentation-slide__corner-cloud--br {
+  bottom: clamp(-3.5rem, -5.5vw, -1.25rem);
+  right: clamp(-4.5rem, -9vw, -2rem);
+  width: min(30vw, 250px);
+  transform: scaleX(-1) rotate(4deg);
 }
 
 .presentation-slide--cta {
@@ -444,6 +517,10 @@ function isNarrationActive(blockId) {
   max-width: 100%;
 }
 
+.presentation-slide--standards .presentation-slide__frame {
+  width: min(1040px, 100%);
+}
+
 .presentation-slide__frame--title,
 .presentation-slide__frame--cta {
   display: grid;
@@ -515,6 +592,30 @@ function isNarrationActive(blockId) {
   margin: 0 auto;
   justify-items: center;
   text-align: center;
+}
+
+.presentation-slide--standards .presentation-slide__stack--narrow {
+  position: relative;
+  gap: clamp(1.2rem, 2.6vw, 1.55rem);
+  padding: clamp(0.5rem, 1.5vw, 1rem) 0 clamp(0.35rem, 1vw, 0.75rem);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.presentation-slide--standards .eyebrow {
+  background: rgba(255, 252, 248, 0.16);
+  border: 1px solid rgba(255, 248, 252, 0.28);
+  color: #f8e9c8;
+  box-shadow: 0 6px 28px rgba(24, 8, 16, 0.22);
+}
+
+.presentation-slide--standards .presentation-slide__title {
+  color: #fff8fb;
+  text-shadow: 0 2px 32px rgba(12, 4, 10, 0.45);
 }
 
 .presentation-slide__title {
@@ -595,6 +696,12 @@ function isNarrationActive(blockId) {
   border-color: rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(10px) saturate(125%);
   -webkit-backdrop-filter: blur(10px) saturate(125%);
+}
+
+.presentation-slide--standards .presentation-slide__title .presentation-slide__narration-focus {
+  box-shadow: 0 0 0 3px rgba(242, 211, 136, 0.42);
+  background-color: rgba(255, 255, 255, 0.16);
+  border-radius: 0.35em;
 }
 
 .presentation-slide__narration-focus {
@@ -786,6 +893,51 @@ function isNarrationActive(blockId) {
   box-shadow: 0 18px 30px rgba(44, 32, 37, 0.08);
 }
 
+.presentation-slide--standards .presentation-slide__glow--one {
+  top: -4%;
+  left: -4%;
+  width: 400px;
+  height: 400px;
+  background: rgba(242, 211, 136, 0.18);
+  filter: blur(42px);
+  opacity: 0.5;
+}
+
+.presentation-slide--standards .presentation-slide__glow--two {
+  right: -6%;
+  bottom: 8%;
+  width: 380px;
+  height: 380px;
+  background: rgba(210, 175, 198, 0.24);
+  filter: blur(44px);
+  opacity: 0.48;
+}
+
+.presentation-slide--standards .presentation-slide__sections {
+  gap: 1.2rem;
+  margin-top: 0.15rem;
+}
+
+.presentation-slide--standards .presentation-slide__section {
+  position: relative;
+  overflow: hidden;
+  padding: 1.5rem 1.55rem;
+  border-radius: 30px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(252, 249, 245, 0.9)),
+    radial-gradient(circle at top right, rgba(242, 211, 136, 0.16), transparent 38%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 16px 40px rgba(12, 4, 10, 0.28),
+    0 2px 0 rgba(255, 255, 255, 0.85) inset,
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.presentation-slide--standards .presentation-slide__section-label,
+.presentation-slide--standards .presentation-slide__section p {
+  color: #874c62;
+}
+
 .presentation-slide__section-label,
 .presentation-slide__objective-tag {
   display: inline-flex;
@@ -828,6 +980,16 @@ function isNarrationActive(blockId) {
 }
 
 @media (max-width: 640px) {
+  .presentation-slide__corner-cloud {
+    width: min(48vw, 200px);
+    opacity: 0.26;
+  }
+
+  .presentation-slide__corner-cloud--bl,
+  .presentation-slide__corner-cloud--br {
+    width: min(42vw, 180px);
+  }
+
   .presentation-slide {
     padding:
       max(1rem, calc(env(safe-area-inset-top) + 0.9rem))
