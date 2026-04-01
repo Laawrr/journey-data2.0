@@ -9,8 +9,8 @@ defineProps({
 
 <template>
   <article class="quest-tutorial">
-    <span class="eyebrow">{{ tutorial?.eyebrow || 'Tutorial' }}</span>
-    <h3 class="heading-sm">{{ tutorial?.title || 'Quest guide' }}</h3>
+    <span class="eyebrow">{{ tutorial?.eyebrow || 'Chapter Guide' }}</span>
+    <h3 class="heading-sm">{{ tutorial?.title || 'Chapter steps' }}</h3>
     <p v-if="tutorial?.description" class="text-soft">{{ tutorial.description }}</p>
 
     <ol v-if="tutorial?.steps?.length" class="quest-tutorial__steps">
@@ -26,11 +26,15 @@ defineProps({
   min-width: 0;
   padding: 1.1rem;
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.42);
+  border: 1px solid var(--tutorial-card-border, rgba(255, 255, 255, 0.42));
   background:
-    radial-gradient(circle at top right, rgba(167, 210, 203, 0.2), transparent 34%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.58), rgba(247, 251, 250, 0.38)),
-    rgba(255, 255, 255, 0.14);
+    radial-gradient(circle at top right, var(--tutorial-card-glow, rgba(167, 210, 203, 0.2)), transparent 34%),
+    linear-gradient(
+      180deg,
+      var(--tutorial-card-top, rgba(255, 255, 255, 0.58)),
+      var(--tutorial-card-bottom, rgba(247, 251, 250, 0.38))
+    ),
+    var(--tutorial-card-base, rgba(255, 255, 255, 0.14));
   box-shadow: 0 14px 30px rgba(89, 122, 116, 0.08);
   backdrop-filter: blur(16px) saturate(135%);
   -webkit-backdrop-filter: blur(16px) saturate(135%);

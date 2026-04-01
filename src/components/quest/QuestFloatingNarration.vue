@@ -13,6 +13,9 @@ const props = defineProps({
   }
 })
 
+/** Shared with parent via v-model:panel-open so the teleported Read control and in-page panel use one ref. */
+const panelOpen = defineModel('panelOpen', { default: false })
+
 const BLOCK_TAGS = {
   ADDRESS: true,
   ARTICLE: true,
@@ -47,7 +50,6 @@ const BLOCK_TAGS = {
   UL: true
 }
 
-const panelOpen = ref(false)
 const isPreparing = ref(false)
 const transcript = ref('')
 const tokens = ref([])
@@ -468,7 +470,8 @@ async function handleReplay() {
   await startNarration()
 }
 
-function togglePanel() {
+/** Single handler for the Read toggle (teleported button + any caller). Same `panelOpen` ref as `v-if` panel. */
+function toggleReadPanel() {
   panelOpen.value = !panelOpen.value
 }
 
@@ -491,7 +494,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="quest-floating-narration" data-narration-ignore="true">
+  <!-- In-page anchor: word highlights only (zero layout footprint). -->
+  <div class="quest-floating-narration quest-floating-narration--anchor" data-narration-ignore="true">
     <div class="quest-floating-narration__highlight-layer" aria-hidden="true">
       <span
         v-for="rect in highlightRects"
@@ -505,57 +509,85 @@ onBeforeUnmount(() => {
         }"
       />
     </div>
-
-    <Transition name="quest-floating-narration-panel">
-      <section v-if="panelOpen" class="quest-floating-narration__panel page-card" data-narration-ignore="true">
-        <div class="quest-floating-narration__panel-head">
-          <div class="quest-floating-narration__title-stack">
-            <span class="eyebrow">Narration</span>
-            <strong>{{ pageTitle }}</strong>
-          </div>
-          <span class="quest-floating-narration__status">{{ statusLabel }}</span>
-        </div>
-
-        <div class="quest-floating-narration__controls">
-          <button class="button button-primary" type="button" :disabled="isSpeaking || isPaused || isPreparing || !speechSupported" @click="startNarration">
-            Play
-          </button>
-          <button class="button button-secondary" type="button" :disabled="!isSpeaking" @click="handlePause">
-            Pause
-          </button>
-          <button class="button button-secondary" type="button" :disabled="!isPaused" @click="handleResume">
-            Resume
-          </button>
-          <button class="button button-ghost" type="button" :disabled="!isSpeaking && !isPaused" @click="handleStop">
-            Stop
-          </button>
-          <button class="button button-ghost" type="button" :disabled="isPreparing || !speechSupported" @click="handleReplay">
-            Replay
-          </button>
-        </div>
-
-        <p v-if="!speechSupported" class="quest-floating-narration__note">
-          Voice playback is unavailable in this browser.
-        </p>
-      </section>
-    </Transition>
-
-    <button class="quest-floating-narration__trigger" type="button" @click="togglePanel">
-      <span class="quest-floating-narration__trigger-dot"></span>
-      <span>{{ triggerLabel }}</span>
-    </button>
   </div>
+
+  <!-- Sticky Read FAB + narration controls live together in the bottom-right dock (see App.vue). -->
+  <Teleport to="#teleport-target-quest-read-root">
+    <div class="quest-floating-narration__dock">
+      <Transition name="quest-floating-narration-panel">
+        <section
+          v-if="panelOpen"
+          id="quest-narration-panel"
+          class="quest-floating-narration__panel"
+          data-narration-ignore="true"
+          role="region"
+          :aria-label="pageTitle + ' narration'"
+        >
+          <div class="quest-floating-narration__panel-head">
+            <div class="quest-floating-narration__title-stack">
+              <strong>{{ pageTitle }}</strong>
+            </div>
+            <div class="quest-floating-narration__panel-head-actions">
+              <span class="quest-floating-narration__status">{{ statusLabel }}</span>
+              <button
+                type="button"
+                class="quest-floating-narration__close"
+                aria-label="Close narration panel"
+                @click="toggleReadPanel"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
+          <div class="quest-floating-narration__controls">
+            <button class="button button-primary" type="button" :disabled="isSpeaking || isPaused || isPreparing || !speechSupported" @click="startNarration">
+              Play
+            </button>
+            <button class="button button-secondary" type="button" :disabled="!isSpeaking" @click="handlePause">
+              Pause
+            </button>
+            <button class="button button-secondary" type="button" :disabled="!isPaused" @click="handleResume">
+              Resume
+            </button>
+            <button class="button button-ghost" type="button" :disabled="!isSpeaking && !isPaused" @click="handleStop">
+              Stop
+            </button>
+            <button class="button button-ghost" type="button" :disabled="isPreparing || !speechSupported" @click="handleReplay">
+              Replay
+            </button>
+          </div>
+
+          <p v-if="!speechSupported" class="quest-floating-narration__note">
+            Voice playback is unavailable in this browser.
+          </p>
+        </section>
+      </Transition>
+
+      <button
+        class="quest-floating-narration__trigger quest-floating-narration__trigger--dock"
+        type="button"
+        data-narration-ignore="true"
+        :aria-expanded="panelOpen"
+        :aria-controls="panelOpen ? 'quest-narration-panel' : undefined"
+        aria-label="Read along: open or close narration controls"
+        @click="toggleReadPanel"
+      >
+        <span class="quest-floating-narration__trigger-dot"></span>
+        <span>{{ triggerLabel }}</span>
+      </button>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
-.quest-floating-narration {
-  position: fixed;
-  right: 1rem;
-  bottom: max(1rem, calc(env(safe-area-inset-bottom) + 1rem));
-  z-index: 62;
-  display: grid;
-  justify-items: end;
-  gap: 0.85rem;
+/* Zero footprint in page flow — highlights use fixed positioning. */
+.quest-floating-narration--anchor {
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -575,22 +607,40 @@ onBeforeUnmount(() => {
     0 6px 14px rgba(135, 76, 98, 0.12);
 }
 
-.quest-floating-narration__panel,
-.quest-floating-narration__trigger {
+/* Bottom-right dock: panel stacks above the Read button (both teleported to App.vue). */
+.quest-floating-narration__dock {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+  z-index: 64;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.65rem;
+  max-width: min(28rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.quest-floating-narration__dock > * {
   pointer-events: auto;
 }
 
 .quest-floating-narration__panel {
-  width: min(24rem, calc(100vw - 1.5rem));
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: min(52vh, 22rem);
+  overflow: auto;
   display: grid;
   gap: 0.9rem;
   padding: 1rem;
   border: 1px solid rgba(135, 76, 98, 0.14);
+  border-radius: var(--radius-lg, 1rem);
   background:
     radial-gradient(circle at top right, rgba(242, 211, 136, 0.18), transparent 34%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(247, 251, 250, 0.9)),
     rgba(255, 255, 255, 0.88);
-  box-shadow: 0 18px 34px rgba(44, 32, 37, 0.14);
+  box-shadow:
+    0 6px 18px rgba(44, 32, 37, 0.1),
+    0 2px 8px rgba(89, 122, 116, 0.06);
   backdrop-filter: blur(14px) saturate(130%);
   -webkit-backdrop-filter: blur(14px) saturate(130%);
 }
@@ -599,12 +649,43 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: 0.8rem;
+  gap: 0.75rem;
+}
+
+.quest-floating-narration__panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.quest-floating-narration__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(135, 76, 98, 0.08);
+  color: var(--color-primary);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.quest-floating-narration__close:hover {
+  background: rgba(135, 76, 98, 0.14);
 }
 
 .quest-floating-narration__title-stack {
   display: grid;
   gap: 0.2rem;
+  min-width: 0;
 }
 
 .quest-floating-narration__title-stack strong {
@@ -655,10 +736,19 @@ onBeforeUnmount(() => {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(247, 251, 250, 0.88)),
     rgba(255, 255, 255, 0.88);
-  box-shadow: 0 16px 30px rgba(44, 32, 37, 0.14);
+  box-shadow: 0 4px 14px rgba(44, 32, 37, 0.08);
   color: var(--color-primary);
   font-weight: 900;
   letter-spacing: 0.02em;
+}
+
+/* Read trigger sits inside fixed dock (no second fixed layer). */
+.quest-floating-narration__trigger--dock {
+  flex-shrink: 0;
+  touch-action: manipulation;
+  box-shadow:
+    0 4px 14px rgba(44, 32, 37, 0.1),
+    0 2px 6px rgba(89, 122, 116, 0.06);
 }
 
 .quest-floating-narration__trigger-dot {
@@ -683,23 +773,26 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 760px) {
-  .quest-floating-narration {
-    right: 0.75rem;
-    bottom: max(0.75rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+  .quest-floating-narration__dock {
+    right: max(0.75rem, env(safe-area-inset-right));
+    bottom: max(0.75rem, calc(env(safe-area-inset-bottom) + 0.5rem));
   }
 
   .quest-floating-narration__panel {
-    width: min(22rem, calc(100vw - 1rem));
+    width: 100%;
+    max-height: min(48vh, 20rem);
   }
 }
 
 @media (max-width: 540px) {
-  .quest-floating-narration__panel {
-    width: calc(100vw - 1rem);
-  }
-
   .quest-floating-narration__controls .button {
     flex: 1 1 calc(50% - 0.3rem);
+  }
+
+  .quest-floating-narration__trigger--dock {
+    min-height: 3rem;
+    padding: 0.75rem 0.95rem;
+    max-width: calc(100vw - 1.5rem);
   }
 }
 </style>

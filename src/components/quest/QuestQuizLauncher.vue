@@ -13,7 +13,7 @@ const props = defineProps({
   },
   subtitle: {
     type: String,
-    default: 'Test what you have learned before moving forward.'
+    default: 'Read the chapter, then open the next task.'
   },
   questionCount: {
     type: Number,
@@ -21,7 +21,7 @@ const props = defineProps({
   },
   formatLabel: {
     type: String,
-    default: 'Guided responses'
+    default: 'Guided steps'
   },
   reminder: {
     type: String,
@@ -36,21 +36,21 @@ const props = defineProps({
 const emit = defineEmits(['open', 'close', 'start'])
 
 const questionLabel = computed(() =>
-  `${props.questionCount} question${props.questionCount === 1 ? '' : 's'}`
+  `${props.questionCount} step${props.questionCount === 1 ? '' : 's'}`
 )
 </script>
 
 <template>
   <div class="quiz-launcher stack-md">
     <SummaryCard
-      title="Quiz Ready"
+      title="Next Story Step"
       :description="subtitle"
       tone="secondary"
     >
       <div class="quiz-launcher__intro">
-        <div class="quiz-launcher__detail-grid" aria-label="Quiz details">
+        <div class="quiz-launcher__detail-grid" aria-label="Task details">
           <article class="quiz-launcher__detail-card">
-            <span>Questions</span>
+            <span>Steps</span>
             <strong>{{ questionLabel }}</strong>
           </article>
           <article class="quiz-launcher__detail-card">
@@ -63,11 +63,11 @@ const questionLabel = computed(() =>
           {{ reminder }}
         </p>
         <p v-if="hasSavedProgress" class="quiz-launcher__saved">
-          Your current answers are still saved. Start when you are ready to continue.
+          Your answers are still here. Open the task when you are ready.
         </p>
 
         <button class="button button-primary" type="button" @click="emit('open')">
-          Start Quiz
+          Open Task
         </button>
       </div>
     </SummaryCard>
@@ -84,14 +84,14 @@ const questionLabel = computed(() =>
 
         <section class="quiz-launcher__panel page-card section-card stack-md">
           <div class="stack-sm">
-            <span class="eyebrow">{{ questLabel || 'Quiz' }}</span>
-            <h2 class="heading-md">Quiz Time</h2>
+            <span class="eyebrow">{{ questLabel || 'Chapter Task' }}</span>
+            <h2 class="heading-md">Ready for the next step?</h2>
             <p class="text-soft">{{ subtitle }}</p>
           </div>
 
-          <div class="quiz-launcher__detail-grid" aria-label="Quiz details">
+          <div class="quiz-launcher__detail-grid" aria-label="Task details">
             <article class="quiz-launcher__detail-card">
-              <span>Questions</span>
+              <span>Steps</span>
               <strong>{{ questionLabel }}</strong>
             </article>
             <article class="quiz-launcher__detail-card">
@@ -104,15 +104,15 @@ const questionLabel = computed(() =>
             {{ reminder }}
           </p>
           <p v-if="hasSavedProgress" class="quiz-launcher__saved">
-            Your current answers are still saved. Begin when you want to continue.
+            Your answers are still here. Begin when you want to continue.
           </p>
 
           <div class="pill-row">
             <button class="button button-accent" type="button" @click="emit('start')">
-              Begin Quiz
+              Start This Step
             </button>
             <button class="button button-ghost" type="button" @click="emit('close')">
-              Cancel
+              Not Yet
             </button>
           </div>
         </section>

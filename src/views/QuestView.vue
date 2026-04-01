@@ -8,8 +8,6 @@ import QuestLayout from '@/components/QuestLayout.vue'
 import QuestAssessmentPanel from '@/components/quest/QuestAssessmentPanel.vue'
 import QuestCalculator from '@/components/quest/QuestCalculator.vue'
 import QuestQuizLauncher from '@/components/quest/QuestQuizLauncher.vue'
-import QuestSolutionPanel from '@/components/quest/QuestSolutionPanel.vue'
-import QuestTutorialPanel from '@/components/quest/QuestTutorialPanel.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
 import BadgePopup from '@/components/quest-feedback/BadgePopup.vue'
 import CelebrationBurst from '@/components/quest-feedback/CelebrationBurst.vue'
@@ -18,7 +16,6 @@ import QuestResultModal from '@/components/quest-feedback/QuestResultModal.vue'
 import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionOverlay.vue'
 import { useQuestFeedback } from '@/composables/useQuestFeedback'
 import { getDialoguePresentation, getQuestCast } from '@/data/questDialogueCast'
-import { getQuestSolution, getQuestTutorial } from '@/data/questSupport'
 import {
   QUEST_THREE_SCENES,
   getQuestThreeCurrentSceneOrder,
@@ -36,11 +33,9 @@ import {
 import { getNextQuest, getQuestById, MAIN_QUESTS } from '@/services/questCatalog'
 import {
   evaluateQuestSubmission,
-  getQuestSubmissionSummary,
   normalizeSubmission
 } from '@/services/questEngine'
 import {
-  buildQuestSolutionFromContent,
   ensureQuestContentLoaded,
   getQuestContentDefinition,
   questContentState
@@ -55,11 +50,15 @@ const submission = ref({})
 const feedback = ref('')
 const errorMessage = ref('')
 const isSubmitting = ref(false)
+const isQuestLoading = ref(true)
 const hasQuizStarted = ref(false)
 const isQuizLauncherOpen = ref(false)
 const hasLoadedSavedSubmission = ref(false)
 const questPageRef = ref(null)
 const taskContentRef = ref(null)
+/** Shared with QuestFloatingNarration (v-model:panel-open) — same ref for teleported Read button and narration panel */
+const narrationPanelOpen = ref(false)
+let bootstrapSequence = 0
 const {
   transitionScene,
   resultModal,
@@ -94,7 +93,7 @@ const taskUnavailableMessage = computed(() => {
   }
 
   if (contentLoading.value) {
-    return 'Loading quest content from Google Sheets.'
+    return 'Loading this chapter task.'
   }
 
   if (contentError.value) {
@@ -102,7 +101,7 @@ const taskUnavailableMessage = computed(() => {
   }
 
   if (!taskContent.value?.questions?.length) {
-    return 'This quest has no question content configured in Google Sheets yet.'
+    return 'This chapter has no task steps yet.'
   }
 
   return ''
@@ -116,17 +115,6 @@ const questThreeScene = computed(() => getQuestThreeSceneByOrder(currentScene.va
 const questThreeReadCount = computed(() =>
   getQuestThreeReadCount(submission.value, Boolean(isCompleted.value))
 )
-const questTutorial = computed(() => getQuestTutorial(quest.value?.id))
-const questSolution = computed(() =>
-  isQuestThree.value ? getQuestSolution(quest.value?.id) : buildQuestSolutionFromContent(quest.value?.id)
-)
-const savedSubmissionSummary = computed(() => {
-  if (!quest.value || !hasLoadedSavedSubmission.value || !isCompleted.value) {
-    return []
-  }
-
-  return getQuestSubmissionSummary(quest.value, questRecord.value?.answer, taskContent.value)
-})
 const currentResult = computed(
   () =>
     questRecord.value?.answer?.assessmentResult ||
@@ -159,11 +147,11 @@ const submitLabel = computed(() => {
   }
 
   if (isCompleted.value) {
-    return 'Quest Completed'
+    return 'Chapter Finished'
   }
 
   if (isSubmitting.value) {
-    return 'Checking...'
+    return 'Checking your work...'
   }
 
   return quest.value.task.submitLabel
@@ -171,19 +159,19 @@ const submitLabel = computed(() => {
 
 const completionPrimaryLabel = computed(() => {
   if (!nextQuest.value) {
-    return 'Return to Dashboard'
+    return 'Back to Quest Map'
   }
 
   if (nextQuest.value.id === 'end-quest') {
-    return 'Go to End Quest'
+    return 'Open End Quest'
   }
 
-  return `Go to ${nextQuest.value.title}`
+  return `Open ${nextQuest.value.title}`
 })
 const quizQuestionCount = computed(() => taskContent.value?.questions?.length || 0)
 const quizFormatLabel = computed(() => {
   if (!taskContent.value?.questions?.length) {
-    return 'Guided responses'
+    return 'Guided steps'
   }
 
   const renderTypes = new Set(taskContent.value.questions.map((question) => question.renderType))
@@ -193,40 +181,38 @@ const quizFormatLabel = computed(() => {
   const hasMath = taskContent.value.questions.some((question) => question.isMathEnabled)
 
   if (hasChoice && hasMath) {
-    return 'Choice, written, and math responses'
+    return 'Choice, writing, and math'
   }
 
   if (hasChoice && hasLong) {
-    return 'Choice and written responses'
+    return 'Choice and writing'
   }
 
   if (hasChoice && hasShort) {
-    return 'Choice and short responses'
+    return 'Choice and short answers'
   }
 
   if (hasLong) {
-    return 'Written responses'
+    return 'Writing'
   }
 
   if (hasMath) {
-    return 'Math and short responses'
+    return 'Math and short answers'
   }
 
   if (hasShort) {
-    return 'Short responses'
+    return 'Short answers'
   }
 
-  return 'Dynamic responses'
+  return 'Guided steps'
 })
 const quizLauncherSubtitle = computed(() =>
-  isAssessmentQuest.value
-    ? 'The assessment content is loaded from Google Sheets before you begin.'
-    : 'Review the challenge, then enter the Google Sheets-backed activity when you are ready.'
+  quest.value?.task?.launcherSubtitle ||
+  (isAssessmentQuest.value ? 'Read the final check. Then answer each step.' : 'Open the task when you are ready.')
 )
 const quizLauncherReminder = computed(() =>
-  isAssessmentQuest.value
-    ? 'Answer every required item before submitting. Scoring and explanations come from the current sheet data.'
-    : 'Use the story, dialogue, and data cards above while answering each prompt.'
+  quest.value?.task?.launcherReminder ||
+  (isAssessmentQuest.value ? 'Answer every required step before you submit.' : '')
 )
 const hasSavedQuizProgress = computed(() => {
   if (!isQuizQuest.value || !submission.value || typeof submission.value !== 'object') {
@@ -238,8 +224,15 @@ const hasSavedQuizProgress = computed(() => {
   )
 })
 const showQuizLauncher = computed(
-  () => isQuizQuest.value && !hasQuizStarted.value && taskContent.value?.questions?.length
+  () => isQuizQuest.value && !isCompleted.value && !hasQuizStarted.value && taskContent.value?.questions?.length
 )
+const showQuizAssessment = computed(
+  () =>
+    Boolean(taskContent.value?.questions?.length) &&
+    !showQuizLauncher.value &&
+    (!isCompleted.value || isQuizQuest.value)
+)
+const questLoadingTitle = computed(() => quest.value?.pageTitle || quest.value?.title || 'Loading Quest')
 
 function wait(delay) {
   return new Promise((resolve) => window.setTimeout(resolve, delay))
@@ -332,22 +325,38 @@ function buildQuestThreeSubmission(sceneNumber, scenesReadCount, overrides = {})
 }
 
 async function bootstrapQuest() {
+  const requestId = ++bootstrapSequence
+  const minimumDelay = wait(260)
+  isQuestLoading.value = true
+
   if (!quest.value) {
+    await minimumDelay
+    if (requestId === bootstrapSequence) {
+      isQuestLoading.value = false
+    }
     return
   }
 
-  if (!isQuestThree.value) {
-    try {
-      await ensureQuestContentLoaded()
-    } catch (error) {
-      errorMessage.value = error.message || 'Unable to load quest content from Google Sheets.'
+  try {
+    if (!isQuestThree.value) {
+      try {
+        await ensureQuestContentLoaded()
+      } catch (error) {
+        errorMessage.value = error.message || 'Unable to load quest content from Google Sheets.'
+      }
+    }
+
+    hydrateQuestState()
+    scrollQuestTop('auto')
+    void progressStore.startQuest(quest.value.id)
+    showTransitionScene(getQuestEntryScene(quest.value))
+  } finally {
+    await minimumDelay
+
+    if (requestId === bootstrapSequence) {
+      isQuestLoading.value = false
     }
   }
-
-  hydrateQuestState()
-  scrollQuestTop('auto')
-  void progressStore.startQuest(quest.value.id)
-  showTransitionScene(getQuestEntryScene(quest.value))
 }
 
 function handleQuestSuccess(message) {
@@ -370,10 +379,8 @@ function handleQuestSuccess(message) {
   showResultModal({
     variant: 'success',
     title: quest.value?.task?.mode === 'assessment'
-      ? 'Assessment Submitted'
-      : nextQuest.value?.id === 'end-quest'
-        ? 'Quest Cleared!'
-        : 'Correct Answer!',
+      ? 'Final Check Complete'
+      : 'Chapter Complete',
     message,
     primaryLabel: completionPrimaryLabel.value,
     secondaryLabel: 'Stay on this page'
@@ -392,7 +399,7 @@ async function handleSubmit() {
   try {
     if (quest.value.task.mode === 'discussion') {
       if (isQuestThree.value && currentScene.value < QUEST_THREE_SCENES.length) {
-        errorMessage.value = 'Read all 3 scenes before completing Quest 3.'
+        errorMessage.value = 'Finish Scene 3 before you clear this chapter.'
         return
       }
 
@@ -414,10 +421,10 @@ async function handleSubmit() {
         errorMessage.value = evaluation.message
         showResultModal({
           variant: 'retry',
-          title: 'Incomplete Assessment',
+          title: 'Finish Every Step',
           message: evaluation.message,
-          primaryLabel: 'Continue Answering',
-          secondaryLabel: 'Review the Task'
+          primaryLabel: 'Back to the Task',
+          secondaryLabel: 'Stay on this page'
         })
         return
       }
@@ -435,9 +442,9 @@ async function handleSubmit() {
         errorMessage.value = evaluation.message
         showResultModal({
           variant: 'retry',
-          title: 'Assessment Not Yet Passed',
+          title: 'Keep Going',
           message: evaluation.message,
-          primaryLabel: 'Review Answers',
+          primaryLabel: 'Review My Work',
           secondaryLabel: 'Stay on this page'
         })
         return
@@ -462,10 +469,10 @@ async function handleSubmit() {
       errorMessage.value = evaluation.message
       showResultModal({
         variant: 'retry',
-        title: 'Not Quite Yet',
+        title: 'Keep Going',
         message: evaluation.message,
-        primaryLabel: 'Try Again',
-        secondaryLabel: 'Review the Task'
+        primaryLabel: 'Try This Step Again',
+        secondaryLabel: 'Stay on this page'
       })
       return
     }
@@ -652,6 +659,7 @@ onMounted(bootstrapQuest)
 watch(
   () => route.params.questId,
   async () => {
+    narrationPanelOpen.value = false
     await bootstrapQuest()
   }
 )
@@ -671,51 +679,58 @@ watch(
 </script>
 
 <template>
-  <section v-if="quest" ref="questPageRef">
-    <QuestThreeLesson
-      v-if="isQuestThree"
-      :quest="quest"
-      :scene="questThreeScene"
-      :scenes="QUEST_THREE_SCENES"
-      :current-scene="currentScene"
-      :total-scenes="QUEST_THREE_SCENES.length"
-      :read-scenes-count="questThreeReadCount"
-      :attempts="questRecord?.attempts || 0"
-      :status="questStatus"
-      :progress-value="progressValue"
-      :is-completed="isCompleted"
-      :is-submitting="isSubmitting"
-      :next-quest-label="nextQuest?.title || ''"
-      :tutorial="questTutorial"
-      :solution="questSolution"
-      @back="handleQuestThreeBack"
-      @advance="handleQuestThreeAdvance"
-      @finish="handleQuestThreeFinish"
-      @dashboard="returnToDashboard"
-      @continue="handleQuestThreeContinue"
-    />
+  <section
+    v-if="quest"
+    ref="questPageRef"
+    class="quest-page"
+    :class="[
+      `quest-page--${quest.id}`,
+      { 'quest-page--with-read-fab': !isQuestLoading && !isQuestThree }
+    ]"
+  >
+    <section v-if="isQuestLoading" class="page-card section-card quest-loading animate-fade-up" style="--delay: 0.02s">
+      <div class="quest-loading__shell">
+        <span class="quest-loading__eyebrow">Opening Quest</span>
+        <h1 class="heading-lg quest-loading__title">{{ questLoadingTitle }}</h1>
+        <div class="quest-loading__dots" aria-label="Loading">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+    </section>
 
-    <QuestLayout
-      v-else
-      :quest="quest"
-      :status="questStatus"
-      :progress-value="progressValue"
-      :attempts="questRecord?.attempts || 0"
-    >
-      <template #story>
-        <div class="quest-story stack-md">
-          <QuestTutorialPanel :tutorial="questTutorial" />
+    <template v-else>
+      <QuestThreeLesson
+        v-if="isQuestThree"
+        :quest="quest"
+        :scene="questThreeScene"
+        :scenes="QUEST_THREE_SCENES"
+        :current-scene="currentScene"
+        :total-scenes="QUEST_THREE_SCENES.length"
+        :read-scenes-count="questThreeReadCount"
+        :attempts="questRecord?.attempts || 0"
+        :status="questStatus"
+        :progress-value="progressValue"
+        :is-completed="isCompleted"
+        :is-submitting="isSubmitting"
+        :next-quest-label="nextQuest?.title || ''"
+        @back="handleQuestThreeBack"
+        @advance="handleQuestThreeAdvance"
+        @finish="handleQuestThreeFinish"
+        @dashboard="returnToDashboard"
+        @continue="handleQuestThreeContinue"
+      />
 
-          <div class="quest-story__intro">
-            <div class="quest-story__lead-card">
-              <span class="eyebrow">Scene Setup</span>
-              <p class="quest-story__lead">{{ quest.storyLead }}</p>
-              <p class="text-soft">
-                Follow the speakers below, then use the data cards and task section to answer the
-                challenge correctly.
-              </p>
-            </div>
-
+      <QuestLayout
+        v-else
+        :quest="quest"
+        :status="questStatus"
+        :progress-value="progressValue"
+        :attempts="questRecord?.attempts || 0"
+      >
+        <template #story>
+          <div class="quest-story stack-md">
             <div v-if="questCast.length" class="quest-story__cast">
               <article v-for="member in questCast" :key="member.speaker" class="quest-story__cast-card">
                 <img class="quest-story__cast-image" :src="member.avatarSrc" :alt="member.speaker" />
@@ -725,156 +740,137 @@ watch(
                 </div>
               </article>
             </div>
-          </div>
 
-          <div class="quest-story__dialogues">
-            <DialogueBox
-              v-for="item in dialogueScenes"
-              :key="`${item.speaker}-${item.text}`"
-              :speaker="item.speaker"
-              :text="item.text"
-              :avatar-src="item.avatarSrc"
-              :role="item.role"
-              :tone="item.tone"
-              :align="item.align"
-            />
-          </div>
-        </div>
-      </template>
-
-      <template #data>
-        <div class="quest-data-grid">
-          <SummaryCard
-            v-for="card in quest.dataCards"
-            :key="card.title"
-            :title="card.title"
-            :tone="card.tone || 'default'"
-          >
-            <ul class="quest-list">
-              <li v-for="item in card.items" :key="item">{{ item }}</li>
-            </ul>
-          </SummaryCard>
-        </div>
-      </template>
-
-      <template #task>
-        <div ref="taskContentRef" class="stack-md">
-          <QuestCalculator v-if="showQuestCalculator" />
-
-          <SummaryCard
-            v-if="quest.task.mode === 'discussion'"
-            title="Discussion-ready content area"
-            description="This quest has no graded quiz. Use this block for discussion, reading, or teacher notes."
-            tone="secondary"
-          >
-            <div class="discussion-placeholder">
-              This discussion quest is intentionally blank and ready for future discussion text.
+            <div class="quest-story__dialogues">
+              <DialogueBox
+                v-for="item in dialogueScenes"
+                :key="`${item.speaker}-${item.text}`"
+                :speaker="item.speaker"
+                :text="item.text"
+                :avatar-src="item.avatarSrc"
+                :role="item.role"
+                :tone="item.tone"
+                :align="item.align"
+              />
             </div>
-          </SummaryCard>
+          </div>
+        </template>
 
-          <QuestQuizLauncher
-            v-else-if="showQuizLauncher"
-            :open="isQuizLauncherOpen"
-            :quest-label="quest.title"
-            :subtitle="quizLauncherSubtitle"
-            :question-count="quizQuestionCount"
-            :format-label="quizFormatLabel"
-            :reminder="quizLauncherReminder"
-            :has-saved-progress="hasSavedQuizProgress"
-            @open="openQuizLauncher"
-            @close="closeQuizLauncher"
-            @start="beginQuiz"
-          />
-
-          <QuestAssessmentPanel
-            v-else-if="taskContent?.questions?.length"
-            v-model="submission"
-            :task="taskContent"
-            :result="currentResult"
-            :disabled="isSubmitting || isCompleted"
-            :submit-label="submitLabel"
-            @submit="handleSubmit"
-          />
-
-          <SummaryCard
-            v-else
-            title="Quest Content Unavailable"
-            :description="taskUnavailableMessage"
-            tone="accent"
-          >
-            <p class="text-soft">
-              This activity only renders content fetched from Google Sheets. Add the quest rows to
-              the sheet or restore the connection, then reload this page.
-            </p>
-          </SummaryCard>
-
-          <button
-            v-if="quest.task.mode === 'discussion'"
-            class="button button-primary"
-            type="button"
-            :disabled="isSubmitting || isCompleted"
-            @click="handleSubmit"
-          >
-            {{ submitLabel }}
-          </button>
-
-          <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
-          <span v-else-if="feedback" class="success-text">{{ feedback }}</span>
-
-          <SummaryCard
-            v-if="savedSubmissionSummary.length"
-            eyebrow="Progress record"
-            title="Saved submission"
-            description="Your latest completed response is loaded from your Google Sheets progress record."
-            tone="accent"
-          >
-            <div class="quest-review-card__summary">
-              <ul class="quest-list quest-list--compact">
-                <li v-for="item in savedSubmissionSummary" :key="item">
-                  {{ item }}
-                </li>
+        <template #data>
+          <div class="quest-data-grid">
+            <SummaryCard
+              v-for="card in quest.dataCards"
+              :key="card.title"
+              :title="card.title"
+              :tone="card.tone || 'default'"
+            >
+              <ul class="quest-list">
+                <li v-for="item in card.items" :key="item">{{ item }}</li>
               </ul>
-            </div>
-          </SummaryCard>
-
-          <SummaryCard
-            v-if="isCompleted && questSolution"
-            eyebrow="Review guide"
-            title="Correct answers and solution guide"
-            description="Use this review block to compare your completed work with the intended reasoning."
-            tone="accent"
-          >
-            <div class="quest-review-card__solution">
-              <QuestSolutionPanel :solution="questSolution" />
-            </div>
-          </SummaryCard>
-
-          <div class="pill-row">
-            <RouterLink class="button button-ghost" :to="{ name: 'dashboard' }">
-              Return to Dashboard
-            </RouterLink>
-
-            <button
-              v-if="isCompleted && nextQuest?.id === 'end-quest'"
-              class="button button-accent"
-              type="button"
-              @click="moveForward"
-            >
-              Go to End Quest
-            </button>
-
-            <button
-              v-else-if="isCompleted && nextQuest"
-              class="button button-accent"
-              type="button"
-              @click="moveForward"
-            >
-              Continue to {{ nextQuest.title }}
-            </button>
+            </SummaryCard>
           </div>
-        </div>
-      </template>
-    </QuestLayout>
+        </template>
+
+        <template #task>
+          <div ref="taskContentRef" class="stack-md">
+            <QuestCalculator v-if="showQuestCalculator" />
+
+            <SummaryCard
+              v-if="quest.task.mode === 'discussion'"
+              title="Chapter ending"
+              description="This chapter ends after you finish the last story step."
+              tone="secondary"
+            >
+              <div class="discussion-placeholder">
+                Finish the story scene to clear this chapter.
+              </div>
+            </SummaryCard>
+
+            <QuestQuizLauncher
+              v-else-if="showQuizLauncher"
+              :open="isQuizLauncherOpen"
+              :quest-label="quest.title"
+              :subtitle="quizLauncherSubtitle"
+              :question-count="quizQuestionCount"
+              :format-label="quizFormatLabel"
+              :reminder="quizLauncherReminder"
+              :has-saved-progress="hasSavedQuizProgress"
+              @open="openQuizLauncher"
+              @close="closeQuizLauncher"
+              @start="beginQuiz"
+            />
+
+            <div v-else-if="showQuizAssessment" class="stack-md quest-page__quiz-block">
+              <p v-if="isCompleted && isQuizQuest" class="quest-review-note">You already answer the quiz</p>
+              <QuestAssessmentPanel
+                v-model="submission"
+                :task="taskContent"
+                :result="isCompleted && isQuizQuest ? null : currentResult"
+                :disabled="isSubmitting || (isCompleted && isQuizQuest)"
+                :review-mode="isCompleted && isQuizQuest"
+                :submit-label="submitLabel"
+                @submit="handleSubmit"
+              />
+            </div>
+
+            <SummaryCard
+              v-else
+              title="Task not ready"
+              :description="taskUnavailableMessage"
+              tone="accent"
+            >
+              <p class="text-soft">
+                This chapter task could not load right now. Reload the page after the sheet is ready.
+              </p>
+            </SummaryCard>
+
+            <button
+              v-if="quest.task.mode === 'discussion'"
+              class="button button-primary"
+              type="button"
+              :disabled="isSubmitting || isCompleted"
+              @click="handleSubmit"
+            >
+              {{ submitLabel }}
+            </button>
+
+            <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
+            <span v-else-if="feedback" class="success-text">{{ feedback }}</span>
+
+            <div class="pill-row">
+              <RouterLink class="button button-ghost" :to="{ name: 'dashboard' }">
+                Back to Quest Map
+              </RouterLink>
+
+              <button
+                v-if="isCompleted && nextQuest?.id === 'end-quest'"
+                class="button button-accent"
+                type="button"
+                @click="moveForward"
+              >
+                Open End Quest
+              </button>
+
+              <button
+                v-else-if="isCompleted && nextQuest"
+                class="button button-accent"
+                type="button"
+                @click="moveForward"
+              >
+                Continue to {{ nextQuest.title }}
+              </button>
+            </div>
+          </div>
+        </template>
+      </QuestLayout>
+
+      <QuestFloatingNarration
+        v-if="!isQuestThree"
+        v-model:panel-open="narrationPanelOpen"
+        :content-ref="questPageRef"
+        :page-title="quest.title"
+      />
+    </template>
 
     <QuestTransitionOverlay
       :visible="transitionScene.visible"
@@ -917,38 +913,260 @@ watch(
       @secondary="handleResultSecondary"
     />
 
-    <QuestFloatingNarration v-if="!isQuestThree" :content-ref="questPageRef" :page-title="quest.title" />
   </section>
 </template>
 
 <style scoped>
+.quest-page {
+  position: relative;
+  isolation: isolate;
+  padding: 0.35rem;
+  border-radius: calc(var(--radius-xl) + 8px);
+  --quest-page-glow-a: rgba(242, 211, 136, 0.22);
+  --quest-page-glow-b: rgba(167, 210, 203, 0.2);
+  --quest-hero-glow-a: rgba(242, 211, 136, 0.22);
+  --quest-hero-glow-b: rgba(167, 210, 203, 0.18);
+  --quest-hero-top: rgba(255, 255, 255, 0.92);
+  --quest-hero-bottom: rgba(247, 251, 250, 0.86);
+  --quest-hero-base: rgba(255, 255, 255, 0.72);
+  --quest-hero-bubble: rgba(242, 211, 136, 0.18);
+  --quest-chip-bg: rgba(255, 255, 255, 0.72);
+  --quest-chip-border: rgba(135, 76, 98, 0.1);
+  --quest-art-glow: rgba(242, 211, 136, 0.14);
+  --quest-art-top: rgba(255, 255, 255, 0.94);
+  --quest-art-bottom: rgba(247, 251, 250, 0.76);
+  --quest-art-base: rgba(255, 255, 255, 0.56);
+  --quest-art-border: rgba(135, 76, 98, 0.08);
+  --quest-panel-top: rgba(255, 255, 255, 0.74);
+  --quest-panel-bottom: rgba(247, 251, 250, 0.6);
+  --quest-panel-base: rgba(255, 255, 255, 0.5);
+  --quest-panel-line-start: rgba(167, 210, 203, 0.18);
+  --quest-panel-line-mid: rgba(135, 76, 98, 0.32);
+  --quest-panel-line-end: rgba(242, 211, 136, 0.2);
+  --quest-panel-orb: rgba(255, 255, 255, 0.34);
+  --quest-task-glow: rgba(242, 211, 136, 0.16);
+  --quest-task-top: rgba(247, 251, 250, 0.92);
+  --quest-task-bottom: rgba(255, 255, 255, 0.78);
+  --quest-task-base: rgba(247, 251, 250, 0.82);
+  --quest-flow-marker: var(--color-primary);
+  --page-card-border: rgba(135, 76, 98, 0.1);
+  --page-card-bg-top: rgba(255, 255, 255, 0.66);
+  --page-card-bg-bottom: rgba(247, 251, 250, 0.46);
+  --page-card-bg-base: rgba(255, 255, 255, 0.32);
+  --summary-card-border: rgba(255, 255, 255, 0.46);
+  --summary-card-start: rgba(255, 255, 255, 0.58);
+  --summary-card-end: rgba(247, 251, 250, 0.42);
+  --summary-card-base: rgba(255, 255, 255, 0.18);
+  --summary-card-secondary-start: rgba(208, 236, 231, 0.54);
+  --summary-card-secondary-end: rgba(167, 210, 203, 0.24);
+  --summary-card-secondary-base: rgba(255, 255, 255, 0.18);
+  --summary-card-accent-start: rgba(255, 246, 219, 0.56);
+  --summary-card-accent-end: rgba(242, 211, 136, 0.24);
+  --summary-card-accent-base: rgba(255, 255, 255, 0.18);
+  --dialogue-card-border: rgba(255, 255, 255, 0.44);
+  --dialogue-card-top: rgba(255, 255, 255, 0.58);
+  --dialogue-card-bottom: rgba(247, 251, 250, 0.42);
+  --dialogue-card-base: rgba(255, 255, 255, 0.16);
+  --dialogue-glow: rgba(242, 211, 136, 0.2);
+  --tutorial-card-border: rgba(255, 255, 255, 0.42);
+  --tutorial-card-glow: rgba(167, 210, 203, 0.2);
+  --tutorial-card-top: rgba(255, 255, 255, 0.58);
+  --tutorial-card-bottom: rgba(247, 251, 250, 0.38);
+  --tutorial-card-base: rgba(255, 255, 255, 0.14);
+  --assessment-card-border: rgba(135, 76, 98, 0.1);
+  --assessment-intro-glow: rgba(242, 211, 136, 0.22);
+  --assessment-intro-bg: rgba(255, 255, 255, 0.78);
+  --assessment-card-top: rgba(255, 255, 255, 0.84);
+  --assessment-card-bottom: rgba(247, 251, 250, 0.72);
+  --assessment-card-base: rgba(255, 255, 255, 0.56);
+}
+
+.quest-page::before,
+.quest-page::after {
+  content: '';
+  position: absolute;
+  inset: auto;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.quest-page::before {
+  top: 0;
+  left: -0.8rem;
+  width: min(24vw, 240px);
+  height: min(24vw, 240px);
+  background: radial-gradient(circle, var(--quest-page-glow-a), transparent 72%);
+  filter: blur(12px);
+}
+
+.quest-page::after {
+  right: -0.4rem;
+  top: 34%;
+  width: min(20vw, 220px);
+  height: min(20vw, 220px);
+  background: radial-gradient(circle, var(--quest-page-glow-b), transparent 72%);
+  filter: blur(14px);
+}
+
+.quest-page > * {
+  position: relative;
+  z-index: 1;
+}
+
+.quest-page--quest-1 {
+  --quest-page-glow-a: rgba(255, 223, 179, 0.34);
+  --quest-page-glow-b: rgba(255, 236, 216, 0.3);
+  --quest-hero-glow-a: rgba(242, 211, 136, 0.3);
+  --quest-hero-glow-b: rgba(255, 229, 204, 0.26);
+  --quest-hero-top: rgba(255, 251, 244, 0.94);
+  --quest-hero-bottom: rgba(250, 242, 231, 0.88);
+  --quest-hero-bubble: rgba(255, 217, 166, 0.24);
+  --quest-art-glow: rgba(255, 224, 185, 0.2);
+  --quest-panel-top: rgba(255, 252, 246, 0.78);
+  --quest-panel-bottom: rgba(250, 244, 234, 0.62);
+  --quest-task-glow: rgba(255, 218, 164, 0.18);
+  --summary-card-start: rgba(255, 252, 247, 0.62);
+  --summary-card-end: rgba(250, 244, 235, 0.44);
+}
+
+.quest-page--quest-2 {
+  --quest-page-glow-a: rgba(167, 210, 203, 0.34);
+  --quest-page-glow-b: rgba(242, 211, 136, 0.28);
+  --quest-hero-glow-a: rgba(167, 210, 203, 0.28);
+  --quest-hero-glow-b: rgba(242, 211, 136, 0.22);
+  --quest-hero-top: rgba(245, 252, 250, 0.94);
+  --quest-hero-bottom: rgba(236, 247, 243, 0.88);
+  --quest-hero-bubble: rgba(167, 210, 203, 0.24);
+  --quest-art-glow: rgba(242, 211, 136, 0.18);
+  --quest-panel-top: rgba(246, 252, 251, 0.8);
+  --quest-panel-bottom: rgba(234, 246, 242, 0.64);
+  --quest-task-glow: rgba(242, 211, 136, 0.18);
+  --summary-card-secondary-start: rgba(221, 244, 239, 0.62);
+  --summary-card-secondary-end: rgba(177, 219, 212, 0.28);
+}
+
+.quest-page--quest-3 {
+  --quest-page-glow-a: rgba(242, 211, 136, 0.3);
+  --quest-page-glow-b: rgba(167, 210, 203, 0.26);
+}
+
+.quest-page--quest-4 {
+  --quest-page-glow-a: rgba(167, 210, 203, 0.32);
+  --quest-page-glow-b: rgba(135, 76, 98, 0.16);
+  --quest-hero-glow-a: rgba(167, 210, 203, 0.28);
+  --quest-hero-glow-b: rgba(222, 202, 216, 0.24);
+  --quest-hero-top: rgba(245, 252, 250, 0.94);
+  --quest-hero-bottom: rgba(239, 246, 244, 0.88);
+  --quest-hero-bubble: rgba(167, 210, 203, 0.24);
+  --quest-panel-top: rgba(247, 252, 250, 0.8);
+  --quest-panel-bottom: rgba(238, 246, 244, 0.64);
+  --quest-panel-orb: rgba(204, 228, 222, 0.38);
+  --quest-task-glow: rgba(167, 210, 203, 0.18);
+}
+
+.quest-page--quest-5 {
+  --quest-page-glow-a: rgba(242, 211, 136, 0.3);
+  --quest-page-glow-b: rgba(194, 231, 224, 0.28);
+  --quest-hero-glow-a: rgba(242, 211, 136, 0.24);
+  --quest-hero-glow-b: rgba(194, 231, 224, 0.22);
+  --quest-hero-top: rgba(252, 251, 245, 0.94);
+  --quest-hero-bottom: rgba(242, 248, 246, 0.88);
+  --quest-art-glow: rgba(194, 231, 224, 0.18);
+  --quest-panel-top: rgba(252, 251, 246, 0.8);
+  --quest-panel-bottom: rgba(242, 248, 246, 0.64);
+  --quest-task-glow: rgba(242, 211, 136, 0.16);
+  --summary-card-accent-start: rgba(255, 249, 230, 0.62);
+  --summary-card-accent-end: rgba(242, 211, 136, 0.28);
+}
+
+.quest-page--quest-6 {
+  --quest-page-glow-a: rgba(135, 76, 98, 0.2);
+  --quest-page-glow-b: rgba(242, 211, 136, 0.3);
+  --quest-hero-glow-a: rgba(135, 76, 98, 0.18);
+  --quest-hero-glow-b: rgba(242, 211, 136, 0.24);
+  --quest-hero-top: rgba(252, 248, 250, 0.94);
+  --quest-hero-bottom: rgba(245, 239, 244, 0.88);
+  --quest-hero-bubble: rgba(242, 211, 136, 0.22);
+  --quest-art-glow: rgba(242, 211, 136, 0.18);
+  --quest-panel-top: rgba(252, 248, 250, 0.8);
+  --quest-panel-bottom: rgba(244, 239, 244, 0.64);
+  --quest-panel-line-mid: rgba(135, 76, 98, 0.38);
+  --quest-task-glow: rgba(242, 211, 136, 0.2);
+  --dialogue-glow: rgba(242, 211, 136, 0.22);
+}
+
+.quest-loading {
+  min-height: min(72vh, 34rem);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at top right, var(--quest-task-glow, rgba(242, 211, 136, 0.16)), transparent 24%),
+    radial-gradient(circle at bottom left, var(--quest-page-glow-b, rgba(167, 210, 203, 0.22)), transparent 28%),
+    linear-gradient(
+      180deg,
+      var(--quest-hero-top, rgba(255, 255, 255, 0.94)),
+      var(--quest-hero-bottom, rgba(247, 251, 250, 0.88))
+    ),
+    var(--quest-hero-base, rgba(255, 255, 255, 0.74));
+}
+
+.quest-loading__shell {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.quest-loading__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.34rem 0.82rem;
+  border-radius: 999px;
+  border: 1px solid var(--quest-chip-border, rgba(135, 76, 98, 0.1));
+  background: var(--quest-chip-bg, rgba(255, 255, 255, 0.72));
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.quest-loading__title {
+  max-width: 14ch;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.quest-loading__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.quest-loading__dots span {
+  width: 0.78rem;
+  height: 0.78rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(242, 211, 136, 0.95), rgba(167, 210, 203, 0.92));
+  box-shadow: 0 10px 18px rgba(89, 122, 116, 0.14);
+  animation: quest-loading-bounce 0.9s ease-in-out infinite;
+}
+
+.quest-loading__dots span:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.quest-loading__dots span:nth-child(3) {
+  animation-delay: 0.28s;
+}
+
 .quest-data-grid {
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-}
-
-.quest-story__intro {
-  display: grid;
-  gap: 1rem;
-}
-
-.quest-story__lead-card {
-  display: grid;
-  gap: 0.8rem;
-  padding: 1.15rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(135, 76, 98, 0.1);
-  background:
-    radial-gradient(circle at top right, rgba(242, 211, 136, 0.18), transparent 40%),
-    rgba(255, 255, 255, 0.75);
-}
-
-.quest-story__lead {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: clamp(1.2rem, 2.7vw, 1.7rem);
-  color: var(--color-primary);
 }
 
 .quest-story__cast {
@@ -963,8 +1181,14 @@ watch(
   gap: 0.75rem;
   padding: 0.8rem 0.9rem;
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(135, 76, 98, 0.1);
-  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--page-card-border, rgba(135, 76, 98, 0.1));
+  background:
+    linear-gradient(
+      180deg,
+      var(--summary-card-secondary-start, rgba(255, 255, 255, 0.76)),
+      var(--summary-card-secondary-end, rgba(247, 251, 250, 0.46))
+    ),
+    var(--summary-card-secondary-base, rgba(255, 255, 255, 0.24));
 }
 
 .quest-story__cast-image {
@@ -1009,25 +1233,41 @@ watch(
   gap: 0.45rem;
 }
 
-.quest-review-card__summary,
-.quest-review-card__solution {
-  display: grid;
-  gap: 0.8rem;
-  min-width: 0;
-  padding: 1rem;
-  border-radius: calc(var(--radius-lg) - 8px);
-  border: 1px solid rgba(135, 76, 98, 0.12);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 249, 236, 0.58)),
-    rgba(255, 255, 255, 0.54);
+.quest-review-note {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-heading);
+  font-size: clamp(1.02rem, 2.1vw, 1.2rem);
+  color: var(--color-primary);
+}
+
+.quest-page__quiz-block {
+  width: 100%;
+}
+
+.quest-page--with-read-fab {
+  /* Reserve space so bottom actions / quiz rows stay above the fixed Read FAB */
+  padding-bottom: max(5.75rem, calc(env(safe-area-inset-bottom) + 4.25rem));
+}
+
+@media (min-width: 640px) {
+  .quest-page--with-read-fab .pill-row {
+    padding-inline-end: min(5.25rem, 18vw);
+  }
 }
 
 .discussion-placeholder {
   min-height: 140px;
   padding: 1rem;
   border-radius: var(--radius-lg);
-  border: 1px dashed rgba(135, 76, 98, 0.24);
-  background: rgba(255, 255, 255, 0.5);
+  border: 1px dashed color-mix(in srgb, var(--page-card-border, rgba(135, 76, 98, 0.24)) 85%, transparent);
+  background:
+    linear-gradient(
+      180deg,
+      var(--summary-card-start, rgba(255, 255, 255, 0.58)),
+      var(--summary-card-end, rgba(247, 251, 250, 0.38))
+    ),
+    var(--summary-card-base, rgba(255, 255, 255, 0.18));
   color: var(--color-text-soft);
 }
 
@@ -1052,6 +1292,20 @@ watch(
 .badge-stack-leave-to {
   opacity: 0;
   transform: translateY(-8px) scale(0.98);
+}
+
+@keyframes quest-loading-bounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.64;
+  }
+
+  40% {
+    transform: translateY(-8px);
+    opacity: 1;
+  }
 }
 
 @media (max-width: 760px) {

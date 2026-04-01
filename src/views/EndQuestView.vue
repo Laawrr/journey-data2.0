@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import ProgressBar from '@/components/ProgressBar.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import QuestFloatingNarration from '@/components/quest/QuestFloatingNarration.vue'
-import QuestTutorialPanel from '@/components/quest/QuestTutorialPanel.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
 import BadgePopup from '@/components/quest-feedback/BadgePopup.vue'
 import CelebrationBurst from '@/components/quest-feedback/CelebrationBurst.vue'
@@ -13,7 +12,6 @@ import QuestResultModal from '@/components/quest-feedback/QuestResultModal.vue'
 import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionOverlay.vue'
 import { useQuestFeedback } from '@/composables/useQuestFeedback'
 import { STORY_ASSETS } from '@/data/storyArtwork'
-import { getQuestTutorial } from '@/data/questSupport'
 import {
   getJourneyCompletionBanner,
   getQuestEntryScene,
@@ -29,6 +27,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 const progressStore = useProgressStore()
 const endQuestPageRef = ref(null)
+const narrationPanelOpen = ref(false)
 const isFinishing = ref(false)
 const {
   transitionScene,
@@ -66,7 +65,6 @@ const mainQuestRangeLabel = computed(() => `Quest 1 to Quest ${MAIN_QUESTS[MAIN_
 const gradedQuestLabel = computed(() =>
   GRADED_QUESTS.map((quest) => `Quest ${quest.order}`).join(', ')
 )
-const endQuestTutorial = computed(() => getQuestTutorial('end-quest'))
 
 const endQuestMessage = computed(() =>
   progressStore.hasPassedJourney
@@ -163,8 +161,6 @@ async function finishJourney() {
     </section>
 
     <section class="page-card section-card stack-lg animate-fade-up" style="--delay: 0.1s">
-      <QuestTutorialPanel :tutorial="endQuestTutorial" />
-
       <div class="stack-sm">
         <h2 class="heading-md">Final Score / Progress Summary</h2>
         <p class="text-soft">
@@ -296,7 +292,7 @@ async function finishJourney() {
       @secondary="closeResultModal"
     />
 
-    <QuestFloatingNarration :content-ref="endQuestPageRef" page-title="END QUEST" />
+    <QuestFloatingNarration v-model:panel-open="narrationPanelOpen" :content-ref="endQuestPageRef" page-title="END QUEST" />
   </section>
 </template>
 

@@ -22,7 +22,11 @@ const props = defineProps({
   },
   submitLabel: {
     type: String,
-    default: 'Submit Answers'
+    default: 'Check My Work'
+  },
+  reviewMode: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -35,13 +39,13 @@ const resultDescription = computed(() => {
 
   if (props.task?.mode === 'assessment' && typeof props.result.passScore === 'number') {
     return props.result.passed
-      ? `You reached the ${props.result.passScore}% mastery mark.`
-      : 'You have not reached the mastery mark yet. Review the corrections below before trying again.'
+      ? `You reached the ${props.result.passScore}% pass mark.`
+      : 'You have not reached the pass mark yet. Read the notes and try again.'
   }
 
   return props.result.passed
-    ? 'The required sheet-based checks were completed successfully.'
-    : 'Some required checks were not satisfied yet. Review the feedback and try again.'
+    ? 'You cleared this chapter task.'
+    : 'Some steps still need a fix. Read the notes and try again.'
 })
 
 const showResultSummary = computed(() => {
@@ -60,27 +64,43 @@ function updateField(questionKey, value) {
 }
 
 function getQuestionResult(key) {
+  if (props.reviewMode) {
+    return null
+  }
+
   return props.result?.questionResults?.[key] || null
+}
+
+function onFormSubmit() {
+  if (props.reviewMode) {
+    return
+  }
+
+  emit('submit')
 }
 </script>
 
 <template>
-  <form class="assessment-form stack-lg" @submit.prevent="emit('submit')">
+  <form class="assessment-form stack-lg" @submit.prevent="onFormSubmit">
     <div v-if="task.introLines?.length" class="assessment-form__intro">
-      <span class="eyebrow">{{ task.introEyebrow || 'Quest Activity' }}</span>
+      <span v-if="!reviewMode" class="eyebrow">{{ task.introEyebrow || 'Story Task' }}</span>
       <p v-for="line in task.introLines" :key="line" class="assessment-form__intro-line">
         {{ line }}
       </p>
     </div>
 
     <div class="assessment-form__sections">
-      <section v-for="section in task.sections" :key="section.id" class="assessment-section">
+      <section v-for="(section, index) in task.sections" :key="section.id" class="assessment-section">
         <div class="assessment-section__header">
           <div class="stack-sm">
+            <p class="assessment-section__eyebrow">Part {{ index + 1 }}</p>
             <h4 class="heading-sm">{{ section.title }}</h4>
             <p v-if="section.promptText" class="text-soft">{{ section.promptText }}</p>
           </div>
-          <span v-if="result && result.sectionResults?.length" class="assessment-section__score">
+          <span
+            v-if="!reviewMode && result && result.sectionResults?.length"
+            class="assessment-section__score"
+          >
             {{ result.sectionResults?.find((item) => item.id === section.id)?.correctCount || 0 }}/{{
               result.sectionResults?.find((item) => item.id === section.id)?.totalQuestions || 0
             }}
@@ -94,6 +114,7 @@ function getQuestionResult(key) {
             :question="question"
             :model-value="modelValue[question.key] || ''"
             :disabled="disabled"
+            :review-mode="reviewMode"
             :result="getQuestionResult(question.key)"
             @update:model-value="updateField(question.key, $event)"
           />
@@ -101,13 +122,13 @@ function getQuestionResult(key) {
       </section>
     </div>
 
-    <button class="button button-primary" type="submit" :disabled="disabled">
+    <button v-if="!reviewMode" class="button button-primary" type="submit" :disabled="disabled">
       {{ submitLabel }}
     </button>
 
     <SummaryCard
       v-if="showResultSummary"
-      title="Quest Results"
+      title="Chapter Check"
       :description="resultDescription"
       tone="accent"
     >
@@ -117,12 +138,12 @@ function getQuestionResult(key) {
           <p>{{ result.scorePercent }}%</p>
         </article>
         <article class="assessment-result__stat">
-          <strong>Correct Answers</strong>
+          <strong>Right</strong>
           <p>{{ result.correctCount }}/{{ result.totalQuestions }}</p>
         </article>
         <article class="assessment-result__stat">
           <strong>Status</strong>
-          <p>{{ result.passed ? 'Passed' : 'Not Yet Passed' }}</p>
+          <p>{{ result.passed ? 'Cleared' : 'Keep Going' }}</p>
         </article>
       </div>
     </SummaryCard>
@@ -135,10 +156,10 @@ function getQuestionResult(key) {
   gap: 0.7rem;
   padding: 1.1rem 1.15rem;
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(135, 76, 98, 0.1);
+  border: 1px solid var(--assessment-card-border, rgba(135, 76, 98, 0.1));
   background:
-    radial-gradient(circle at top right, rgba(242, 211, 136, 0.22), transparent 42%),
-    rgba(255, 255, 255, 0.76);
+    radial-gradient(circle at top right, var(--assessment-intro-glow, rgba(242, 211, 136, 0.22)), transparent 42%),
+    var(--assessment-intro-bg, rgba(255, 255, 255, 0.76));
 }
 
 .assessment-form__intro-line {
@@ -159,10 +180,14 @@ function getQuestionResult(key) {
   gap: 1rem;
   padding: 1rem;
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(135, 76, 98, 0.1);
+  border: 1px solid var(--assessment-card-border, rgba(135, 76, 98, 0.1));
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(247, 251, 250, 0.7)),
-    rgba(255, 255, 255, 0.54);
+    linear-gradient(
+      180deg,
+      var(--assessment-card-top, rgba(255, 255, 255, 0.82)),
+      var(--assessment-card-bottom, rgba(247, 251, 250, 0.7))
+    ),
+    var(--assessment-card-base, rgba(255, 255, 255, 0.54));
 }
 
 .assessment-section__header {
@@ -170,6 +195,15 @@ function getQuestionResult(key) {
   gap: 1rem;
   justify-content: space-between;
   align-items: flex-start;
+}
+
+.assessment-section__eyebrow {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .assessment-section__score {

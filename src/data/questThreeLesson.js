@@ -26,15 +26,25 @@ export const QUEST_THREE_SCENES = [
       denominator: 'Number of Values'
     },
     example: {
-      title: 'Example',
-      data: '70, 75, 80, 85, 90',
-      label: 'Solution',
-      expression: {
-        label: 'Mean',
-        numerator: '70 + 75 + 80 + 85 + 90',
-        denominator: '5'
-      },
-      result: '80'
+      title: 'Worked Example',
+      prompt: 'Find the Mean of 70, 75, 80, 85, 90',
+      steps: [
+        {
+          title: 'Step 1: Write the formula'
+        },
+        {
+          title: 'Step 2: Add all the values',
+          lines: ['70 + 75 + 80 + 85 + 90']
+        },
+        {
+          title: 'Step 3: Count the number of values',
+          lines: ['There are 5 numbers']
+        },
+        {
+          title: 'Step 4: Write as a fraction and solve',
+          lines: ['Mean = (70 + 75 + 80 + 85 + 90) / 5 = 400 / 5 = 80']
+        }
+      ]
     },
     takeawayTitle: 'Lesson',
     takeawayLines: [
@@ -76,10 +86,33 @@ export const QUEST_THREE_SCENES = [
       'For an even number of values: it is the average of the two middle numbers.'
     ],
     example: {
-      title: 'Example',
-      data: '10, 12, 14, 16, 100',
-      label: 'Median',
-      result: '14'
+      title: 'Worked Example',
+      prompt: 'Find the median of 10, 14, 16, 12, 100',
+      steps: [
+        {
+          title: 'Step 1: Arrange the numbers in order',
+          lines: ['10, 12, 14, 16, 100']
+        },
+        {
+          title: 'Step 2: Count how many numbers there are',
+          lines: ['There are 5 numbers']
+        },
+        {
+          title: 'Step 3: Find the middle number',
+          lines: [
+            'Since there are 5 numbers (odd), the median is the middle number',
+            '1st → 10',
+            '2nd → 12',
+            '3rd → 14 (middle)',
+            '4th → 16',
+            '5th → 100'
+          ]
+        },
+        {
+          title: 'Step 4: Identify the median',
+          lines: ['Final Answer: 14']
+        }
+      ]
     },
     takeawayTitle: 'The Median Whispers',
     takeawayLines: [
@@ -120,9 +153,26 @@ export const QUEST_THREE_SCENES = [
       'A dataset may have one mode, several modes, or none at all.'
     ],
     example: {
-      title: 'Example',
-      dataRows: ['5, 7, 7, 8, 10  -> Mode: 7', '2, 3, 3, 4, 5, 5, 5, 6  -> Mode: 5'],
-      label: 'Patterns'
+      title: 'Worked Example',
+      prompt: 'Find the Mode of 5, 7, 7, 8, 10',
+      steps: [
+        {
+          title: 'Step 1: Arrange the numbers in order',
+          lines: ['5, 7, 7, 8, 10']
+        },
+        {
+          title: 'Step 2: Count how many times each number appears',
+          lines: ['5 → 1 time', '7 → 2 times', '8 → 1 time', '10 → 1 time']
+        },
+        {
+          title: 'Step 3: Identify the number that appears most often',
+          lines: ['The number 7 appears the most (2 times)']
+        },
+        {
+          title: 'Step 4: Write the answer',
+          lines: ['Mode: 7']
+        }
+      ]
     },
     takeawayTitle: 'Closing Echo',
     takeawayLines: [

@@ -1,8 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import QuestLabelCapsule from '@/components/QuestLabelCapsule.vue'
 import QuestFloatingNarration from '@/components/quest/QuestFloatingNarration.vue'
-import QuestSolutionPanel from '@/components/quest/QuestSolutionPanel.vue'
 import QuestThreeMeanLab from '@/components/quest/QuestThreeMeanLab.vue'
 import QuestThreeMedianLab from '@/components/quest/QuestThreeMedianLab.vue'
 import QuestThreeModeLab from '@/components/quest/QuestThreeModeLab.vue'
@@ -55,19 +54,19 @@ const props = defineProps({
   nextQuestLabel: {
     type: String,
     default: ''
-  },
-  tutorial: {
-    type: Object,
-    default: null
-  },
-  solution: {
-    type: Object,
-    default: null
   }
 })
 
 const emit = defineEmits(['advance', 'back', 'finish', 'dashboard', 'continue'])
 const questThreePageRef = ref(null)
+const narrationPanelOpen = ref(false)
+
+watch(
+  () => props.currentScene,
+  () => {
+    narrationPanelOpen.value = false
+  }
+)
 
 const isFinalScene = computed(() => props.currentScene === props.totalScenes)
 const showMeanLab = computed(() => props.scene?.interactive?.type === 'mean-lab')
@@ -91,7 +90,7 @@ const primaryLabel = computed(() => {
   }
 
   if (props.isCompleted) {
-    return props.nextQuestLabel ? `Continue to ${props.nextQuestLabel}` : 'Return to Dashboard'
+    return props.nextQuestLabel ? `Continue to ${props.nextQuestLabel}` : 'Back to Quest Map'
   }
 
   return 'Finish'
@@ -104,10 +103,24 @@ const primaryAction = computed(() => {
 
   return props.isCompleted ? 'continue' : 'finish'
 })
+
+function isWorkedExampleHighlight(line = '') {
+  const normalizedLine = String(line || '').trim()
+  return ['Mean =', 'Final Answer:', 'Mode:'].some((prefix) => normalizedLine.startsWith(prefix))
+}
+
+function isWorkedExampleMath(line = '') {
+  const normalizedLine = String(line || '').trim()
+  return /\d/.test(normalizedLine) && /[=+\-/]/.test(normalizedLine)
+}
 </script>
 
 <template>
-  <section ref="questThreePageRef" class="page-grid quest-three-page" :class="`quest-three-page--${scene.tone || 'mean'}`">
+  <section
+    ref="questThreePageRef"
+    class="page-grid quest-three-page quest-three-page--with-read-fab"
+    :class="`quest-three-page--${scene.tone || 'mean'}`"
+  >
     <section class="page-card section-card split-layout quest-three__hero animate-fade-up" style="--delay: 0.02s">
       <div class="quest-three__hero-copy">
         <div class="quest-three__hero-topline">
@@ -179,9 +192,31 @@ const primaryAction = computed(() => {
               </article>
 
               <article class="quest-three__surface quest-three__surface--accent">
-                <p class="quest-three__surface-label">{{ scene.example.title }}</p>
+                <div class="quest-three__example-head">
+                  <p class="quest-three__surface-label">{{ scene.example.title }}</p>
+                  <span class="quest-three__example-chip">Quest Example</span>
+                </div>
 
-                <p v-if="scene.example.data" class="quest-three__example-data">{{ scene.example.data }}</p>
+                <p v-if="scene.example.prompt" class="quest-three__example-prompt">{{ scene.example.prompt }}</p>
+
+                <div v-if="scene.example.steps?.length" class="quest-three__example-steps">
+                  <article v-for="step in scene.example.steps" :key="step.title" class="quest-three__example-step">
+                    <p class="quest-three__example-step-title">{{ step.title }}</p>
+                    <p
+                      v-for="line in step.lines || []"
+                      :key="`${step.title}-${line}`"
+                      class="quest-three__example-step-line"
+                      :class="{
+                        'quest-three__example-step-line--math': isWorkedExampleMath(line),
+                        'quest-three__example-step-line--answer': isWorkedExampleHighlight(line)
+                      }"
+                    >
+                      {{ line }}
+                    </p>
+                  </article>
+                </div>
+
+                <p v-else-if="scene.example.data" class="quest-three__example-data">{{ scene.example.data }}</p>
 
                 <div v-if="scene.example.expression" class="quest-three__example-surface">
                   <span class="quest-three__example-label">{{ scene.example.label }}</span>
@@ -231,17 +266,16 @@ const primaryAction = computed(() => {
             </div>
           </section>
 
-          <section v-if="isCompleted && isFinalScene && solution" class="quest-three__section quest-three__section--review">
-            <QuestSolutionPanel :solution="solution" />
-          </section>
         </div>
       </div>
     </section>
 
+    <QuestFloatingNarration v-model:panel-open="narrationPanelOpen" :content-ref="questThreePageRef" :page-title="scene.title" />
+
     <section class="page-card section-card quest-three__footer animate-fade-up" style="--delay: 0.14s">
       <div class="quest-three__footer-shell">
         <button class="button button-ghost quest-three__dashboard-button" type="button" @click="emit('dashboard')">
-          Return to Dashboard
+          Back to Quest Map
         </button>
 
         <div class="quest-three__nav-actions" :class="{ 'quest-three__nav-actions--single': !canGoBack }">
@@ -267,8 +301,6 @@ const primaryAction = computed(() => {
         </div>
       </div>
     </section>
-
-    <QuestFloatingNarration :content-ref="questThreePageRef" :page-title="scene.title" />
   </section>
 </template>
 
@@ -278,6 +310,10 @@ const primaryAction = computed(() => {
   --quest-three-accent-soft: rgba(255, 248, 229, 0.88);
   --quest-three-accent-line: rgba(242, 211, 136, 0.5);
   gap: 1.5rem;
+}
+
+.quest-three-page--with-read-fab {
+  padding-bottom: max(5.75rem, calc(env(safe-area-inset-bottom) + 4.25rem));
 }
 
 .quest-three-page--median {
@@ -502,9 +538,33 @@ const primaryAction = computed(() => {
   gap: 0.8rem;
 }
 
+.quest-three__example-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.quest-three__example-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.9rem;
+  padding: 0.32rem 0.78rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(135, 76, 98, 0.08);
+  color: var(--color-primary);
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .quest-three__dialogue-line,
 .quest-three__example-data,
 .quest-three__example-row,
+.quest-three__example-prompt,
 .quest-three__result-line,
 .quest-three__takeaway-line {
   margin: 0;
@@ -522,6 +582,72 @@ const primaryAction = computed(() => {
 .quest-three__dialogue-line:not(.quest-three__dialogue-line--lead) {
   padding-left: 1rem;
   border-left: 3px solid var(--quest-three-accent-line);
+}
+
+.quest-three__example-prompt {
+  color: var(--color-primary);
+  font-family: var(--font-heading);
+  font-size: clamp(1.12rem, 2vw, 1.35rem);
+  line-height: 1.45;
+}
+
+.quest-three__example-steps {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.quest-three__example-step {
+  position: relative;
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.95rem 1rem 0.95rem 1.15rem;
+  border-radius: 20px;
+  border: 1px solid rgba(135, 76, 98, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(248, 252, 250, 0.84)),
+    rgba(255, 255, 255, 0.82);
+  box-shadow: 0 12px 22px rgba(89, 122, 116, 0.07);
+}
+
+.quest-three__example-step::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  border-radius: 20px 0 0 20px;
+  background: linear-gradient(180deg, var(--quest-three-accent-line), rgba(167, 210, 203, 0.72));
+}
+
+.quest-three__example-step-title,
+.quest-three__example-step-line {
+  margin: 0;
+}
+
+.quest-three__example-step-title {
+  color: var(--color-primary);
+  font-weight: 900;
+}
+
+.quest-three__example-step-line {
+  color: var(--color-text);
+}
+
+.quest-three__example-step-line--math,
+.quest-three__example-step-line--answer {
+  padding: 0.72rem 0.82rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.quest-three__example-step-line--math {
+  font-family: var(--font-heading);
+  font-size: clamp(1rem, 1.9vw, 1.12rem);
+}
+
+.quest-three__example-step-line--answer {
+  color: var(--color-primary);
+  font-weight: 900;
+  box-shadow: inset 0 0 0 1px rgba(135, 76, 98, 0.08);
 }
 
 .quest-three__example-data,
@@ -663,10 +789,6 @@ const primaryAction = computed(() => {
   border-left: 4px solid var(--quest-three-accent-line);
 }
 
-.quest-three__section--review :deep(.quest-solution) {
-  gap: 1rem;
-}
-
 .quest-three__footer {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(247, 251, 250, 0.84)),
@@ -752,6 +874,10 @@ const primaryAction = computed(() => {
 
   .quest-three__formula {
     justify-content: flex-start;
+  }
+
+  .quest-three__example-head {
+    align-items: flex-start;
   }
 }
 </style>

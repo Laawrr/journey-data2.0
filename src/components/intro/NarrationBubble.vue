@@ -97,15 +97,35 @@ const showSpeakerLabel = computed(() => !/^narrator$/i.test(String(props.speaker
   align-items: start;
 }
 
+.narration-bubble--left .narration-bubble__body {
+  text-align: left;
+}
+
 .narration-bubble--right {
+  grid-template-columns: minmax(0, 1fr) auto;
   direction: rtl;
+}
+
+.narration-bubble--right .narration-bubble__avatar {
+  direction: ltr;
 }
 
 .narration-bubble--right .narration-bubble__body,
 .narration-bubble--right .narration-bubble__header,
 .narration-bubble--right .narration-bubble__text {
   direction: ltr;
-  text-align: left;
+  text-align: right;
+}
+
+.narration-bubble--center {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+}
+
+.narration-bubble--center .narration-bubble__body {
+  text-align: center;
+  max-width: 40rem;
 }
 
 .narration-bubble__avatar {
@@ -216,8 +236,25 @@ const showSpeakerLabel = computed(() => !/^narrator$/i.test(String(props.speaker
 }
 
 @media (max-width: 640px) {
-  .narration-bubble {
+  .narration-bubble--left,
+  .narration-bubble--right {
     grid-template-columns: 1fr;
+    direction: ltr;
+    justify-items: start;
+  }
+
+  .narration-bubble--right {
+    justify-items: end;
+  }
+
+  .narration-bubble--right .narration-bubble__body,
+  .narration-bubble--right .narration-bubble__header,
+  .narration-bubble--right .narration-bubble__text {
+    text-align: right;
+  }
+
+  .narration-bubble--center {
+    justify-items: center;
   }
 
   .narration-bubble__avatar {

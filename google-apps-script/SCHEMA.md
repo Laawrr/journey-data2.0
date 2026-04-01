@@ -124,6 +124,7 @@ Notes:
 - structured rules can also use a dataset condition such as `{"type":"dataset_condition","rule":"mean_gt_median","minCount":3}`
 - use `inputMode = math` or `answerFormat = math_expression` to enable math-style input fields in the frontend
 - open-ended rows may leave `correctAnswer` blank when the response is completion-only rather than auto-graded
+- `activityType` may include pipe-delimited modifiers such as `essay`, `graded`, `gate`, `optional`, or `practice`
 - the frontend does not fall back to hardcoded question banks when this sheet is missing or incomplete
 
 ## `ActivityLogs`

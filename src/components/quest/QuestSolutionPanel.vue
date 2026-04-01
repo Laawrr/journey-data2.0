@@ -10,8 +10,8 @@ defineProps({
 <template>
   <article class="quest-solution">
     <div class="quest-solution__intro">
-      <span class="eyebrow">{{ solution?.eyebrow || 'Solution' }}</span>
-      <h3 class="heading-sm">{{ solution?.title || 'Solution guide' }}</h3>
+      <span class="eyebrow">{{ solution?.eyebrow || 'Quick Guide' }}</span>
+      <h3 class="heading-sm">{{ solution?.title || 'Look Back' }}</h3>
       <p v-if="solution?.description" class="text-soft">{{ solution.description }}</p>
     </div>
 

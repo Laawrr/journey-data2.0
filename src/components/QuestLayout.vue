@@ -27,11 +27,14 @@ defineProps({
   <section class="page-grid quest-layout">
     <section class="page-card section-card split-layout quest-layout__hero animate-fade-up" style="--delay: 0.02s">
       <div class="quest-layout__hero-copy">
-        <QuestLabelCapsule :label="`Quest ${quest.order}`" />
+        <div class="quest-layout__hero-topline">
+          <QuestLabelCapsule :label="`Quest ${quest.order}`" />
+          <span class="quest-layout__chapter-pill">{{ quest.chapterTag || 'Story Module' }}</span>
+        </div>
         <div class="stack-sm">
           <h1 class="heading-lg quest-layout__title">{{ quest.pageTitle || quest.title }}</h1>
-          <p class="quest-layout__subtitle">{{ quest.subtitle }}</p>
-          <p class="quest-layout__description">{{ quest.description }}</p>
+          <p v-if="quest.subtitle" class="quest-layout__subtitle">{{ quest.subtitle }}</p>
+          <p v-if="quest.description" class="quest-layout__description">{{ quest.description }}</p>
         </div>
         <QuestMetaBadges :status="status" :attempts="attempts" :progress-value="progressValue" />
       </div>
@@ -54,18 +57,34 @@ defineProps({
             :alt="item.alt || ''"
           />
         </div>
-        <SummaryCard title="Instruction" :description="quest.instruction" />
+        <SummaryCard
+          v-if="quest.showGuideCard !== false && (quest.guideTitle || quest.instruction || quest.flowSteps?.length)"
+          :title="quest.guideTitle"
+          :description="quest.instruction"
+        >
+          <ol v-if="quest.flowSteps?.length" class="quest-layout__flow">
+            <li v-for="step in quest.flowSteps" :key="step">{{ step }}</li>
+          </ol>
+        </SummaryCard>
       </div>
     </section>
 
     <section class="page-card section-card stack-lg quest-layout__panel animate-fade-up" style="--delay: 0.08s">
-      <SummaryCard eyebrow="Story / Dialogue" :title="quest.storyLead" :description="quest.instruction">
+      <SummaryCard
+        :eyebrow="quest.storyEyebrow || ''"
+        :title="quest.storyLead"
+        :description="quest.storyHint || ''"
+      >
         <slot name="story" />
       </SummaryCard>
     </section>
 
     <section class="page-card section-card stack-lg quest-layout__panel animate-fade-up" style="--delay: 0.14s">
-      <SummaryCard eyebrow="Data / Scenario" title="Read the information carefully">
+      <SummaryCard
+        :eyebrow="quest.dataEyebrow || ''"
+        :title="quest.dataTitle || ''"
+        :description="quest.dataHint || ''"
+      >
         <slot name="data" />
       </SummaryCard>
     </section>
@@ -74,7 +93,11 @@ defineProps({
       class="page-card section-card stack-lg quest-layout__panel quest-layout__panel--task animate-fade-up"
       style="--delay: 0.2s"
     >
-      <SummaryCard eyebrow="Task / Quiz" :title="quest.task.title" :description="quest.task.prompt">
+      <SummaryCard
+        :eyebrow="quest.taskEyebrow || ''"
+        :title="quest.task.title"
+        :description="quest.task.prompt"
+      >
         <slot name="task" />
       </SummaryCard>
     </section>
@@ -82,15 +105,57 @@ defineProps({
 </template>
 
 <style scoped>
+.quest-layout {
+  position: relative;
+  isolation: isolate;
+}
+
+.quest-layout::before,
+.quest-layout::after {
+  content: '';
+  position: absolute;
+  inset: auto;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: 50%;
+  filter: blur(12px);
+  opacity: 0.9;
+}
+
+.quest-layout::before {
+  top: 0.4rem;
+  left: -1.25rem;
+  width: min(22vw, 220px);
+  height: min(22vw, 220px);
+  background: radial-gradient(circle, var(--quest-page-glow-a, rgba(242, 211, 136, 0.22)), transparent 70%);
+}
+
+.quest-layout::after {
+  right: -0.8rem;
+  top: 28%;
+  width: min(20vw, 200px);
+  height: min(20vw, 200px);
+  background: radial-gradient(circle, var(--quest-page-glow-b, rgba(167, 210, 203, 0.22)), transparent 70%);
+}
+
+.quest-layout > * {
+  position: relative;
+  z-index: 1;
+}
+
 .quest-layout__hero {
   position: relative;
   overflow: hidden;
   align-items: stretch;
   background:
-    radial-gradient(circle at top right, rgba(242, 211, 136, 0.22), transparent 26%),
-    radial-gradient(circle at bottom left, rgba(167, 210, 203, 0.18), transparent 34%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(247, 251, 250, 0.86)),
-    rgba(255, 255, 255, 0.72);
+    radial-gradient(circle at top right, var(--quest-hero-glow-a, rgba(242, 211, 136, 0.22)), transparent 26%),
+    radial-gradient(circle at bottom left, var(--quest-hero-glow-b, rgba(167, 210, 203, 0.18)), transparent 34%),
+    linear-gradient(
+      180deg,
+      var(--quest-hero-top, rgba(255, 255, 255, 0.92)),
+      var(--quest-hero-bottom, rgba(247, 251, 250, 0.86))
+    ),
+    var(--quest-hero-base, rgba(255, 255, 255, 0.72));
 }
 
 .quest-layout__hero::after {
@@ -100,7 +165,7 @@ defineProps({
   width: 170px;
   height: 170px;
   border-radius: 50%;
-  background: rgba(242, 211, 136, 0.18);
+  background: var(--quest-hero-bubble, rgba(242, 211, 136, 0.18));
 }
 
 .quest-layout__hero-copy,
@@ -115,6 +180,28 @@ defineProps({
   flex-direction: column;
   justify-content: space-between;
   gap: 1.35rem;
+}
+
+.quest-layout__hero-topline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  align-items: center;
+}
+
+.quest-layout__chapter-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.34rem 0.82rem;
+  border-radius: 999px;
+  border: 1px solid var(--quest-chip-border, rgba(135, 76, 98, 0.1));
+  background: var(--quest-chip-bg, rgba(255, 255, 255, 0.7));
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .quest-layout__hero-side {
@@ -160,10 +247,15 @@ defineProps({
   min-height: 260px;
   overflow: hidden;
   border-radius: clamp(24px, 3vw, 30px);
-  border: 1px solid rgba(135, 76, 98, 0.08);
+  border: 1px solid var(--quest-art-border, rgba(135, 76, 98, 0.08));
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(247, 251, 250, 0.76)),
-    rgba(255, 255, 255, 0.56);
+    radial-gradient(circle at top right, var(--quest-art-glow, rgba(242, 211, 136, 0.14)), transparent 36%),
+    linear-gradient(
+      180deg,
+      var(--quest-art-top, rgba(255, 255, 255, 0.94)),
+      var(--quest-art-bottom, rgba(247, 251, 250, 0.76))
+    ),
+    var(--quest-art-base, rgba(255, 255, 255, 0.56));
   box-shadow: 0 18px 34px rgba(89, 122, 116, 0.1);
 }
 
@@ -272,6 +364,13 @@ defineProps({
 .quest-layout__panel {
   position: relative;
   overflow: hidden;
+  background:
+    linear-gradient(
+      180deg,
+      var(--quest-panel-top, rgba(255, 255, 255, 0.7)),
+      var(--quest-panel-bottom, rgba(247, 251, 250, 0.58))
+    ),
+    var(--quest-panel-base, rgba(255, 255, 255, 0.46));
 }
 
 .quest-layout__panel::before {
@@ -282,13 +381,49 @@ defineProps({
   right: 1.5rem;
   height: 3px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(167, 210, 203, 0.18), rgba(135, 76, 98, 0.32), rgba(242, 211, 136, 0.2));
+  background: linear-gradient(
+    90deg,
+    var(--quest-panel-line-start, rgba(167, 210, 203, 0.18)),
+    var(--quest-panel-line-mid, rgba(135, 76, 98, 0.32)),
+    var(--quest-panel-line-end, rgba(242, 211, 136, 0.2))
+  );
+}
+
+.quest-layout__panel::after {
+  content: '';
+  position: absolute;
+  right: -28px;
+  bottom: -36px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--quest-panel-orb, rgba(255, 255, 255, 0.32)), transparent 72%);
+  pointer-events: none;
 }
 
 .quest-layout__panel--task {
   background:
-    radial-gradient(circle at top right, rgba(242, 211, 136, 0.14), transparent 28%),
-    rgba(247, 251, 250, 0.92);
+    radial-gradient(circle at top right, var(--quest-task-glow, rgba(242, 211, 136, 0.14)), transparent 28%),
+    linear-gradient(
+      180deg,
+      var(--quest-task-top, rgba(247, 251, 250, 0.92)),
+      var(--quest-task-bottom, rgba(255, 255, 255, 0.74))
+    ),
+    var(--quest-task-base, rgba(247, 251, 250, 0.82));
+}
+
+.quest-layout__flow {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.55rem;
+  color: var(--color-text);
+  line-height: 1.65;
+}
+
+.quest-layout__flow li::marker {
+  color: var(--quest-flow-marker, var(--color-primary));
+  font-weight: 900;
 }
 
 @media (max-width: 640px) {

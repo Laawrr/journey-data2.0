@@ -95,6 +95,9 @@ onBeforeUnmount(() => {
         </Transition>
       </RouterView>
     </main>
+
+    <!-- Quest Read FAB + narration controls panel teleport here (sibling of main, outside route Transition). Do not use aria-hidden/pointer-events:none on this wrapper — they can block clicks. -->
+    <div id="teleport-target-quest-read-root" class="teleport-read-fab-root" />
   </div>
 </template>
 
