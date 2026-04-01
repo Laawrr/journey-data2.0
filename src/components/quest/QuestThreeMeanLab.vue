@@ -38,6 +38,9 @@ const plottedPoints = computed(() =>
 )
 const meanMarkerX = computed(() => valueToX(meanValue.value))
 const labTitle = computed(() => props.interactive?.title || 'Interactive Mean Lab')
+const showLabEyebrow = computed(
+  () => String(labTitle.value || '').trim().toLowerCase() !== 'interactive mean lab'
+)
 const labDescription = computed(
   () =>
     props.interactive?.description ||
@@ -114,7 +117,7 @@ function resetPoints() {
   <section class="mean-lab" aria-labelledby="mean-lab-title" data-narration-ignore="true">
     <div class="mean-lab__header">
       <div>
-        <p class="mean-lab__eyebrow">Interactive Mean Lab</p>
+        <p v-if="showLabEyebrow" class="mean-lab__eyebrow">Interactive Mean Lab</p>
         <h3 id="mean-lab-title" class="heading-sm">{{ labTitle }}</h3>
         <p class="text-soft">
           {{ labDescription }}
@@ -177,9 +180,16 @@ function resetPoints() {
           {{ value }}
         </span>
       </div>
-      <p class="mean-lab__formula">
-        Mean = {{ sumValue }} / {{ pointLabels.length }} = <strong>{{ roundedMean }}</strong>
-      </p>
+      <div class="mean-lab__formula" role="math">
+        <span class="mean-lab__formula-label">Mean</span>
+        <span class="mean-lab__formula-eq">=</span>
+        <span class="mean-lab__fraction" aria-hidden="true">
+          <span class="mean-lab__fraction-top">{{ sumValue }}</span>
+          <span class="mean-lab__fraction-bottom">{{ pointLabels.length }}</span>
+        </span>
+        <span class="mean-lab__formula-eq">=</span>
+        <strong>{{ roundedMean }}</strong>
+      </div>
       <p class="mean-lab__tip">{{ labFocusNote }}</p>
     </div>
   </section>
@@ -330,6 +340,35 @@ function resetPoints() {
   margin: 0;
   line-height: 1.65;
   color: var(--color-text);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.mean-lab__formula-label {
+  color: var(--color-primary);
+  font-family: var(--font-heading);
+  font-size: 1.08rem;
+}
+
+.mean-lab__formula-eq {
+  font-weight: 900;
+}
+
+.mean-lab__fraction {
+  display: inline-grid;
+  min-width: 84px;
+  text-align: center;
+}
+
+.mean-lab__fraction-top,
+.mean-lab__fraction-bottom {
+  padding: 0.2rem 0.35rem;
+}
+
+.mean-lab__fraction-top {
+  border-bottom: 2px solid rgba(135, 76, 98, 0.24);
 }
 
 .mean-lab__tip {

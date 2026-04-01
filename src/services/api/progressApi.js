@@ -57,7 +57,7 @@ function deriveCurrentQuest(progress) {
     return 'end-quest'
   }
 
-  return 'summary'
+  return 'dashboard'
 }
 
 function buildProgressSheetPayload(user, progress) {

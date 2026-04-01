@@ -1,24 +1,11 @@
 <script setup>
 import QuestLabelCapsule from './QuestLabelCapsule.vue'
-import QuestMetaBadges from './QuestMetaBadges.vue'
 import LockedOverlay from './LockedOverlay.vue'
 
 defineProps({
   quest: {
     type: Object,
     required: true
-  },
-  status: {
-    type: String,
-    required: true
-  },
-  progressValue: {
-    type: Number,
-    default: 0
-  },
-  attempts: {
-    type: Number,
-    default: 0
   },
   actionLabel: {
     type: String,
@@ -56,16 +43,6 @@ const emit = defineEmits(['open'])
         <img class="quest-card__image" :src="quest.cardImage" :alt="quest.title" />
       </div>
     </div>
-
-    <QuestMetaBadges
-      class="quest-card__meta"
-      :status="status"
-      :attempts="attempts"
-      :progress-value="progressValue"
-      :tone="quest.type === 'ending' ? 'ending' : 'default'"
-      compact
-    />
-
     <button class="button button-primary quest-card__button" type="button" :disabled="locked" @click="emit('open')">
       {{ actionLabel }}
     </button>
@@ -164,11 +141,8 @@ const emit = defineEmits(['open'])
   color: #fff7fb;
 }
 
-.quest-card__meta {
-  margin-top: auto;
-}
-
 .quest-card__button {
+  margin-top: auto;
   width: 100%;
 }
 </style>

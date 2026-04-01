@@ -1,12 +1,5 @@
 import { onBeforeUnmount, reactive, ref } from 'vue'
 
-let badgeSequence = 0
-
-function nextBadgeId() {
-  badgeSequence += 1
-  return `quest-badge-${badgeSequence}`
-}
-
 export function useQuestFeedback() {
   const transitionScene = reactive({
     visible: false,
@@ -33,17 +26,9 @@ export function useQuestFeedback() {
     tone: 'success'
   })
 
-  const badges = ref([])
-  const celebration = reactive({
-    active: false,
-    variant: 'success',
-    key: 0
-  })
-
   let timers = []
   let transitionTimer = 0
   let bannerTimer = 0
-  let celebrationTimer = 0
 
   function queueTimer(callback, delay) {
     const timerId = window.setTimeout(callback, delay)
@@ -66,7 +51,6 @@ export function useQuestFeedback() {
     timers = []
     transitionTimer = 0
     bannerTimer = 0
-    celebrationTimer = 0
   }
 
   function showTransitionScene(scene, duration = 940) {
@@ -120,44 +104,6 @@ export function useQuestFeedback() {
     activeBanner.open = false
   }
 
-  function showBadge(badge, duration = 4200) {
-    if (!badge) {
-      return ''
-    }
-
-    const item = {
-      id: badge.id || nextBadgeId(),
-      tone: badge.tone || 'default',
-      emblem: badge.emblem || 'BADGE',
-      title: badge.title || 'Badge',
-      description: badge.description || ''
-    }
-
-    badges.value = [...badges.value, item]
-
-    queueTimer(() => {
-      dismissBadge(item.id)
-    }, duration)
-
-    return item.id
-  }
-
-  function dismissBadge(badgeId) {
-    badges.value = badges.value.filter((badge) => badge.id !== badgeId)
-  }
-
-  function triggerCelebration(variant = 'success', duration = 1500) {
-    celebrationTimer = clearTimer(celebrationTimer)
-    celebration.key += 1
-    celebration.variant = variant
-    celebration.active = true
-
-    celebrationTimer = queueTimer(() => {
-      celebration.active = false
-      celebrationTimer = 0
-    }, duration)
-  }
-
   onBeforeUnmount(() => {
     clearQueuedTimers()
   })
@@ -166,16 +112,11 @@ export function useQuestFeedback() {
     transitionScene,
     resultModal,
     activeBanner,
-    badges,
-    celebration,
     showTransitionScene,
     showResultModal,
     closeResultModal,
     showBanner,
     closeBanner,
-    showBadge,
-    dismissBadge,
-    triggerCelebration,
     clearQueuedTimers
   }
 }

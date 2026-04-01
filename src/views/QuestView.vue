@@ -9,8 +9,6 @@ import QuestAssessmentPanel from '@/components/quest/QuestAssessmentPanel.vue'
 import QuestCalculator from '@/components/quest/QuestCalculator.vue'
 import QuestQuizLauncher from '@/components/quest/QuestQuizLauncher.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
-import BadgePopup from '@/components/quest-feedback/BadgePopup.vue'
-import CelebrationBurst from '@/components/quest-feedback/CelebrationBurst.vue'
 import QuestCompleteBanner from '@/components/quest-feedback/QuestCompleteBanner.vue'
 import QuestResultModal from '@/components/quest-feedback/QuestResultModal.vue'
 import QuestTransitionOverlay from '@/components/quest-feedback/QuestTransitionOverlay.vue'
@@ -27,8 +25,7 @@ import {
 import {
   getForwardScene,
   getQuestCompletionBanner,
-  getQuestEntryScene,
-  getQuestMilestoneBadge
+  getQuestEntryScene
 } from '@/data/questMilestones'
 import { getNextQuest, getQuestById, MAIN_QUESTS } from '@/services/questCatalog'
 import {
@@ -63,16 +60,11 @@ const {
   transitionScene,
   resultModal,
   activeBanner,
-  badges,
-  celebration,
   showTransitionScene,
   showResultModal,
   closeResultModal,
   showBanner,
-  closeBanner,
-  showBadge,
-  dismissBadge,
-  triggerCelebration
+  closeBanner
 } = useQuestFeedback()
 
 const quest = computed(() => getQuestById(String(route.params.questId)))
@@ -208,11 +200,13 @@ const quizFormatLabel = computed(() => {
 })
 const quizLauncherSubtitle = computed(() =>
   quest.value?.task?.launcherSubtitle ||
-  (isAssessmentQuest.value ? 'Read the final check. Then answer each step.' : 'Open the task when you are ready.')
+  (isAssessmentQuest.value
+    ? 'Read the final check. Then answer each question.'
+    : 'Open the task when you are ready.')
 )
 const quizLauncherReminder = computed(() =>
   quest.value?.task?.launcherReminder ||
-  (isAssessmentQuest.value ? 'Answer every required step before you submit.' : '')
+  (isAssessmentQuest.value ? 'Answer every required question before you submit.' : '')
 )
 const hasSavedQuizProgress = computed(() => {
   if (!isQuizQuest.value || !submission.value || typeof submission.value !== 'object') {
@@ -364,18 +358,12 @@ function handleQuestSuccess(message) {
   feedback.value = message
   errorMessage.value = ''
 
-  const badge = getQuestMilestoneBadge(quest.value?.id)
   const completionBanner = getQuestCompletionBanner(quest.value, nextQuest.value)
-
-  if (badge) {
-    showBadge(badge)
-  }
 
   if (completionBanner) {
     showBanner(completionBanner, nextQuest.value?.id === 'end-quest' ? 4200 : 3600)
   }
 
-  triggerCelebration(nextQuest.value?.id === 'end-quest' ? 'final' : 'success')
   showResultModal({
     variant: 'success',
     title: quest.value?.task?.mode === 'assessment'
@@ -421,7 +409,7 @@ async function handleSubmit() {
         errorMessage.value = evaluation.message
         showResultModal({
           variant: 'retry',
-          title: 'Finish Every Step',
+          title: 'Finish Every Question',
           message: evaluation.message,
           primaryLabel: 'Back to the Task',
           secondaryLabel: 'Stay on this page'
@@ -471,7 +459,7 @@ async function handleSubmit() {
         variant: 'retry',
         title: 'Keep Going',
         message: evaluation.message,
-        primaryLabel: 'Try This Step Again',
+        primaryLabel: 'Try This Question Again',
         secondaryLabel: 'Stay on this page'
       })
       return
@@ -725,9 +713,7 @@ watch(
       <QuestLayout
         v-else
         :quest="quest"
-        :status="questStatus"
         :progress-value="progressValue"
-        :attempts="questRecord?.attempts || 0"
       >
         <template #story>
           <div class="quest-story stack-md">
@@ -801,7 +787,7 @@ watch(
             />
 
             <div v-else-if="showQuizAssessment" class="stack-md quest-page__quiz-block">
-              <p v-if="isCompleted && isQuizQuest" class="quest-review-note">You already answer the quiz</p>
+              <p v-if="isCompleted && isQuizQuest" class="quest-review-note">You already answered the quiz</p>
               <QuestAssessmentPanel
                 v-model="submission"
                 :task="taskContent"
@@ -880,38 +866,27 @@ watch(
       :tone="transitionScene.tone"
     />
 
-    <QuestCompleteBanner
-      :open="activeBanner.open"
-      :eyebrow="activeBanner.eyebrow"
-      :title="activeBanner.title"
-      :message="activeBanner.message"
-      :tone="activeBanner.tone"
-      @close="closeBanner"
-    />
+    <template v-if="!isQuestLoading">
+      <QuestCompleteBanner
+        :open="activeBanner.open"
+        :eyebrow="activeBanner.eyebrow"
+        :title="activeBanner.title"
+        :message="activeBanner.message"
+        :tone="activeBanner.tone"
+        @close="closeBanner"
+      />
 
-    <CelebrationBurst :key="celebration.key" :active="celebration.active" :variant="celebration.variant" />
-
-    <div class="quest-feedback__badges" aria-live="polite">
-      <TransitionGroup name="badge-stack">
-        <BadgePopup
-          v-for="badge in badges"
-          :key="badge.id"
-          :badge="badge"
-          @close="dismissBadge(badge.id)"
-        />
-      </TransitionGroup>
-    </div>
-
-    <QuestResultModal
-      :open="resultModal.open"
-      :variant="resultModal.variant"
-      :title="resultModal.title"
-      :message="resultModal.message"
-      :primary-label="resultModal.primaryLabel"
-      :secondary-label="resultModal.secondaryLabel"
-      @primary="handleResultPrimary"
-      @secondary="handleResultSecondary"
-    />
+      <QuestResultModal
+        :open="resultModal.open"
+        :variant="resultModal.variant"
+        :title="resultModal.title"
+        :message="resultModal.message"
+        :primary-label="resultModal.primaryLabel"
+        :secondary-label="resultModal.secondaryLabel"
+        @primary="handleResultPrimary"
+        @secondary="handleResultSecondary"
+      />
+    </template>
 
   </section>
 </template>
@@ -1271,29 +1246,6 @@ watch(
   color: var(--color-text-soft);
 }
 
-.quest-feedback__badges {
-  position: fixed;
-  top: 5.8rem;
-  right: 1rem;
-  z-index: 63;
-  width: min(360px, calc(100% - 1.5rem));
-  display: grid;
-  gap: 0.85rem;
-}
-
-.badge-stack-enter-active,
-.badge-stack-leave-active {
-  transition:
-    opacity 220ms ease,
-    transform 220ms ease;
-}
-
-.badge-stack-enter-from,
-.badge-stack-leave-to {
-  opacity: 0;
-  transform: translateY(-8px) scale(0.98);
-}
-
 @keyframes quest-loading-bounce {
   0%,
   80%,
@@ -1309,11 +1261,5 @@ watch(
 }
 
 @media (max-width: 760px) {
-  .quest-feedback__badges {
-    top: 5rem;
-    right: 0.75rem;
-    left: 0.75rem;
-    width: auto;
-  }
 }
 </style>

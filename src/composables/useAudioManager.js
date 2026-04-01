@@ -274,11 +274,6 @@ export function useAudioManager() {
         playTone(783.99, 0.24, { delay: 0.1, volume: 0.022, type: 'triangle', filterFrequency: 2400 })
         playTone(1046.5, 0.32, { delay: 0.2, volume: 0.018, type: 'sine', filterFrequency: 2600 })
         break
-      case 'achievement':
-        playTone(659.25, 0.16, { volume: 0.022, type: 'triangle', filterFrequency: 2200 })
-        playTone(783.99, 0.2, { delay: 0.08, volume: 0.02, type: 'triangle', filterFrequency: 2400 })
-        playTone(987.77, 0.32, { delay: 0.16, volume: 0.018, type: 'sine', filterFrequency: 2600 })
-        break
       default:
         playTone(523.25, 0.18, { volume: 0.018, type: 'sine', filterFrequency: 2000 })
     }

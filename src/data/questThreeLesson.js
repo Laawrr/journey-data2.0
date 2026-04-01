@@ -30,7 +30,15 @@ export const QUEST_THREE_SCENES = [
       prompt: 'Find the Mean of 70, 75, 80, 85, 90',
       steps: [
         {
-          title: 'Step 1: Write the formula'
+          title: 'Step 1: Write the formula',
+          lines: [
+            {
+              type: 'fraction',
+              label: 'Mean',
+              numerator: 'Sum of Values',
+              denominator: 'Number of Values'
+            }
+          ]
         },
         {
           title: 'Step 2: Add all the values',
@@ -42,7 +50,21 @@ export const QUEST_THREE_SCENES = [
         },
         {
           title: 'Step 4: Write as a fraction and solve',
-          lines: ['Mean = (70 + 75 + 80 + 85 + 90) / 5 = 400 / 5 = 80']
+          lines: [
+            {
+              type: 'fraction',
+              label: 'Mean',
+              numerator: '70 + 75 + 80 + 85 + 90',
+              denominator: '5'
+            },
+            {
+              type: 'fraction',
+              prefix: '=',
+              numerator: '400',
+              denominator: '5'
+            },
+            '= 80'
+          ]
         }
       ]
     },
@@ -79,7 +101,7 @@ export const QUEST_THREE_SCENES = [
       '"Arrange your numbers, and I will show you the center."',
       '"I stay calm even when one value becomes extreme."'
     ],
-    conceptTitle: 'You Learn',
+    conceptTitle: 'Key Idea',
     conceptLines: [
       'The median is the middle value when data is arranged in order.',
       'For an odd number of values: it is the exact middle number.',
@@ -147,7 +169,7 @@ export const QUEST_THREE_SCENES = [
       '"I reveal what happens most often."',
       '"Listen for the value that keeps returning."'
     ],
-    conceptTitle: 'You Learn',
+    conceptTitle: 'Key Idea',
     conceptLines: [
       'The mode is the value that occurs most frequently in a dataset.',
       'A dataset may have one mode, several modes, or none at all.'

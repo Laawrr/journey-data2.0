@@ -78,6 +78,9 @@ const modeSummary = computed(() => {
   return `Modes = ${modeValues.value.join(', ')}`
 })
 const labTitle = computed(() => props.interactive?.title || 'Interactive Mode Lab')
+const showLabEyebrow = computed(
+  () => String(labTitle.value || '').trim().toLowerCase() !== 'interactive mode lab'
+)
 const labDescription = computed(
   () =>
     props.interactive?.description ||
@@ -154,7 +157,7 @@ function resetPoints() {
   <section class="mode-lab" aria-labelledby="mode-lab-title" data-narration-ignore="true">
     <div class="mode-lab__header">
       <div>
-        <p class="mode-lab__eyebrow">Interactive Mode Lab</p>
+        <p v-if="showLabEyebrow" class="mode-lab__eyebrow">Interactive Mode Lab</p>
         <h3 id="mode-lab-title" class="heading-sm">{{ labTitle }}</h3>
         <p class="text-soft">
           {{ labDescription }}

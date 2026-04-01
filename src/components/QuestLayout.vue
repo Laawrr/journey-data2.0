@@ -1,6 +1,6 @@
 <script setup>
 import QuestLabelCapsule from './QuestLabelCapsule.vue'
-import QuestMetaBadges from './QuestMetaBadges.vue'
+import ProgressBar from './ProgressBar.vue'
 import SummaryCard from './SummaryCard.vue'
 
 defineProps({
@@ -8,15 +8,7 @@ defineProps({
     type: Object,
     required: true
   },
-  status: {
-    type: String,
-    required: true
-  },
   progressValue: {
-    type: Number,
-    default: 0
-  },
-  attempts: {
     type: Number,
     default: 0
   }
@@ -36,7 +28,10 @@ defineProps({
           <p v-if="quest.subtitle" class="quest-layout__subtitle">{{ quest.subtitle }}</p>
           <p v-if="quest.description" class="quest-layout__description">{{ quest.description }}</p>
         </div>
-        <QuestMetaBadges :status="status" :attempts="attempts" :progress-value="progressValue" />
+        <div class="quest-layout__progress">
+          <span class="quest-layout__progress-label">Quest Progress</span>
+          <ProgressBar :value="progressValue" label="Progress through this quest" />
+        </div>
       </div>
 
       <div class="quest-layout__hero-side">
@@ -228,6 +223,19 @@ defineProps({
   max-width: 54ch;
   color: var(--color-text-soft);
   line-height: 1.7;
+}
+
+.quest-layout__progress {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.quest-layout__progress-label {
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .quest-layout__meta-pill {

@@ -1,47 +1,3 @@
-export function getQuestMilestoneBadge(questId) {
-  const badgeMap = {
-    'quest-1': {
-      emblem: 'MEAN',
-      title: 'The Wise Mean',
-      description: 'You recognized how one extreme value can change the average.'
-    },
-    'quest-2': {
-      emblem: 'MODE',
-      title: 'The Repeating Mode',
-      description: 'You compared the center measures and found the most consistent team.'
-    },
-    'quest-3': {
-      emblem: 'TRUTH',
-      title: 'Truth Seeker',
-      description: 'You finished the learning hall and kept the journey moving.'
-    },
-    'quest-4': {
-      emblem: 'MEDIAN',
-      title: 'The Balanced Median',
-      description: 'You chose the fairest middle value when the data became uneven.'
-    },
-    'quest-5': {
-      emblem: 'CENTER',
-      title: 'Center Finder',
-      description: 'You judged when to trust the mean and when to trust the median.'
-    },
-    'quest-6': {
-      emblem: 'TRIAL',
-      title: 'Royal Defender',
-      description: 'You finished the final chapter check before the king.'
-    },
-    'end-quest': {
-      emblem: 'FINAL',
-      title: 'Quest Conqueror',
-      description: 'You finished the full learning path and reached the final result.',
-      tone: 'final'
-    }
-  }
-
-  const badge = badgeMap[questId]
-  return badge ? { ...badge } : null
-}
-
 export function getQuestEntryScene(quest) {
   if (!quest) {
     return null
@@ -50,8 +6,8 @@ export function getQuestEntryScene(quest) {
   if (quest.id === 'end-quest') {
     return {
       eyebrow: 'Final Chapter',
-      title: 'Entering END QUEST',
-      subtitle: 'The final story step is opening.',
+      title: 'The Journey Ends',
+      subtitle: 'The closing scene opens.',
       tone: 'final'
     }
   }
@@ -77,8 +33,8 @@ export function getForwardScene(nextQuest) {
   if (nextQuest.id === 'end-quest') {
     return {
       eyebrow: 'Final Gate Open',
-      title: 'Entering END QUEST',
-      subtitle: 'The last story step is now ready.',
+      title: 'The Journey Ends',
+      subtitle: 'The closing scene is ready.',
       tone: 'final'
     }
   }

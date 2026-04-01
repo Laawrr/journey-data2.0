@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import ProgressBar from '@/components/ProgressBar.vue'
 import QuestCard from '@/components/QuestCard.vue'
-import StatusBadge from '@/components/StatusBadge.vue'
 import { STORY_ASSETS } from '@/data/storyArtwork'
 import { MAIN_QUESTS, QUESTS } from '@/services/questCatalog'
 import { useAuthStore } from '@/stores/auth'
@@ -22,7 +21,7 @@ const questCards = computed(() =>
     const actionLabel =
       quest.id === 'end-quest'
         ? progressStore.hasPassedJourney
-          ? 'View Summary'
+          ? 'View Ending'
           : 'Start End Quest'
         : status === 'Completed'
           ? 'Review Quest'
@@ -43,7 +42,7 @@ const questCards = computed(() =>
 
 const currentStageLabel = computed(() => {
   if (progressStore.hasPassedJourney) {
-    return 'Summary'
+    return 'Completed'
   }
 
   if (progressStore.isEndQuestUnlocked && !progressStore.progress.quests['end-quest']?.completed) {
@@ -56,7 +55,7 @@ const currentStageLabel = computed(() => {
 
 function openQuest(quest) {
   if (quest.id === 'end-quest') {
-    router.push(progressStore.hasPassedJourney ? { name: 'summary' } : { name: 'end-quest' })
+    router.push({ name: 'end-quest' })
     return
   }
 
@@ -95,7 +94,7 @@ async function installOfflineApp() {
           </p>
         </div>
         <div class="pill-row">
-          <StatusBadge :status="progressStore.hasPassedJourney ? 'Completed' : 'In Progress'" />
+          <span class="eyebrow">{{ progressStore.hasPassedJourney ? 'Completed' : 'In Progress' }}</span>
           <span class="eyebrow">@{{ authStore.user?.username || 'learner' }}</span>
           <span class="eyebrow">{{ authStore.user?.section || 'No class section added' }}</span>
           <span v-if="progressStore.isEndQuestUnlocked && !progressStore.hasPassedJourney" class="eyebrow">
@@ -158,9 +157,6 @@ async function installOfflineApp() {
           v-for="card in questCards"
           :key="card.quest.id"
           :quest="card.quest"
-          :status="card.status"
-          :attempts="card.attempts"
-          :progress-value="card.progressValue"
           :action-label="card.actionLabel"
           :locked="card.locked"
           @open="openQuest(card.quest)"

@@ -22,7 +22,7 @@ export const INTRO_SLIDES = [
       'The Journey of the Center of Data. Drawing Conclusions Using Measures of Central Tendency. Jehnelyn Clare D. Solante, Maria Ericka Villadolid, and Juleahna Dayaganon.',
     soundSequence: [
       { name: 'reveal', delay: 280 },
-      { name: 'achievement', delay: 1360 }
+      { name: 'guardian', delay: 1360 }
     ],
     musicLevel: 'soft'
   },
@@ -141,7 +141,7 @@ export const INTRO_SLIDES = [
     narrationText:
       'Ready to begin your quest? The guardians are ready. Step through the gate and begin your learning adventure.',
     soundSequence: [
-      { name: 'achievement', delay: 260 },
+      { name: 'reveal', delay: 260 },
       { name: 'guardian', delay: 860 }
     ],
     musicLevel: 'lift'

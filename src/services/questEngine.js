@@ -274,10 +274,10 @@ function buildEvaluationMessage(quest, result, hasManualOnlyQuestions) {
       return quest?.completionText || 'Chapter complete. Your answers were saved.'
     }
 
-    return quest?.completionText || 'Chapter complete. You cleared every required step.'
+    return quest?.completionText || 'Chapter complete. You cleared every required question.'
   }
 
-  return 'Some steps still need a fix before this chapter is complete.'
+  return 'Some questions still need a fix before this chapter is complete.'
 }
 
 export function createSubmissionTemplate(quest, taskContent = null) {

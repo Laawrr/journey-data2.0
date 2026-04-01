@@ -63,12 +63,20 @@ const orderedChips = computed(() =>
 )
 const medianFormula = computed(() => {
   if (middleIndexes.value.length === 1) {
-    return `Median = middle value = ${formatValue(sortedValues.value[middleIndexes.value[0]])}`
+    return {
+      kind: 'text',
+      text: `Median = middle value = ${formatValue(sortedValues.value[middleIndexes.value[0]])}`
+    }
   }
 
   const leftValue = sortedValues.value[middleIndexes.value[0]]
   const rightValue = sortedValues.value[middleIndexes.value[1]]
-  return `Median = (${formatValue(leftValue)} + ${formatValue(rightValue)}) / 2 = ${medianLabel.value}`
+  return {
+    kind: 'fraction',
+    numerator: `${formatValue(leftValue)} + ${formatValue(rightValue)}`,
+    denominator: '2',
+    result: medianLabel.value
+  }
 })
 const ticks = computed(() =>
   Array.from({ length: MAX_VALUE - MIN_VALUE + 1 }, (_, index) => {
@@ -80,6 +88,9 @@ const ticks = computed(() =>
   })
 )
 const labTitle = computed(() => props.interactive?.title || 'Interactive Median Lab')
+const showLabEyebrow = computed(
+  () => String(labTitle.value || '').trim().toLowerCase() !== 'interactive median lab'
+)
 const labDescription = computed(
   () =>
     props.interactive?.description ||
@@ -160,7 +171,7 @@ function resetPoints() {
   <section class="median-lab" aria-labelledby="median-lab-title" data-narration-ignore="true">
     <div class="median-lab__header">
       <div>
-        <p class="median-lab__eyebrow">Interactive Median Lab</p>
+        <p v-if="showLabEyebrow" class="median-lab__eyebrow">Interactive Median Lab</p>
         <h3 id="median-lab-title" class="heading-sm">{{ labTitle }}</h3>
         <p class="text-soft">
           {{ labDescription }}
@@ -254,9 +265,21 @@ function resetPoints() {
         </div>
       </div>
 
-      <p class="median-lab__formula">
-        {{ medianFormula }}
-      </p>
+      <div class="median-lab__formula" role="math">
+        <template v-if="medianFormula.kind === 'fraction'">
+          <span class="median-lab__formula-label">Median</span>
+          <span class="median-lab__formula-eq">=</span>
+          <span class="median-lab__fraction" aria-hidden="true">
+            <span class="median-lab__fraction-top">{{ medianFormula.numerator }}</span>
+            <span class="median-lab__fraction-bottom">{{ medianFormula.denominator }}</span>
+          </span>
+          <span class="median-lab__formula-eq">=</span>
+          <strong>{{ medianFormula.result }}</strong>
+        </template>
+        <template v-else>
+          {{ medianFormula.text }}
+        </template>
+      </div>
       <p class="median-lab__tip">{{ labFocusNote }}</p>
     </div>
   </section>
@@ -456,6 +479,38 @@ function resetPoints() {
   margin: 0;
   line-height: 1.65;
   color: var(--color-text);
+}
+
+.median-lab__formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.median-lab__formula-label {
+  color: var(--color-primary);
+  font-family: var(--font-heading);
+  font-size: 1.08rem;
+}
+
+.median-lab__formula-eq {
+  font-weight: 900;
+}
+
+.median-lab__fraction {
+  display: inline-grid;
+  min-width: 84px;
+  text-align: center;
+}
+
+.median-lab__fraction-top,
+.median-lab__fraction-bottom {
+  padding: 0.2rem 0.35rem;
+}
+
+.median-lab__fraction-top {
+  border-bottom: 2px solid rgba(56, 133, 118, 0.28);
 }
 
 .median-lab__tip {

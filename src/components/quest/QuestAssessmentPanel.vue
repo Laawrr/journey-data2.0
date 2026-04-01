@@ -45,7 +45,7 @@ const resultDescription = computed(() => {
 
   return props.result.passed
     ? 'You cleared this chapter task.'
-    : 'Some steps still need a fix. Read the notes and try again.'
+    : 'Some questions still need a fix. Read the notes and try again.'
 })
 
 const showResultSummary = computed(() => {
@@ -55,6 +55,35 @@ const showResultSummary = computed(() => {
 
   return Boolean(props.result.totalPoints > 0 || Object.keys(props.result.questionResults || {}).length)
 })
+
+const showPartLabels = computed(() => props.task?.questId === 'quest-6')
+
+function getVisibleSectionTitle(section) {
+  const title = String(section?.title || '').trim()
+
+  if (!title) {
+    return ''
+  }
+
+  if (/^main$/i.test(title)) {
+    return ''
+  }
+
+  if (!showPartLabels.value && /^part\s*\d+$/i.test(title)) {
+    return ''
+  }
+
+  return title
+}
+
+function shouldRenderSectionHeader(section) {
+  return (
+    showPartLabels.value ||
+    Boolean(getVisibleSectionTitle(section)) ||
+    Boolean(section?.promptText) ||
+    Boolean(!props.reviewMode && props.result && props.result.sectionResults?.length)
+  )
+}
 
 function updateField(questionKey, value) {
   emit('update:modelValue', {
@@ -91,10 +120,10 @@ function onFormSubmit() {
 
     <div class="assessment-form__sections">
       <section v-for="(section, index) in task.sections" :key="section.id" class="assessment-section">
-        <div class="assessment-section__header">
+        <div v-if="shouldRenderSectionHeader(section)" class="assessment-section__header">
           <div class="stack-sm">
-            <p class="assessment-section__eyebrow">Part {{ index + 1 }}</p>
-            <h4 class="heading-sm">{{ section.title }}</h4>
+            <p v-if="showPartLabels" class="assessment-section__eyebrow">Part {{ index + 1 }}</p>
+            <h4 v-if="getVisibleSectionTitle(section)" class="heading-sm">{{ getVisibleSectionTitle(section) }}</h4>
             <p v-if="section.promptText" class="text-soft">{{ section.promptText }}</p>
           </div>
           <span

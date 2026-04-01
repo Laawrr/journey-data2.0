@@ -21,7 +21,7 @@ const props = defineProps({
   },
   formatLabel: {
     type: String,
-    default: 'Guided steps'
+    default: 'Guided questions'
   },
   reminder: {
     type: String,
@@ -36,21 +36,21 @@ const props = defineProps({
 const emit = defineEmits(['open', 'close', 'start'])
 
 const questionLabel = computed(() =>
-  `${props.questionCount} step${props.questionCount === 1 ? '' : 's'}`
+  `${props.questionCount} question${props.questionCount === 1 ? '' : 's'}`
 )
 </script>
 
 <template>
   <div class="quiz-launcher stack-md">
     <SummaryCard
-      title="Next Story Step"
+      title="Next Story Questions"
       :description="subtitle"
       tone="secondary"
     >
       <div class="quiz-launcher__intro">
         <div class="quiz-launcher__detail-grid" aria-label="Task details">
           <article class="quiz-launcher__detail-card">
-            <span>Steps</span>
+            <span>Questions</span>
             <strong>{{ questionLabel }}</strong>
           </article>
           <article class="quiz-launcher__detail-card">
@@ -85,13 +85,13 @@ const questionLabel = computed(() =>
         <section class="quiz-launcher__panel page-card section-card stack-md">
           <div class="stack-sm">
             <span class="eyebrow">{{ questLabel || 'Chapter Task' }}</span>
-            <h2 class="heading-md">Ready for the next step?</h2>
+            <h2 class="heading-md">Ready for the next questions?</h2>
             <p class="text-soft">{{ subtitle }}</p>
           </div>
 
           <div class="quiz-launcher__detail-grid" aria-label="Task details">
             <article class="quiz-launcher__detail-card">
-              <span>Steps</span>
+              <span>Questions</span>
               <strong>{{ questionLabel }}</strong>
             </article>
             <article class="quiz-launcher__detail-card">
@@ -109,7 +109,7 @@ const questionLabel = computed(() =>
 
           <div class="pill-row">
             <button class="button button-accent" type="button" @click="emit('start')">
-              Start This Step
+              Start Questions
             </button>
             <button class="button button-ghost" type="button" @click="emit('close')">
               Not Yet
