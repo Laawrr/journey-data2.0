@@ -23,8 +23,8 @@ const isAdminRoute = computed(() => String(route.path || '').startsWith('/admin'
 
 const showInstallAction = computed(() => pwaStore.isInstallAvailable && !pwaStore.isInstalled)
 
-const handleLogout = () => {
-  authStore.logout()
+const handleLogout = async () => {
+  await authStore.logout()
   progressStore.resetProgress()
   router.push({ name: 'login' })
 }

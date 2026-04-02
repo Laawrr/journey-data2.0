@@ -163,6 +163,7 @@ export function createAppRouter(pinia) {
   router.beforeEach(async (to) => {
     const authStore = useAuthStore(pinia)
     const progressStore = useProgressStore(pinia)
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine
 
     if (!authStore.sessionRestored) {
       await authStore.restoreSession()
@@ -176,12 +177,25 @@ export function createAppRouter(pinia) {
       authStore.user &&
       !authStore.isTeacher &&
       (to.meta.requiresAuth || to.meta.guestOnly) &&
-      !progressStore.hasHydratedProgressFor(authStore.user)
+      !progressStore.hasHydratedProgressFor(authStore.user) &&
+      !isOffline
     ) {
       await progressStore.loadUserProgress(authStore.user, {
         force: true,
         includeFinalSummary: false
       })
+    }
+
+    if (
+      isOffline &&
+      authStore.isTeacher &&
+      String(to.path || '').startsWith('/admin') &&
+      to.name !== 'admin-dashboard'
+    ) {
+      return {
+        name: 'admin-dashboard',
+        query: { ...to.query, offline: '1' }
+      }
     }
 
     if (to.meta.guestOnly && authStore.isAuthenticated) {

@@ -31,6 +31,11 @@ const navigationItems = [
 
 const adminDisplayName = computed(() => authStore.user?.fullName || 'Teacher')
 const adminRole = computed(() => String(authStore.user?.role || 'teacher').toUpperCase())
+const showOfflineAdminBanner = computed(
+  () =>
+    typeof navigator !== 'undefined' &&
+    (!navigator.onLine || route.query.offline === '1')
+)
 
 function isActive(item) {
   return item.matches.includes(String(route.name || ''))
@@ -39,6 +44,10 @@ function isActive(item) {
 
 <template>
   <section class="page-grid admin-layout">
+    <p v-if="showOfflineAdminBanner" class="admin-layout__offline-banner">
+      You are offline. Teacher tools need an internet connection to load Google Sheets data.
+    </p>
+
     <section class="page-card section-card admin-layout__hero">
       <div class="stack-md">
         <span class="eyebrow">The Journey of the Center of Data</span>
@@ -78,6 +87,15 @@ function isActive(item) {
 </template>
 
 <style scoped>
+.admin-layout__offline-banner {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: rgba(180, 120, 80, 0.18);
+  color: var(--color-primary, #3d2a32);
+  font-weight: 600;
+}
+
 .admin-layout__hero {
   display: grid;
   gap: 1.25rem;

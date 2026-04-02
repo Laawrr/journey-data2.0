@@ -3,6 +3,7 @@ import { loginUser, signupUser } from '@/services/api/authApi'
 import { isBackendConfigured } from '@/services/api/client'
 import { hasAdminAccess, normalizeRole } from '@/services/roles'
 import { clearSessionCache, loadSessionUser, saveSessionUser } from '@/services/sessionCache'
+import { clearAllOfflineUserData, clearOfflineDataForUserId } from '@/services/offline/lifecycle'
 import { hashPassword } from '@/services/security'
 
 let restoreSessionPromise = null
@@ -70,7 +71,15 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     setUser(user, options = {}) {
-      this.user = user ? normalizeUser(user) : null
+      const previousId = this.user?.userId || this.user?.id || ''
+      const nextUser = user ? normalizeUser(user) : null
+      const nextId = nextUser?.userId || nextUser?.id || ''
+
+      if (previousId && nextId && previousId !== nextId) {
+        void clearOfflineDataForUserId(previousId).catch(() => {})
+      }
+
+      this.user = nextUser
       this.sessionRestored = true
 
       if (options.persist === false) {
@@ -84,6 +93,21 @@ export const useAuthStore = defineStore('auth', {
       }
 
       return this.user
+    },
+    applyOfflineHydratedUser(user) {
+      if (!user) {
+        this.markSessionRestoredEmpty()
+        return null
+      }
+
+      this.user = normalizeUser(user)
+      this.sessionRestored = true
+      saveSessionUser(this.user)
+      return this.user
+    },
+    markSessionRestoredEmpty() {
+      this.user = null
+      this.sessionRestored = true
     },
     async signup(form) {
       this.isLoading = true
@@ -162,9 +186,12 @@ export const useAuthStore = defineStore('auth', {
 
       return restoreSessionPromise
     },
-    logout() {
-      this.setUser(null)
+    async logout() {
       this.error = ''
+      await clearAllOfflineUserData()
+      clearSessionCache()
+      this.user = null
+      this.sessionRestored = true
     }
   }
 })

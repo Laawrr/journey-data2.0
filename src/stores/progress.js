@@ -8,8 +8,21 @@ import {
   getQuestThreeCurrentSceneOrder,
   getQuestThreeReadCount
 } from '@/data/questThreeLesson'
-import { ensureQuestContentLoaded, getAllQuestContentDefinitions, getQuestContentDefinition } from '@/services/questContent'
+import {
+  ensureQuestContentLoaded,
+  getAllQuestContentDefinitions,
+  getQuestContentDefinition,
+  SHEET_BACKED_QUEST_IDS
+} from '@/services/questContent'
 import { clearSessionCache, loadProgressSnapshot, saveProgressSnapshot } from '@/services/sessionCache'
+import {
+  clearOutboxEntry,
+  loadOutboxEntry,
+  markOutboxFailed,
+  markOutboxInFlight,
+  transitionOutboxInFlightToPending,
+  upsertOutboxEntry
+} from '@/services/offline/outboxRepository'
 import { MAIN_QUESTS, QUESTS, getQuestById } from '@/services/questCatalog'
 
 const GRADED_QUEST_MAP = {
@@ -19,13 +32,29 @@ const GRADED_QUEST_MAP = {
   'quest-5': 'quest5Score',
   'quest-6': 'quest6Score'
 }
-const SHEET_BACKED_QUEST_IDS = ['quest-1', 'quest-2', 'quest-4', 'quest-5', 'quest-6']
-
 let loadUserProgressPromise = null
 let loadUserProgressKey = ''
 let syncProgressPromise = null
 let scheduledSyncTimer = null
 let progressMutationVersion = 0
+
+function generateOutboxLockToken() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID()
+  }
+  return `olt-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+function normalizeQuestIdList(ids) {
+  if (!Array.isArray(ids)) {
+    return []
+  }
+  return [...new Set(ids.map((item) => String(item || '').trim()).filter(Boolean))]
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
 function hasStartedQuestRecord(record = {}) {
   return Boolean(
@@ -437,7 +466,8 @@ export const useProgressStore = defineStore('progress', {
         syncPending: this.syncPending,
         pendingQuestSyncIds: this.pendingQuestSyncIds,
         lastSyncedAt: this.lastSyncedAt,
-        summaryCache: this.summaryCache
+        summaryCache: this.summaryCache,
+        snapshotRevision: progressMutationVersion
       }
     },
     persistSessionSnapshot() {
@@ -446,9 +476,52 @@ export const useProgressStore = defineStore('progress', {
       }
 
       saveProgressSnapshot(this.buildSessionSnapshot())
+
+      if (this.syncPending && this.loadedUserId) {
+        void this.persistOutboxMirror()
+      }
     },
-    restoreSessionSnapshot(identity = null) {
-      const snapshot = loadProgressSnapshot()
+    async persistOutboxMirror() {
+      const userId = String(this.loadedUserId || '').trim()
+      if (!userId || !this.syncPending) {
+        return
+      }
+
+      await upsertOutboxEntry(userId, {
+        email: this.loadedEmail || '',
+        status: 'pending',
+        pendingQuestSyncIds: this.pendingQuestSyncIds,
+        includeFinalSummary: this.progress.overallStatus === 'PASSED',
+        progressRevision: progressMutationVersion,
+        lastError: ''
+      })
+    },
+    async reconcileOutboxFromIdb() {
+      const authStore = useAuthStore()
+      const userId = String(this.loadedUserId || authStore.user?.userId || authStore.user?.id || '').trim()
+
+      if (!userId) {
+        return
+      }
+
+      const row = await loadOutboxEntry(userId)
+
+      if (!row) {
+        return
+      }
+
+      if (row.status === 'pending' || row.status === 'failed' || row.status === 'in_flight') {
+        this.syncPending = true
+
+        if (Array.isArray(row.pendingQuestSyncIds) && row.pendingQuestSyncIds.length) {
+          this.pendingQuestSyncIds = [
+            ...new Set([...this.pendingQuestSyncIds, ...row.pendingQuestSyncIds].map((item) => String(item || '').trim()))
+          ].filter(Boolean)
+        }
+      }
+    },
+    restoreSessionSnapshot(identity = null, prefetchedSnapshot = null) {
+      const snapshot = prefetchedSnapshot || loadProgressSnapshot()
       const resolvedIdentity = this.getResolvedIdentity(identity)
 
       if (!snapshot) {
@@ -483,6 +556,10 @@ export const useProgressStore = defineStore('progress', {
 
       this.introCompleted = Boolean(snapshot.introCompleted || this.introCompleted)
       return true
+    },
+    applyOfflineHydratedSnapshot(snapshot) {
+      // Bootstrap already validated identity matching; reuse restore logic.
+      return this.restoreSessionSnapshot(null, snapshot)
     },
     applyBackendState(response = {}, identity = null) {
       const resolvedIdentity = this.getResolvedIdentity(identity)
@@ -641,6 +718,14 @@ export const useProgressStore = defineStore('progress', {
           }
 
           if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            if (this.hasHydratedProgressFor(resolvedIdentity)) {
+              return {
+                appState: this.progress,
+                finalSummary: this.summaryCache,
+                updatedAt: this.lastSyncedAt
+              }
+            }
+
             throw new Error('Connection lost. Unable to load progress from Google Sheets.')
           }
 
@@ -917,9 +1002,19 @@ export const useProgressStore = defineStore('progress', {
             this.progress.scores.lastUpdated = this.progress.lastUpdatedAt
             this.refreshDerivedState()
 
+            const userId = String(resolvedIdentity.userId || this.loadedUserId || '').trim()
+
+            if (this.syncPending && userId) {
+              const existingOutbox = await loadOutboxEntry(userId)
+              if (!existingOutbox) {
+                await this.persistOutboxMirror()
+              }
+            }
+
             if (!isBackendConfigured()) {
               this.lastError = 'Google Sheets backend is not configured.'
               this.syncPending = true
+              await this.persistOutboxMirror()
               this.persistSessionSnapshot()
               return false
             }
@@ -927,13 +1022,48 @@ export const useProgressStore = defineStore('progress', {
             if (typeof navigator !== 'undefined' && !navigator.onLine) {
               this.lastError = 'Connection lost. Current changes are waiting to save to Google Sheets.'
               this.syncPending = true
+              await this.persistOutboxMirror()
               this.persistSessionSnapshot()
               return false
             }
 
             this.isSyncing = true
 
+            let lockToken = null
             try {
+              if (userId && this.syncPending) {
+                await this.persistOutboxMirror()
+              }
+
+              // Claim exclusive sync ownership for this user (cross-tab safe).
+              if (userId) {
+                lockToken = generateOutboxLockToken()
+                const claimed = await markOutboxInFlight(userId, lockToken)
+
+                if (!claimed) {
+                  const currentOutbox = await loadOutboxEntry(userId)
+                  if (currentOutbox?.pendingQuestSyncIds) {
+                    this.pendingQuestSyncIds = normalizeQuestIdList(currentOutbox.pendingQuestSyncIds)
+                  }
+                  this.syncPending = true
+                  await sleep(300)
+                  continue
+                }
+
+                const ownedRow = await loadOutboxEntry(userId)
+                const owns = ownedRow && ownedRow.status === 'in_flight' && ownedRow.lockToken === lockToken
+
+                if (!owns) {
+                  const currentOutbox = ownedRow || (await loadOutboxEntry(userId))
+                  if (currentOutbox?.pendingQuestSyncIds) {
+                    this.pendingQuestSyncIds = normalizeQuestIdList(currentOutbox.pendingQuestSyncIds)
+                  }
+                  this.syncPending = true
+                  await sleep(300)
+                  continue
+                }
+              }
+
               let contentDefinitions = getAllQuestContentDefinitions()
 
               if (
@@ -962,20 +1092,69 @@ export const useProgressStore = defineStore('progress', {
                 this.summaryCache = response.finalSummary
               }
 
-              this.pendingQuestSyncIds = this.pendingQuestSyncIds.filter(
+              const hasNewLocalChanges = progressMutationVersion > syncVersion
+
+              let nextPendingQuestSyncIds = this.pendingQuestSyncIds.filter(
                 (questId) => !requestedQuestIds.includes(questId)
               )
 
-              const hasNewLocalChanges = progressMutationVersion > syncVersion
-              this.syncPending = hasNewLocalChanges || this.pendingQuestSyncIds.length > 0
+              if (userId && lockToken) {
+                const outboxAfter = await loadOutboxEntry(userId)
+                const durablePending = normalizeQuestIdList(outboxAfter?.pendingQuestSyncIds)
+                const mergedPending = normalizeQuestIdList([...durablePending, ...this.pendingQuestSyncIds])
+
+                nextPendingQuestSyncIds = mergedPending.filter(
+                  (questId) => !requestedQuestIds.includes(questId)
+                )
+              }
+
+              this.pendingQuestSyncIds = nextPendingQuestSyncIds
+              this.syncPending = hasNewLocalChanges || nextPendingQuestSyncIds.length > 0
+
+              // Atomically advance durable outbox state (no delete-then-reupsert crash window).
+              if (userId && lockToken) {
+                const outboxAfter = await loadOutboxEntry(userId)
+                const includeFinalSummary =
+                  this.progress.overallStatus === 'PASSED' || Boolean(outboxAfter?.includeFinalSummary)
+
+                if (this.syncPending) {
+                  const updated = await transitionOutboxInFlightToPending(userId, lockToken, {
+                    pendingQuestSyncIds: nextPendingQuestSyncIds,
+                    includeFinalSummary,
+                    progressRevision: progressMutationVersion
+                  })
+
+                  if (!updated) {
+                    await sleep(300)
+                    continue
+                  }
+                } else {
+                  const cleared = await clearOutboxEntry(userId, lockToken)
+
+                  if (!cleared) {
+                    await sleep(300)
+                    continue
+                  }
+                }
+              }
+
               this.persistSessionSnapshot()
 
               if (!this.syncPending) {
                 return true
               }
             } catch (error) {
+              // Retries call syncUserJourney again with the same logical state. If the Apps Script
+              // backend writes duplicate Responses rows on repeat, add a clientMutationId in the API
+              // payload and dedupe server-side (not implemented here).
               this.lastError = error.message || 'Unable to sync progress to Google Sheets.'
               this.syncPending = true
+
+              if (userId) {
+                await markOutboxFailed(userId, lockToken, this.lastError)
+              }
+
+              await this.persistOutboxMirror()
               this.persistSessionSnapshot()
               return false
             } finally {
