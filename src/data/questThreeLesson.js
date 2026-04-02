@@ -101,11 +101,15 @@ export const QUEST_THREE_SCENES = [
       '"Arrange your numbers, and I will show you the center."',
       '"I stay calm even when one value becomes extreme."'
     ],
-    conceptTitle: 'Key Idea',
-    conceptLines: [
-      'The median is the middle value when data is arranged in order.',
-      'For an odd number of values: it is the exact middle number.',
-      'For an even number of values: it is the average of the two middle numbers.'
+    definitionBlocks: [
+      {
+        title: 'What is Median?',
+        lines: [
+          'The median is the middle value when data is arranged in order.',
+          'For an odd number of values: it is the exact middle number.',
+          'For an even number of values: it is the average of the two middle numbers.'
+        ]
+      }
     ],
     example: {
       title: 'Worked Example',
@@ -169,10 +173,14 @@ export const QUEST_THREE_SCENES = [
       '"I reveal what happens most often."',
       '"Listen for the value that keeps returning."'
     ],
-    conceptTitle: 'Key Idea',
-    conceptLines: [
-      'The mode is the value that occurs most frequently in a dataset.',
-      'A dataset may have one mode, several modes, or none at all.'
+    definitionBlocks: [
+      {
+        title: 'What is Mode?',
+        lines: [
+          'The mode is the value that occurs most frequently in a dataset.',
+          'A dataset may have one mode, several modes, or none at all.'
+        ]
+      }
     ],
     example: {
       title: 'Worked Example',

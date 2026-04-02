@@ -84,6 +84,7 @@ const hasConceptBlock = computed(
   () =>
     !hideConceptBlock.value && (showStandaloneFormula.value || Boolean(props.scene?.conceptLines?.length))
 )
+const showDefinitionBlocks = computed(() => Boolean(props.scene?.definitionBlocks?.length))
 const completedSceneCount = computed(() =>
   props.isCompleted ? props.totalScenes : props.readScenesCount
 )
@@ -187,6 +188,19 @@ function isFractionLine(line) {
 
           <section class="quest-three__section">
             <article class="quest-three__surface quest-three__surface--lesson-main">
+              <div v-if="showDefinitionBlocks" class="quest-three__definitions">
+                <article
+                  v-for="block in scene.definitionBlocks"
+                  :key="block.title"
+                  class="quest-three__example-step quest-three__definition-card"
+                >
+                  <p class="quest-three__example-step-title">{{ block.title }}</p>
+                  <p v-for="(line, lineIndex) in block.lines" :key="lineIndex" class="quest-three__definition-card-line">
+                    {{ line }}
+                  </p>
+                </article>
+              </div>
+
               <div v-if="hasConceptBlock" class="quest-three__lesson-block">
                 <p class="quest-three__surface-label">{{ scene.conceptTitle }}</p>
 
@@ -568,6 +582,25 @@ function isFractionLine(line) {
 
 .quest-three__lesson-block--example {
   padding-top: 0.4rem;
+}
+
+.quest-three__definitions {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: min(42rem, 100%);
+  margin-inline: auto;
+  justify-items: stretch;
+}
+
+.quest-three__definition-card .quest-three__definition-card-line {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--color-text);
+  text-align: left;
+  justify-self: stretch;
+  width: 100%;
+  max-width: none;
 }
 
 .quest-three__surface-label {
