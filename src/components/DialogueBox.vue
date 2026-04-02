@@ -49,7 +49,7 @@ defineProps({
 <style scoped>
 .dialogue-box {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 0.9rem;
 }
 
@@ -90,8 +90,8 @@ defineProps({
 
 .dialogue-box__avatar-shell {
   flex: 0 0 auto;
-  width: 88px;
-  height: 88px;
+  width: 96px;
+  height: 96px;
   display: grid;
   place-items: end center;
   padding: 0.35rem;
@@ -141,31 +141,35 @@ defineProps({
 .dialogue-box__heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
+  align-items: baseline;
+  gap: 0.6rem 0.7rem;
 }
 
 .dialogue-box header {
   color: var(--color-primary);
   font-weight: 800;
+  font-size: 1.02rem;
+  line-height: 1.1;
 }
 
 .dialogue-box__role {
   display: inline-flex;
   align-items: center;
-  padding: 0.24rem 0.55rem;
+  padding: 0.28rem 0.65rem;
   border-radius: 999px;
   background: rgba(135, 76, 98, 0.08);
   color: var(--color-text-soft);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  line-height: 1;
 }
 
 .dialogue-box p {
   margin: 0;
   line-height: 1.65;
+  font-size: 1.02rem;
 }
 
 .dialogue-box--royal .dialogue-box__body {
@@ -226,8 +230,8 @@ defineProps({
   }
 
   .dialogue-box__avatar-shell {
-    width: 74px;
-    height: 74px;
+    width: 80px;
+    height: 80px;
   }
 }
 </style>

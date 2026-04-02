@@ -79,6 +79,12 @@ const emit = defineEmits(['open'])
   transform: none;
 }
 
+.quest-card--locked .quest-card__body,
+.quest-card--locked .quest-card__button {
+  filter: blur(3px);
+  opacity: 0.88;
+}
+
 .quest-card--ending {
   background:
     radial-gradient(circle at top right, rgba(242, 211, 136, 0.4), transparent 28%),
