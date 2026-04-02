@@ -1,3 +1,5 @@
+import { mirrorProgressSnapshotToIdb, mirrorSessionUserToIdb } from '@/services/offline/lifecycle'
+
 const SESSION_CACHE_KEY = 'journey-data:session'
 
 function getSessionStorage() {
@@ -70,6 +72,10 @@ export function saveSessionUser(user) {
   patchSessionCache({
     user: user || null
   })
+
+  if (user) {
+    void mirrorSessionUserToIdb(user).catch(() => {})
+  }
 }
 
 export function loadProgressSnapshot() {
@@ -80,6 +86,11 @@ export function saveProgressSnapshot(snapshot) {
   patchSessionCache({
     progressSnapshot: snapshot || null
   })
+
+  const userId = snapshot?.userId
+  if (userId && snapshot) {
+    void mirrorProgressSnapshotToIdb(userId, snapshot).catch(() => {})
+  }
 }
 
 export function clearSessionCache() {

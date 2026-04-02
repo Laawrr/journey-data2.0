@@ -32,6 +32,7 @@ import {
 import {
   ensureQuestContentLoaded,
   getQuestContentDefinition,
+  isSheetBackedQuest,
   questContentState
 } from '@/services/questContent'
 import { useProgressStore } from '@/stores/progress'
@@ -77,6 +78,13 @@ const contentError = computed(() => questContentState.lastError)
 const taskUnavailableMessage = computed(() => {
   if (isQuestThree.value) {
     return ''
+  }
+
+  if (isSheetBackedQuest(quest.value?.id) && questContentState.offlineBlocked) {
+    return (
+      questContentState.lastError ||
+      'Quest content is not available offline yet. Connect once while signed in to download activities.'
+    )
   }
 
   if (contentLoading.value) {

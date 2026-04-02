@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { requestAction } from '@/services/api/client'
+import { loadQuestContentCache, saveQuestContentCache } from '@/services/offline/questContentCache'
 import {
   resolveQuestionPoints,
   resolveQuestionQuizType,
@@ -283,14 +284,64 @@ async function fetchQuestContentRows() {
   return Array.isArray(response.items) ? response.items : []
 }
 
+export const SHEET_BACKED_QUEST_IDS = ['quest-1', 'quest-2', 'quest-4', 'quest-5', 'quest-6']
+
+export function isSheetBackedQuest(questId) {
+  return SHEET_BACKED_QUEST_IDS.includes(String(questId || '').trim())
+}
+
+function applyRowsToState(rows) {
+  const groupedRows = groupQuestRows(rows)
+  return Object.entries(groupedRows).reduce((result, [questId, records]) => {
+    result[questId] = buildQuestDefinition(questId, records)
+    return result
+  }, {})
+}
+
 export const questContentState = reactive({
   loaded: false,
+  loadedFromCache: false,
   isLoading: false,
   lastError: '',
   updatedAt: '',
   byQuest: {},
-  loadPromise: null
+  loadPromise: null,
+  staleRefreshInFlight: false,
+  offlineBlocked: false
 })
+
+async function refreshQuestContentFromNetwork() {
+  if (questContentState.staleRefreshInFlight) {
+    return questContentState.byQuest
+  }
+
+  questContentState.staleRefreshInFlight = true
+
+  try {
+    const rows = await fetchQuestContentRows()
+    const nextByQuest = applyRowsToState(rows)
+
+    questContentState.byQuest = nextByQuest
+    questContentState.loaded = true
+    questContentState.loadedFromCache = false
+    questContentState.offlineBlocked = false
+    questContentState.updatedAt = new Date().toISOString()
+    questContentState.lastError = ''
+
+    await saveQuestContentCache({
+      items: rows,
+      fetchedAt: questContentState.updatedAt,
+      source: 'sheet'
+    })
+
+    return nextByQuest
+  } catch (error) {
+    questContentState.lastError = error.message || 'Unable to refresh quest content from Google Sheets.'
+    return questContentState.byQuest
+  } finally {
+    questContentState.staleRefreshInFlight = false
+  }
+}
 
 export async function loadQuestContent(force = false) {
   if (questContentState.loadPromise && !force) {
@@ -301,20 +352,54 @@ export async function loadQuestContent(force = false) {
     return questContentState.byQuest
   }
 
-  questContentState.isLoading = true
+  const online = typeof navigator === 'undefined' || navigator.onLine
+  questContentState.offlineBlocked = false
   questContentState.lastError = ''
 
+  const cached = !force ? await loadQuestContentCache() : null
+
+  if (cached?.items?.length) {
+    const nextByQuest = applyRowsToState(cached.items)
+    questContentState.byQuest = nextByQuest
+    questContentState.loaded = true
+    questContentState.loadedFromCache = true
+    questContentState.updatedAt = cached.fetchedAt || new Date().toISOString()
+    questContentState.lastError = ''
+
+    if (online) {
+      void refreshQuestContentFromNetwork()
+    }
+
+    return questContentState.byQuest
+  }
+
+  if (!online) {
+    questContentState.loaded = false
+    questContentState.loadedFromCache = false
+    questContentState.offlineBlocked = true
+    questContentState.lastError =
+      'Quest content is not available offline yet. Connect once while signed in to download activities.'
+    return questContentState.byQuest
+  }
+
+  questContentState.isLoading = true
+
   questContentState.loadPromise = fetchQuestContentRows()
-    .then((rows) => {
-      const groupedRows = groupQuestRows(rows)
-      const nextByQuest = Object.entries(groupedRows).reduce((result, [questId, records]) => {
-        result[questId] = buildQuestDefinition(questId, records)
-        return result
-      }, {})
+    .then(async (rows) => {
+      const nextByQuest = applyRowsToState(rows)
 
       questContentState.byQuest = nextByQuest
       questContentState.loaded = true
+      questContentState.loadedFromCache = false
+      questContentState.offlineBlocked = false
       questContentState.updatedAt = new Date().toISOString()
+
+      await saveQuestContentCache({
+        items: rows,
+        fetchedAt: questContentState.updatedAt,
+        source: 'sheet'
+      })
+
       return nextByQuest
     })
     .catch((error) => {

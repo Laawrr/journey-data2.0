@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import { createAppRouter } from './router'
+import { hydrateOfflineStores } from './services/offline/bootstrap'
 import { setupInstallPromptListeners, registerServiceWorker } from './services/pwa'
 import { useAuthStore } from './stores/auth'
 import { usePwaStore } from './stores/pwa'
@@ -22,8 +23,7 @@ async function bootstrap() {
 
   setupInstallPromptListeners(pwaStore)
 
-  await authStore.restoreSession()
-  progressStore.restoreSessionSnapshot(authStore.user)
+  await hydrateOfflineStores(pinia)
 
   const router = createAppRouter(pinia)
 
