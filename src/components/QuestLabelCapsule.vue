@@ -24,15 +24,15 @@ defineProps({
   justify-content: center;
   width: fit-content;
   max-width: 100%;
-  min-height: 2.4rem;
-  padding: 0.5rem 1rem;
+  min-height: 2.6rem;
+  padding: 0.55rem 1.05rem;
   border-radius: 999px;
   border: 1px solid rgba(135, 76, 98, 0.12);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(247, 251, 250, 0.78)),
     rgba(242, 211, 136, 0.14);
   color: var(--color-primary);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;

@@ -32,10 +32,13 @@ defineProps({
 .dialogue-panel header {
   color: var(--color-primary);
   font-weight: 800;
+  font-size: 1.02rem;
+  line-height: 1.15;
 }
 
 .dialogue-panel p {
   margin: 0;
   line-height: 1.65;
+  font-size: 1.02rem;
 }
 </style>

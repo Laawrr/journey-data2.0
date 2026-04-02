@@ -1076,8 +1076,8 @@ watch(
 }
 
 .quest-loading {
-  min-height: min(20rem, 42vh);
-  width: min(560px, calc(100% - 2rem));
+  min-height: min(18.5rem, 42vh);
+  width: min(600px, calc(100% - 2rem));
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -1128,40 +1128,41 @@ watch(
 .quest-loading__shell {
   display: grid;
   justify-items: center;
-  gap: 1rem;
+  gap: 0.95rem;
   text-align: center;
 }
 
 .quest-loading__eyebrow {
   display: inline-flex;
   align-items: center;
-  min-height: 2rem;
-  padding: 0.34rem 0.82rem;
+  min-height: 2.25rem;
+  padding: 0.42rem 0.95rem;
   border-radius: 999px;
   border: 1px solid var(--quest-chip-border, rgba(135, 76, 98, 0.1));
   background: var(--quest-chip-bg, rgba(255, 255, 255, 0.72));
   color: var(--color-primary);
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .quest-loading__title {
-  max-width: 14ch;
+  max-width: 16ch;
   margin: 0;
   text-wrap: balance;
+  line-height: 1.05;
 }
 
 .quest-loading__dots {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.65rem;
 }
 
 .quest-loading__dots span {
-  width: 0.78rem;
-  height: 0.78rem;
+  width: 0.84rem;
+  height: 0.84rem;
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(242, 211, 136, 0.95), rgba(167, 210, 203, 0.92));
   box-shadow: 0 10px 18px rgba(89, 122, 116, 0.14);
@@ -1191,8 +1192,8 @@ watch(
 .quest-story__cast-card {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.8rem 0.9rem;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
   border-radius: var(--radius-lg);
   border: 1px solid var(--page-card-border, rgba(135, 76, 98, 0.1));
   background:
@@ -1205,24 +1206,26 @@ watch(
 }
 
 .quest-story__cast-image {
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
   flex: 0 0 auto;
 }
 
 .quest-story__cast-copy {
   display: grid;
-  gap: 0.2rem;
+  gap: 0.25rem;
 }
 
 .quest-story__cast-copy strong {
   color: var(--color-primary);
+  font-size: 1.02rem;
+  line-height: 1.1;
 }
 
 .quest-story__cast-copy span {
   color: var(--color-text-soft);
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;

@@ -136,6 +136,7 @@ function isFractionLine(line) {
     ref="questThreePageRef"
     class="page-grid quest-three-page quest-three-page--with-read-fab"
     :class="`quest-three-page--${scene.tone || 'mean'}`"
+    :data-quest-id="'quest-3'"
   >
     <section class="page-card section-card split-layout quest-three__hero animate-fade-up" style="--delay: 0.02s">
       <div class="quest-three__hero-copy">
@@ -171,6 +172,23 @@ function isFractionLine(line) {
     </section>
 
     <section class="page-card section-card quest-three__lesson animate-fade-up" style="--delay: 0.08s">
+      <div class="quest-scene-bg quest-scene-bg--q3" aria-hidden="true">
+        <img
+          src="/story-assets/wise_mean.png"
+          class="quest-scene-bg__img quest-scene-bg__img--right"
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
+        <img
+          src="/story-assets/balanced_median.png"
+          class="quest-scene-bg__img quest-scene-bg__img--left"
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
+        <div class="quest-scene-bg__clouds"></div>
+      </div>
       <div class="quest-three__lesson-shell">
         <div class="quest-three__flow">
           <section class="quest-three__section">
@@ -413,13 +431,13 @@ function isFractionLine(line) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.1rem;
-  padding: 0.42rem 0.92rem;
+  min-height: 2.25rem;
+  padding: 0.48rem 1rem;
   border-radius: 999px;
   border: 1px solid rgba(135, 76, 98, 0.12);
   background: rgba(255, 255, 255, 0.78);
   color: var(--color-primary);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -518,13 +536,96 @@ function isFractionLine(line) {
 }
 
 .quest-three__lesson {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #e0d8ff;
+  padding-bottom: clamp(140px, 20%, 220px) !important;
+}
+.quest-three__lesson::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at top right, rgba(255, 255, 255, 0.32) 0%, transparent 52%);
+}
+.quest-scene-bg--q3 {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.quest-scene-bg--q3 .quest-scene-bg__img {
+  position: absolute;
+  bottom: 0;
+  width: auto;
+  height: clamp(200px, 42%, 340px);
+  object-fit: contain;
+  object-position: bottom;
+  opacity: 0.88;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.1));
+  /* Fade out artwork toward the top so it never competes with text */
+  -webkit-mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 1) 60%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 1) 60%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+.quest-scene-bg--q3 .quest-scene-bg__img--left {
+  left: clamp(-60px, -4vw, -10px);
+}
+.quest-scene-bg--q3 .quest-scene-bg__img--right {
+  right: clamp(-60px, -4vw, -10px);
+}
+.quest-scene-bg--q3 .quest-scene-bg__clouds {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: clamp(60px, 13%, 95px);
   background:
-    radial-gradient(circle at top right, rgba(242, 211, 136, 0.12), transparent 24%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(247, 251, 250, 0.86)),
-    rgba(255, 255, 255, 0.76);
+    url('/story-assets/clouds.png') -10px bottom / auto 100% no-repeat,
+    url('/story-assets/clouds.png') calc(100% + 10px) bottom / auto 100% no-repeat;
+  opacity: 0.52;
+}
+
+@supports not (mask-image: linear-gradient(to top, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0))) {
+  .quest-scene-bg--q3 .quest-scene-bg__img {
+    height: clamp(170px, 36%, 280px);
+    opacity: 0.7;
+  }
+}
+/* Make SummaryCard/lesson cards transparent — inner cards keep their own bg */
+.quest-three__lesson :deep(.summary-card),
+.quest-three__lesson :deep([class*='summary-card']) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+@media (max-width: 640px) {
+  .quest-scene-bg--q3 .quest-scene-bg__img {
+    height: clamp(95px, 25vw, 155px);
+  }
+  .quest-three__lesson {
+    padding-bottom: clamp(100px, 25vw, 165px) !important;
+  }
 }
 
 .quest-three__lesson-shell {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 1.25rem;
   width: 100%;
