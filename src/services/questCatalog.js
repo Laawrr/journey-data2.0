@@ -84,8 +84,8 @@ export const QUESTS = [
     introScorecard: {
       hint: 'Analyze the data carefully and answer the following questions',
       rows: [
-        { label: 'Team A', scores: '20,22,18,25,15' },
-        { label: 'Team B', scores: '20,20,20,20,20' }
+        { label: 'Team Ginebra', scores: '20,22,18,25,15' },
+        { label: 'Team TNT', scores: '20,20,20,20,20' }
       ]
     },
     cardImage: QUEST_BANNERS.quest2,
@@ -108,12 +108,11 @@ export const QUESTS = [
     ],
     showGuideCard: false,
     storyLead: 'The Marketplace Challenge',
-    storyNote: 'The King asks both teams to prove their claim with data.',
+    introLeadLines: [
+      'The Data Explorers are divided into teams.',
+      'Scenario: Two basketball Teams claim superiority'
+    ],
     dialogues: [
-      {
-        speaker: 'King',
-        text: 'The Data Explorers are divided into teams.'
-      },
       {
         speaker: 'Team Ginebra Captain',
         text: 'We can score high points.'

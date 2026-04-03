@@ -158,7 +158,11 @@ function doGet() {
       'createStudent',
       'updateStudent',
       'setStudentAccountStatus',
-      'deleteStudent'
+      'deleteStudent',
+      'listAdminQuestContent',
+      'createAdminQuestContent',
+      'updateAdminQuestContent',
+      'deleteAdminQuestContent'
     ],
     sheets: HEADERS
   })
@@ -224,6 +228,14 @@ function doPost(e) {
         return jsonResponse(setStudentAccountStatus(payload))
       case 'deleteStudent':
         return jsonResponse(deleteStudent(payload))
+      case 'listAdminQuestContent':
+        return jsonResponse(listAdminQuestContent(payload))
+      case 'createAdminQuestContent':
+        return jsonResponse(createAdminQuestContent(payload))
+      case 'updateAdminQuestContent':
+        return jsonResponse(updateAdminQuestContent(payload))
+      case 'deleteAdminQuestContent':
+        return jsonResponse(deleteAdminQuestContent(payload))
       default:
         throw new Error('Unknown action: ' + action)
     }
@@ -836,6 +848,284 @@ function getQuestContent(payload) {
     items: items,
     updatedAt: new Date().toISOString()
   }
+}
+
+function readQuestContentAdminRows() {
+  var headers = HEADERS.questContent
+  var sheet = getSheet(SHEETS.questContent)
+  var values = getSheetValues(sheet)
+  var rows = []
+
+  for (var index = 1; index < values.length; index += 1) {
+    if (!rowHasValues(values[index])) {
+      continue
+    }
+
+    var line = values[index]
+    var record = {}
+
+    for (var col = 0; col < headers.length; col += 1) {
+      record[headers[col]] = line[col]
+    }
+
+    rows.push({
+      sheetRow: index + 1,
+      questId: toTextValue(record.questId),
+      questSlug: toTextValue(record.questSlug),
+      sectionName: toTextValue(record.sectionName),
+      activityType: toTextValue(record.activityType),
+      questionId: toTextValue(record.questionId),
+      order: asNumber(record.order),
+      questionType: toTextValue(record.questionType),
+      question: toTextValue(record.question),
+      promptText: toTextValue(record.promptText),
+      possibleAnswers: toTextValue(record.possibleAnswers),
+      correctAnswer: toTextValue(record.correctAnswer),
+      explanation: toTextValue(record.explanation),
+      points: asNumber(record.points || 1),
+      required: parseBooleanFlag(record.required, true),
+      sourceNotes: toTextValue(record.sourceNotes),
+      inputMode: toTextValue(record.inputMode),
+      answerFormat: toTextValue(record.answerFormat)
+    })
+  }
+
+  return rows
+}
+
+function findQuestContentSheetRowIndex(questId, questionId) {
+  var headers = HEADERS.questContent
+  var values = getSheetValues(getSheet(SHEETS.questContent))
+  var questColumn = headers.indexOf('questId')
+  var questionColumn = headers.indexOf('questionId')
+  var normalizedQuestId = String(questId || '').trim()
+  var normalizedQuestionId = String(questionId || '').trim()
+
+  for (var index = 1; index < values.length; index += 1) {
+    if (
+      String(values[index][questColumn] || '').trim() === normalizedQuestId &&
+      String(values[index][questionColumn] || '').trim() === normalizedQuestionId
+    ) {
+      return index + 1
+    }
+  }
+
+  return -1
+}
+
+function assertQuestContentUniquePair(questId, questionId, exceptSheetRow) {
+  var rowIndex = findQuestContentSheetRowIndex(questId, questionId)
+
+  if (rowIndex === -1) {
+    return
+  }
+
+  if (exceptSheetRow && rowIndex === exceptSheetRow) {
+    return
+  }
+
+  throw new Error('That question ID is already used for this quest.')
+}
+
+function normalizeQuestContentSheetRecord(payload) {
+  var source = payload && payload.record ? payload.record : payload || {}
+  var possibleAnswersValue = source.possibleAnswers
+  var possibleAnswersText = ''
+
+  if (Array.isArray(possibleAnswersValue)) {
+    possibleAnswersText = JSON.stringify(possibleAnswersValue)
+  } else if (possibleAnswersValue !== undefined && possibleAnswersValue !== null) {
+    possibleAnswersText = toTextValue(possibleAnswersValue)
+  }
+
+  var correctAnswerValue = source.correctAnswer
+  var correctAnswerText = ''
+
+  if (typeof correctAnswerValue === 'object' && correctAnswerValue !== null) {
+    correctAnswerText = JSON.stringify(correctAnswerValue)
+  } else if (correctAnswerValue !== undefined && correctAnswerValue !== null) {
+    correctAnswerText = toTextValue(correctAnswerValue)
+  }
+
+  var orderValue = asNumber(source.order)
+  var pointsRaw = source.points
+  var pointsValue =
+    pointsRaw === undefined || pointsRaw === null || pointsRaw === ''
+      ? 1
+      : asNumber(pointsRaw)
+
+  if (pointsValue < 0) {
+    pointsValue = 1
+  }
+
+  return {
+    questId: toTextValue(source.questId).trim(),
+    questSlug: toTextValue(source.questSlug).trim(),
+    sectionName: toTextValue(source.sectionName).trim() || 'main',
+    activityType: toTextValue(source.activityType).trim() || 'quiz',
+    questionId: toTextValue(source.questionId).trim(),
+    order: orderValue > 0 ? orderValue : 1,
+    questionType: toTextValue(source.questionType).trim() || 'short_answer',
+    question: toTextValue(source.question).trim(),
+    promptText: toTextValue(source.promptText),
+    possibleAnswers: possibleAnswersText,
+    correctAnswer: correctAnswerText,
+    explanation: toTextValue(source.explanation),
+    points: pointsValue,
+    required: parseBooleanFlag(source.required, true) ? 'TRUE' : 'FALSE',
+    sourceNotes: toTextValue(source.sourceNotes),
+    inputMode: toTextValue(source.inputMode),
+    answerFormat: toTextValue(source.answerFormat)
+  }
+}
+
+function validateQuestContentSheetRecord(record) {
+  if (!record.questId) {
+    throw new Error('Quest ID is required.')
+  }
+
+  if (!record.questionId) {
+    throw new Error('Question ID is required.')
+  }
+
+  if (!record.question) {
+    throw new Error('Question text is required.')
+  }
+}
+
+function writeQuestContentRowAt(sheetRow, record) {
+  var sheet = getSheet(SHEETS.questContent)
+  var headers = HEADERS.questContent
+  var row = headers.map(function (header) {
+    return record[header] !== undefined && record[header] !== null ? record[header] : ''
+  })
+
+  sheet.getRange(sheetRow, 1, 1, headers.length).setValues([row])
+}
+
+function listAdminQuestContent(payload) {
+  requireAdminUser(payload)
+
+  return {
+    success: true,
+    items: readQuestContentAdminRows(),
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function createAdminQuestContent(payload) {
+  return withDocumentLock(function () {
+    requireAdminUser(payload)
+
+    var record = normalizeQuestContentSheetRecord(payload)
+    validateQuestContentSheetRecord(record)
+    assertQuestContentUniquePair(record.questId, record.questionId, 0)
+
+    appendRecord(SHEETS.questContent, HEADERS.questContent, record)
+
+    var createdRow = findQuestContentSheetRowIndex(record.questId, record.questionId)
+    var adminRecord = readQuestContentAdminRows().find(function (item) {
+      return item.sheetRow === createdRow
+    })
+
+    logActivity(
+      'quest_content_create',
+      payload.requestingUserId,
+      payload.requestingEmail || '',
+      'QuestContent',
+      record.questId + ' / ' + record.questionId
+    )
+
+    return {
+      success: true,
+      item: adminRecord || { sheetRow: createdRow, questId: record.questId, questionId: record.questionId },
+      updatedAt: new Date().toISOString()
+    }
+  })
+}
+
+function updateAdminQuestContent(payload) {
+  return withDocumentLock(function () {
+    requireAdminUser(payload)
+
+    var sheetRow = asNumber(payload.sheetRow)
+    var sheet = getSheet(SHEETS.questContent)
+    var lastRow = sheet.getLastRow()
+
+    if (sheetRow < 2 || sheetRow > lastRow) {
+      throw new Error('Invalid quest content row.')
+    }
+
+    var record = normalizeQuestContentSheetRecord(payload)
+    validateQuestContentSheetRecord(record)
+    assertQuestContentUniquePair(record.questId, record.questionId, sheetRow)
+
+    writeQuestContentRowAt(sheetRow, record)
+
+    var adminRecord = readQuestContentAdminRows().find(function (item) {
+      return item.sheetRow === sheetRow
+    })
+
+    logActivity(
+      'quest_content_update',
+      payload.requestingUserId,
+      payload.requestingEmail || '',
+      'QuestContent',
+      record.questId + ' / ' + record.questionId
+    )
+
+    return {
+      success: true,
+      item: adminRecord || { sheetRow: sheetRow, questId: record.questId, questionId: record.questionId },
+      updatedAt: new Date().toISOString()
+    }
+  })
+}
+
+function deleteAdminQuestContent(payload) {
+  return withDocumentLock(function () {
+    requireAdminUser(payload)
+
+    var sheetRow = asNumber(payload.sheetRow)
+
+    if (sheetRow >= 2) {
+      getSheet(SHEETS.questContent).deleteRow(sheetRow)
+      logActivity(
+        'quest_content_delete',
+        payload.requestingUserId,
+        payload.requestingEmail || '',
+        'QuestContent',
+        'row ' + sheetRow
+      )
+
+      return {
+        success: true,
+        updatedAt: new Date().toISOString()
+      }
+    }
+
+    var questId = toTextValue(payload.questId).trim()
+    var questionId = toTextValue(payload.questionId).trim()
+    var rowIndex = findQuestContentSheetRowIndex(questId, questionId)
+
+    if (rowIndex === -1) {
+      throw new Error('Quest question row not found.')
+    }
+
+    getSheet(SHEETS.questContent).deleteRow(rowIndex)
+    logActivity(
+      'quest_content_delete',
+      payload.requestingUserId,
+      payload.requestingEmail || '',
+      'QuestContent',
+      questId + ' / ' + questionId
+    )
+
+    return {
+      success: true,
+      updatedAt: new Date().toISOString()
+    }
+  })
 }
 
 function getFinalSummary(payload) {

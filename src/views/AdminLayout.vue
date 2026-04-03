@@ -26,6 +26,11 @@ const navigationItems = [
     label: 'Reports',
     name: 'admin-reports',
     matches: ['admin-reports']
+  },
+  {
+    label: 'Quiz content',
+    name: 'admin-quiz',
+    matches: ['admin-quiz']
   }
 ]
 
@@ -44,11 +49,11 @@ function isActive(item) {
 
 <template>
   <section class="page-grid admin-layout">
-    <p v-if="showOfflineAdminBanner" class="admin-layout__offline-banner">
+    <p v-if="showOfflineAdminBanner" class="admin-layout__offline-banner no-print">
       You are offline. Teacher tools need an internet connection to load Google Sheets data.
     </p>
 
-    <section class="page-card section-card admin-layout__hero">
+    <section class="page-card section-card admin-layout__hero no-print">
       <div class="stack-md">
         <span class="eyebrow">The Journey of the Center of Data</span>
         <div class="stack-sm">

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import AdminStatCard from '@/components/admin/AdminStatCard.vue'
+import AdminSummaryLineChart from '@/components/admin/AdminSummaryLineChart.vue'
 import RecentActivityPanel from '@/components/admin/RecentActivityPanel.vue'
 import SectionSummaryCard from '@/components/admin/SectionSummaryCard.vue'
 import { getAdminSummaryData } from '@/services/adminService'
@@ -33,40 +34,10 @@ const statCards = computed(() => {
       tone: 'accent'
     },
     {
-      title: 'Banned Accounts',
-      value: summary.value.bannedStudents,
-      description: 'Student accounts currently blocked from signing in.',
-      tone: 'secondary'
-    },
-    {
       title: 'In Progress',
       value: summary.value.inProgressStudents,
       description: 'Learners still moving through the quest progression.',
       tone: 'secondary'
-    },
-    {
-      title: 'Average Score',
-      value: summary.value.averageTotalScore,
-      description: 'Average total score across the graded quests.',
-      tone: 'default'
-    },
-    {
-      title: 'Most Completed Quest',
-      value: summary.value.mostCompletedQuest?.questTitle || 'No data yet',
-      description: `${summary.value.mostCompletedQuest?.completed || 0} learners completed this quest.`,
-      tone: 'accent'
-    },
-    {
-      title: 'Least Completed Quest',
-      value: summary.value.leastCompletedQuest?.questTitle || 'No data yet',
-      description: `${summary.value.leastCompletedQuest?.completed || 0} learners completed this quest.`,
-      tone: 'secondary'
-    },
-    {
-      title: 'END QUEST Finished',
-      value: summary.value.endQuestCompletedStudents,
-      description: 'Students who already completed the final journey checkpoint.',
-      tone: 'default'
     }
   ]
 })
@@ -118,7 +89,7 @@ onBeforeUnmount(() => {
       <div class="admin-dashboard__top page-head">
         <div class="stack-sm">
           <span class="eyebrow">Admin Overview</span>
-          <h2 class="heading-md">Classroom monitoring at a glance</h2>
+          <h2 class="heading-md">Classroom monitoring</h2>
           <p class="text-soft">
             Review totals, check quest completion patterns, and watch recent learner updates from
             one dashboard.
@@ -132,14 +103,23 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div v-if="summary" class="summary-grid">
-        <AdminStatCard
-          v-for="card in statCards"
-          :key="card.title"
-          :title="card.title"
-          :value="card.value"
-          :description="card.description"
-          :tone="card.tone"
+      <div v-if="summary" class="admin-dashboard__summary-block">
+        <div class="summary-grid admin-dashboard__summary-cards">
+          <AdminStatCard
+            v-for="card in statCards"
+            :key="card.title"
+            :title="card.title"
+            :value="card.value"
+            :description="card.description"
+            :tone="card.tone"
+          />
+        </div>
+
+        <AdminSummaryLineChart
+          class="no-print"
+          :total-students="summary.totalStudents"
+          :passed-students="summary.passedStudents"
+          :in-progress-students="summary.inProgressStudents"
         />
       </div>
     </section>
@@ -206,6 +186,21 @@ onBeforeUnmount(() => {
   gap: 1rem;
   align-items: flex-start;
   flex-wrap: wrap;
+}
+
+.admin-dashboard__summary-block {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.admin-dashboard__summary-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .admin-dashboard__summary-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 .admin-dashboard__quest-meta {

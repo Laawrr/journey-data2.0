@@ -8,13 +8,11 @@ import {
   createStudentRecord,
   deleteStudentRecord,
   getAllStudentsData,
-  getSectionSummaryData,
   getStudentSubmissionRecordsData,
   setStudentRecordStatus,
   updateStudentRecord
 } from '@/services/adminService'
 import { exportStudentSubmissionRecordsToExcel } from '@/services/adminReports'
-import { QUESTS } from '@/services/questCatalog'
 import {
   validateBirthday,
   validateEmail,
@@ -68,7 +66,6 @@ function createDefaultFormErrors() {
 
 const filters = reactive(createDefaultFilters())
 const students = ref([])
-const sections = ref([])
 const meta = ref(null)
 const isLoading = ref(false)
 const error = ref('')
@@ -82,17 +79,6 @@ const formErrors = reactive(createDefaultFormErrors())
 const actionMessage = ref('')
 
 let filterTimeoutId = 0
-
-const questOptions = computed(() => [
-  ...QUESTS.map((quest) => ({
-    value: quest.id,
-    label: quest.title
-  })),
-  {
-    value: 'summary',
-    label: 'Summary'
-  }
-])
 
 const visiblePassed = computed(() => students.value.filter((student) => student.passed).length)
 const visibleInProgress = computed(
@@ -185,15 +171,6 @@ function validateStudentForm() {
   )
 }
 
-async function loadSections() {
-  try {
-    const result = await getSectionSummaryData(authStore.user)
-    sections.value = (result.data || []).map((item) => item.section)
-  } catch (loadError) {
-    sections.value = []
-  }
-}
-
 async function loadStudents() {
   isLoading.value = true
   error.value = ''
@@ -210,7 +187,7 @@ async function loadStudents() {
 }
 
 async function refreshStudentWorkspace() {
-  await Promise.all([loadSections(), loadStudents()])
+  await loadStudents()
 }
 
 function scheduleLoad() {
@@ -218,10 +195,6 @@ function scheduleLoad() {
   filterTimeoutId = window.setTimeout(() => {
     loadStudents()
   }, 220)
-}
-
-function resetFilters() {
-  Object.assign(filters, createDefaultFilters())
 }
 
 function updateFilters(nextFilters) {
@@ -406,7 +379,7 @@ onBeforeUnmount(() => {
           <h2 class="heading-md">Teacher-ready student management</h2>
           <p class="text-soft">
             Review live classroom counts, manage student accounts, and export clean submission
-            records for every student currently included by the active filters.
+            records. Use search to narrow the list by name, username, email, or section.
           </p>
           <p v-if="meta?.warning" class="error-text">{{ meta.warning }}</p>
           <p v-if="error" class="error-text">{{ error }}</p>
@@ -458,23 +431,22 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <StudentFilters
-      :model-value="filters"
-      :sections="sections"
-      :quests="questOptions"
-      @update:model-value="updateFilters"
-      @reset="resetFilters"
-    />
+    <section class="page-card section-card admin-students__data">
+      <div class="admin-students__search">
+        <StudentFilters :model-value="filters" @update:model-value="updateFilters" />
+      </div>
 
-    <StudentTable
-      :students="students"
-      :busy-student-id="busyStudentId"
-      @view-detail="openStudentDetail"
-      @edit-student="fillStudentForm"
-      @toggle-status="toggleStudentStatus"
-      @delete-student="deleteStudent"
-      @print-report="openPrintableReport"
-    />
+      <StudentTable
+        embedded
+        :students="students"
+        :busy-student-id="busyStudentId"
+        @view-detail="openStudentDetail"
+        @edit-student="fillStudentForm"
+        @toggle-status="toggleStudentStatus"
+        @delete-student="deleteStudent"
+        @print-report="openPrintableReport"
+      />
+    </section>
 
     <div v-if="isStudentModalOpen" class="admin-students__modal" @click.self="closeStudentModal">
       <div class="admin-students__modal-scrim" @click="closeStudentModal"></div>
@@ -585,6 +557,16 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.admin-students__data {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.admin-students__search {
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid rgba(135, 76, 98, 0.08);
 }
 
 .admin-students__modal {

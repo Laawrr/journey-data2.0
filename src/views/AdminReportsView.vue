@@ -158,13 +158,27 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="page-grid">
-    <section class="page-card section-card stack-md">
+  <section class="page-grid admin-reports">
+    <header class="admin-reports__print-header" aria-hidden="true">
+      <h1 class="admin-reports__print-title">{{ reportTitle }}</h1>
+      <p class="admin-reports__print-sub">
+        Generated {{ generatedAt || '—' }} · Section {{ filters.section || 'All sections' }} ·
+        {{ filters.reportType === 'overall'
+          ? 'Overall class'
+          : filters.reportType === 'section'
+            ? 'By section'
+            : filters.reportType === 'passed'
+              ? 'Passed students'
+              : 'Incomplete students' }}
+      </p>
+    </header>
+
+    <section class="page-card section-card admin-reports__intro stack-md">
       <div class="admin-reports__top page-head">
         <div class="stack-sm">
           <span class="eyebrow">Printable Reports</span>
           <h2 class="heading-md">{{ reportTitle }}</h2>
-          <p class="text-soft">
+          <p class="text-soft admin-reports__lede">
             Prepare classroom summaries, print clean report pages, and export Excel-friendly tables
             for both student progress and activity logs.
           </p>
@@ -194,7 +208,7 @@ onBeforeUnmount(() => {
         @update:model-value="updateFilters"
       />
 
-      <div class="summary-grid">
+      <div class="summary-grid admin-reports__summary">
         <AdminStatCard
           title="Included Students"
           :value="reportSummary.totalStudents"
@@ -220,14 +234,21 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <section class="page-card section-card stack-lg">
-      <div class="stack-sm">
-        <h2 class="heading-md">Report Preview</h2>
-        <p class="text-soft">
-          Generated: {{ generatedAt || 'Preparing report...' }} | Section:
-          {{ filters.section || 'All Sections' }} | Mode: {{ filters.reportType }}
-        </p>
-      </div>
+    <section class="page-card section-card admin-reports__panel stack-lg">
+      <header class="admin-reports__panel-head">
+        <div class="stack-sm">
+          <h2 class="heading-md">Student progress</h2>
+          <p class="text-soft">
+            Rows reflect the filters above. Use horizontal scroll on small screens if the table is
+            wide.
+          </p>
+        </div>
+        <ul class="admin-reports__meta-chips no-print" aria-label="Report context">
+          <li>{{ generatedAt || 'Preparing report…' }}</li>
+          <li>{{ filters.section || 'All sections' }}</li>
+          <li>{{ filters.reportType }}</li>
+        </ul>
+      </header>
 
       <div v-if="filteredStudents.length" class="admin-reports__table data-table-shell">
         <div class="data-table-scroll">
@@ -270,17 +291,19 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <p v-else class="text-soft">No student rows match the current report filters.</p>
+      <p v-else class="text-soft admin-reports__empty">No student rows match the current report filters.</p>
     </section>
 
-    <section class="page-card section-card stack-lg">
-      <div class="stack-sm">
-        <h2 class="heading-md">Activity Log Preview</h2>
-        <p class="text-soft">
-          This preview shows the most recent activity rows for the students included in the current
-          report scope. Export to Excel for the full filtered log set.
-        </p>
-      </div>
+    <section class="page-card section-card admin-reports__panel stack-lg">
+      <header class="admin-reports__panel-head">
+        <div class="stack-sm">
+          <h2 class="heading-md">Activity log</h2>
+          <p class="text-soft">
+            Recent actions for students in this report. Export to Excel for the full filtered log
+            set.
+          </p>
+        </div>
+      </header>
 
       <div v-if="recentActivityPreview.length" class="admin-reports__table data-table-shell">
         <div class="data-table-scroll">
@@ -309,12 +332,24 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <p v-else class="text-soft">No activity log rows match the current report filters.</p>
+      <p v-else class="text-soft admin-reports__empty">No activity log rows match the current report filters.</p>
     </section>
   </section>
 </template>
 
 <style scoped>
+.admin-reports__intro {
+  gap: 1.35rem;
+}
+
+.admin-reports__lede {
+  max-width: 44rem;
+}
+
+.admin-reports__summary {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
 .admin-reports__top {
   display: flex;
   justify-content: space-between;
@@ -330,7 +365,147 @@ onBeforeUnmount(() => {
   justify-content: flex-end;
 }
 
+.admin-reports__panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid rgba(135, 76, 98, 0.08);
+}
+
+.admin-reports__meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-text-soft);
+}
+
+.admin-reports__meta-chips li {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(242, 211, 136, 0.22);
+  color: var(--color-primary);
+}
+
 .admin-reports__table {
   min-width: 0;
+}
+
+.admin-reports__empty {
+  margin: 0;
+  padding: 0.5rem 0;
+}
+
+.admin-reports__print-header {
+  display: none;
+}
+
+.admin-reports__print-title {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-heading);
+  font-size: 1.35rem;
+  color: var(--color-text);
+}
+
+.admin-reports__print-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--color-text-soft);
+}
+
+@media print {
+  .admin-reports__print-header {
+    display: block;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid #ccc;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .admin-reports__top {
+    display: none !important;
+  }
+
+  /* Document-style summary: keep values, drop decorative card copy */
+  .admin-reports :deep(.admin-stat-card p.text-soft) {
+    display: none !important;
+  }
+
+  .admin-reports :deep(.admin-stat-card .eyebrow) {
+    font-size: 0.72rem !important;
+    letter-spacing: 0.04em;
+  }
+
+  .admin-reports :deep(.admin-stat-card__value) {
+    font-size: 1.5rem !important;
+  }
+
+  /* Class snapshot / line chart must never appear in this report */
+  .admin-reports :deep(.admin-summary-chart) {
+    display: none !important;
+  }
+
+  .admin-reports__intro {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .admin-reports__panel {
+    break-inside: auto;
+    page-break-inside: auto;
+    box-shadow: none !important;
+    border: 1px solid #ddd !important;
+    background: #fff !important;
+    margin-bottom: 0.75rem;
+  }
+
+  .admin-reports__panel-head {
+    border-bottom-color: #ccc !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .admin-reports__meta-chips {
+    display: none !important;
+  }
+
+  .data-table-shell {
+    border: 1px solid #ddd !important;
+    background: #fff !important;
+    break-inside: auto;
+  }
+
+  .data-table {
+    min-width: 0 !important;
+  }
+
+  .data-table thead {
+    display: table-header-group;
+  }
+
+  .data-table th {
+    background: #f0f4f3 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.45rem 0.5rem !important;
+    font-size: 0.78rem !important;
+  }
+
+  .data-table tbody tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }
 </style>
