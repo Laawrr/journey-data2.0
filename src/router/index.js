@@ -22,6 +22,7 @@ const AdminStudentsView = () => import('@/views/AdminStudentsView.vue')
 const AdminStudentDetailView = () => import('@/views/AdminStudentDetailView.vue')
 const AdminLeaderboardView = () => import('@/views/AdminLeaderboardView.vue')
 const AdminReportsView = () => import('@/views/AdminReportsView.vue')
+const AdminQuizView = () => import('@/views/AdminQuizView.vue')
 const NotFoundView = () => import('@/views/NotFoundView.vue')
 
 const routes = [
@@ -132,6 +133,11 @@ const routes = [
         path: 'reports',
         name: 'admin-reports',
         component: AdminReportsView
+      },
+      {
+        path: 'quiz',
+        name: 'admin-quiz',
+        component: AdminQuizView
       }
     ]
   },

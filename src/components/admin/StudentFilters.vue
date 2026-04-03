@@ -3,217 +3,83 @@ const props = defineProps({
   modelValue: {
     type: Object,
     required: true
-  },
-  sections: {
-    type: Array,
-    default: () => []
-  },
-  quests: {
-    type: Array,
-    default: () => []
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'reset'])
+const emit = defineEmits(['update:modelValue'])
 
-function updateField(field, value) {
+function updateSearch(value) {
   emit('update:modelValue', {
     ...props.modelValue,
-    [field]: value
+    search: value
   })
 }
 </script>
 
 <template>
-  <section class="page-card student-filters">
-    <div class="student-filters__grid">
-      <label class="field-group student-filters__search">
-        <span class="student-filters__label-chip">Search</span>
-        <div class="student-filters__search-box">
-          <span class="student-filters__search-icon">Search</span>
-          <input
-            :value="modelValue.search"
-            class="field-input student-filters__input student-filters__input--search"
-            type="text"
-            placeholder="Search by name, username, email, or section"
-            @input="updateField('search', $event.target.value)"
-          />
-        </div>
-      </label>
-
-      <label class="field-group student-filters__control">
-        <span class="student-filters__label-chip">Section</span>
-        <select
-          :value="modelValue.section"
+  <section class="student-filters" aria-label="Search students">
+    <label class="student-filters__field">
+      <span class="student-filters__label">Search students</span>
+      <div class="student-filters__input-wrap">
+        <span class="student-filters__icon" aria-hidden="true" />
+        <input
+          :value="modelValue.search"
           class="field-input student-filters__input"
-          @change="updateField('section', $event.target.value)"
-        >
-          <option value="">All Sections</option>
-          <option v-for="section in sections" :key="section" :value="section">{{ section }}</option>
-        </select>
-      </label>
-
-      <label class="field-group student-filters__control">
-        <span class="student-filters__label-chip">Account</span>
-        <select
-          :value="modelValue.accountStatus"
-          class="field-input student-filters__input"
-          @change="updateField('accountStatus', $event.target.value)"
-        >
-          <option value="">All Accounts</option>
-          <option value="ACTIVE">Active</option>
-          <option value="BANNED">Banned</option>
-        </select>
-      </label>
-
-      <label class="field-group student-filters__control">
-        <span class="student-filters__label-chip">Status</span>
-        <select
-          :value="modelValue.status"
-          class="field-input student-filters__input"
-          @change="updateField('status', $event.target.value)"
-        >
-          <option value="">All Statuses</option>
-          <option value="NOT_STARTED">Not Started</option>
-          <option value="IN_PROGRESS">In Progress</option>
-          <option value="PASSED">Passed</option>
-        </select>
-      </label>
-
-      <label class="field-group student-filters__control">
-        <span class="student-filters__label-chip">Quest</span>
-        <select
-          :value="modelValue.currentQuest"
-          class="field-input student-filters__input"
-          @change="updateField('currentQuest', $event.target.value)"
-        >
-          <option value="">All Quests</option>
-          <option v-for="quest in quests" :key="quest.value" :value="quest.value">
-            {{ quest.label }}
-          </option>
-        </select>
-      </label>
-
-      <label class="field-group student-filters__control">
-        <span class="student-filters__label-chip">Passed</span>
-        <select
-          :value="modelValue.passed"
-          class="field-input student-filters__input"
-          @change="updateField('passed', $event.target.value)"
-        >
-          <option value="">All</option>
-          <option value="yes">Passed Only</option>
-          <option value="no">Not Passed</option>
-        </select>
-      </label>
-
-      <label class="field-group student-filters__control">
-        <span class="student-filters__label-chip">Sort</span>
-        <select
-          :value="modelValue.sortBy"
-          class="field-input student-filters__input"
-          @change="updateField('sortBy', $event.target.value)"
-        >
-          <option value="name">Name</option>
-          <option value="section">Section</option>
-          <option value="score">Total Score</option>
-          <option value="updated">Last Updated</option>
-          <option value="status">Completion Status</option>
-        </select>
-      </label>
-
-      <label class="field-group student-filters__control">
-        <span class="student-filters__label-chip">Direction</span>
-        <select
-          :value="modelValue.sortDirection"
-          class="field-input student-filters__input"
-          @change="updateField('sortDirection', $event.target.value)"
-        >
-          <option value="asc">Ascending</option>
-          <option value="desc">Descending</option>
-        </select>
-      </label>
-    </div>
-
-    <div class="student-filters__actions">
-      <button class="button button-ghost" type="button" @click="$emit('reset')">Reset Filters</button>
-    </div>
+          type="search"
+          autocomplete="off"
+          placeholder="Name, username, email, or section"
+          @input="updateSearch($event.target.value)"
+        />
+      </div>
+    </label>
   </section>
 </template>
 
 <style scoped>
 .student-filters {
-  display: flex;
-  gap: 0.85rem;
-  align-items: end;
-  flex-wrap: wrap;
-  padding: 1.15rem;
-  border: 1px solid rgba(135, 76, 98, 0.08);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(247, 251, 250, 0.94)),
-    radial-gradient(circle at top left, rgba(242, 211, 136, 0.12), transparent 38%);
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 
-.student-filters__grid {
-  flex: 1 1 960px;
+.student-filters__field {
   display: grid;
-  gap: 0.85rem;
-  grid-template-columns: repeat(4, minmax(180px, 1fr));
+  gap: 0.35rem;
+  margin: 0;
+  max-width: min(520px, 100%);
 }
 
-.student-filters__actions {
-  display: flex;
-  flex: 0 0 auto;
-  justify-content: flex-end;
-  align-self: end;
-}
-
-.student-filters__search {
-  grid-column: 1 / -1;
-}
-
-.student-filters__control,
-.student-filters__search {
-  gap: 0.45rem;
-}
-
-.student-filters__label-chip {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  min-height: 1.9rem;
-  padding: 0.2rem 0.7rem;
-  border-radius: 999px;
-  background: rgba(242, 211, 136, 0.22);
-  color: var(--color-primary);
-  font-size: 0.76rem;
+.student-filters__label {
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  color: var(--color-text-soft);
 }
 
-.student-filters__search-box {
+.student-filters__input-wrap {
   position: relative;
 }
 
-.student-filters__search-icon {
+.student-filters__icon {
   position: absolute;
   top: 50%;
   left: 1rem;
   transform: translateY(-50%);
   width: 1rem;
-  overflow: hidden;
+  height: 1rem;
+  pointer-events: none;
   color: transparent;
 }
 
-.student-filters__search-icon::before,
-.student-filters__search-icon::after {
+.student-filters__icon::before,
+.student-filters__icon::after {
   content: '';
   position: absolute;
   display: block;
 }
 
-.student-filters__search-icon::before {
+.student-filters__icon::before {
   inset: 0.05rem auto auto 0;
   width: 0.72rem;
   height: 0.72rem;
@@ -221,7 +87,7 @@ function updateField(field, value) {
   border-radius: 50%;
 }
 
-.student-filters__search-icon::after {
+.student-filters__icon::after {
   right: 0.02rem;
   bottom: 0.02rem;
   width: 0.42rem;
@@ -233,50 +99,16 @@ function updateField(field, value) {
 }
 
 .student-filters__input {
-  min-height: 52px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.9);
+  min-height: 48px;
+  padding-left: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(135, 76, 98, 0.12);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 24px rgba(89, 122, 116, 0.06);
 }
 
-.student-filters__input--search {
-  padding-left: 2.9rem;
-}
-
-@media (max-width: 1180px) {
-  .student-filters__grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 760px) {
-  .student-filters__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .student-filters__search {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 560px) {
-  .student-filters {
-    align-items: stretch;
-  }
-
-  .student-filters__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .student-filters__search {
-    grid-column: span 1;
-  }
-
-  .student-filters__actions {
-    width: 100%;
-  }
-
-  .student-filters__actions .button {
-    width: 100%;
-  }
+.student-filters__input:focus {
+  outline: 2px solid rgba(135, 76, 98, 0.2);
+  outline-offset: 1px;
 }
 </style>

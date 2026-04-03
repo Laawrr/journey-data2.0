@@ -1,5 +1,7 @@
 import {
+  createAdminQuestContent as createAdminQuestContentApi,
   createStudent as createStudentApi,
+  deleteAdminQuestContent as deleteAdminQuestContentApi,
   deleteStudent as deleteStudentApi,
   generateStudentReportData as generateStudentReportDataApi,
   getAdminActivityLogs as getAdminActivityLogsApi,
@@ -11,7 +13,9 @@ import {
   getStudentDetails as getStudentDetailsApi,
   getStudentSubmissionRecords as getStudentSubmissionRecordsApi,
   getStudentResponses as getStudentResponsesApi,
+  listAdminQuestContent as listAdminQuestContentApi,
   setStudentAccountStatus as setStudentAccountStatusApi,
+  updateAdminQuestContent as updateAdminQuestContentApi,
   updateStudent as updateStudentApi
 } from '@/services/api/adminApi'
 import { isBackendConfigured } from '@/services/api/client'
@@ -150,4 +154,27 @@ export async function deleteStudentRecord(user, studentId) {
   assertGoogleSheetsReady('delete the student')
   const response = await deleteStudentApi(user, studentId)
   return response.student
+}
+
+export async function listAdminQuestContentData(user) {
+  assertGoogleSheetsReady('load quest content rows')
+  const response = await listAdminQuestContentApi(user)
+  return buildResourceResult(response.items || [])
+}
+
+export async function createAdminQuestContentRecord(user, record) {
+  assertGoogleSheetsReady('create a quest question')
+  const response = await createAdminQuestContentApi(user, record)
+  return response.item
+}
+
+export async function updateAdminQuestContentRecord(user, sheetRow, record) {
+  assertGoogleSheetsReady('update the quest question')
+  const response = await updateAdminQuestContentApi(user, sheetRow, record)
+  return response.item
+}
+
+export async function deleteAdminQuestContentRecord(user, params) {
+  assertGoogleSheetsReady('delete the quest question')
+  await deleteAdminQuestContentApi(user, params)
 }

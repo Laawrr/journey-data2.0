@@ -21,7 +21,7 @@ function updateField(field, value) {
 </script>
 
 <template>
-  <section class="page-card report-filter-panel">
+  <section class="page-card report-filter-panel no-print">
     <label class="field-group">
       <span class="field-label">Report Type</span>
       <select

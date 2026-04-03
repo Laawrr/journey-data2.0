@@ -742,13 +742,20 @@ watch(
               <p v-if="quest.storyNote || quest.storyHint" class="quest2-story__scenario text-soft">
                 {{ quest.storyNote || quest.storyHint }}
               </p>
+              <p
+                v-for="(line, idx) in quest.introLeadLines || []"
+                :key="`intro-${idx}`"
+                class="quest2-story__scenario quest2-story__intro-lead text-soft"
+              >
+                {{ line }}
+              </p>
             </header>
 
             <div class="quest2-story__body">
               <img
                 class="quest2-story__char quest2-story__char--a"
                 src="/story-assets/team_a.png"
-                alt="Team A"
+                alt="Team Ginebra"
                 loading="lazy"
                 decoding="async"
               />
@@ -768,7 +775,7 @@ watch(
               <img
                 class="quest2-story__char quest2-story__char--b"
                 src="/story-assets/team_b.png"
-                alt="Team B"
+                alt="Team TNT"
                 loading="lazy"
                 decoding="async"
               />
@@ -1542,7 +1549,7 @@ watch(
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.55rem;
 }
 
 .quest2-story__title {
@@ -1558,7 +1565,11 @@ watch(
   margin-inline: auto;
 }
 
-/* Row-aligned pairs: Team A img + card, Team B img + card; ring spans both rows */
+.quest2-story__intro-lead {
+  max-width: min(48ch, 100%);
+}
+
+/* Row-aligned pairs: Team Ginebra img + card, Team TNT img + card; ring spans both rows */
 .quest2-story__body {
   display: grid;
   grid-template-columns: minmax(6.5rem, 0.95fr) minmax(0, 1.35fr) minmax(6rem, 0.95fr);

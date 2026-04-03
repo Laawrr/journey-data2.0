@@ -17,6 +17,10 @@ const props = defineProps({
   busyStudentId: {
     type: String,
     default: ''
+  },
+  embedded: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -65,7 +69,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="page-card student-table">
+  <div class="student-table" :class="{ 'page-card': !embedded, 'student-table--embedded': embedded }">
     <div class="student-table__cards">
       <article v-for="student in students" :key="student.userId" class="student-table__card">
         <div class="student-table__card-top">
@@ -208,6 +212,12 @@ onBeforeUnmount(() => {
 .student-table {
   padding: 1rem;
   overflow: hidden;
+}
+
+.student-table--embedded {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .student-table__cards {

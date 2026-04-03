@@ -500,13 +500,24 @@ button:focus-visible {
 }
 
 @media print {
+  @page {
+    margin: 0.55in;
+  }
+
   body {
     background: #fff;
+    color: #1a1a1a;
   }
 
   .navbar,
   .network-banner,
   .no-print {
+    display: none !important;
+  }
+
+  .admin-layout__hero,
+  .admin-layout__nav,
+  .admin-layout__offline-banner {
     display: none !important;
   }
 
@@ -521,5 +532,14 @@ button:focus-visible {
     box-shadow: none !important;
     background: #fff !important;
     break-inside: avoid;
+  }
+
+  .data-table tbody tr {
+    break-inside: avoid;
+  }
+
+  /* Decorative admin chart (e.g. class snapshot) — keep printouts document-like */
+  .admin-summary-chart {
+    display: none !important;
   }
 }

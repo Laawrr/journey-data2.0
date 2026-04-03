@@ -96,3 +96,25 @@ export async function deleteStudent(user, studentId) {
     })
   )
 }
+
+export async function listAdminQuestContent(user) {
+  return requestAction('listAdminQuestContent', buildAdminPayload(user))
+}
+
+export async function createAdminQuestContent(user, record) {
+  return requestAction('createAdminQuestContent', buildAdminPayload(user, record))
+}
+
+export async function updateAdminQuestContent(user, sheetRow, record) {
+  return requestAction(
+    'updateAdminQuestContent',
+    buildAdminPayload(user, {
+      sheetRow,
+      ...record
+    })
+  )
+}
+
+export async function deleteAdminQuestContent(user, params) {
+  return requestAction('deleteAdminQuestContent', buildAdminPayload(user, params))
+}
