@@ -9,9 +9,9 @@ export const QUEST_TUTORIALS = {
       'Finish the last hall to clear the chapter.'
     ]
   },
-  'quest-6': {
+  'quest-5': {
     eyebrow: 'Chapter Guide',
-    title: 'Chapter 6 steps',
+    title: 'Chapter 5 steps',
     description: 'Finish each part to finish the quest.',
     steps: ['Read the scene.', 'Complete every task part.', 'Submit when you are ready.']
   },

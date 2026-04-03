@@ -45,17 +45,6 @@ const SCENE_CONFIG = {
     taskRight: '/story-assets/wiseman.png'
   },
   'quest-5': {
-    bg: '#b4d8ff',
-    bgData: '#9eceff',
-    bgTask: '#cfe8ff',
-    accentRgb: '0, 100, 148',
-    cloudOpa: 0.75,
-    storyLeft: '/story-assets/clouds.png',
-    storyRight: '/story-assets/wizard.png',
-    dataRight: '/story-assets/clouds.png',
-    taskRight: '/story-assets/wizard.png'
-  },
-  'quest-6': {
     bg: '#f5c8d5',
     bgData: '#f0b8c8',
     bgTask: '#fad8e2',
@@ -65,6 +54,17 @@ const SCENE_CONFIG = {
     storyRight: '/story-assets/wise_mean.png',
     dataRight: '/story-assets/king_sword.png',
     taskRight: '/story-assets/king_sword.png'
+  },
+  'quest-6': {
+    bg: '#b4d8ff',
+    bgData: '#9eceff',
+    bgTask: '#cfe8ff',
+    accentRgb: '0, 100, 148',
+    cloudOpa: 0.75,
+    storyLeft: '/story-assets/clouds.png',
+    storyRight: '/story-assets/wizard.png',
+    dataRight: '/story-assets/clouds.png',
+    taskRight: '/story-assets/wizard.png'
   }
 }
 
@@ -174,12 +174,12 @@ const sceneVars = computed(() => {
     </section>
 
     <section
-      v-if="quest.id !== 'quest-2' && quest.id !== 'quest-1' && quest.id !== 'quest-6'"
+      v-if="quest.id !== 'quest-2' && quest.id !== 'quest-1' && quest.id !== 'quest-5'"
       class="page-card section-card stack-lg quest-layout__panel quest-layout__panel--data animate-fade-up"
       style="--delay: 0.14s"
     >
       <div
-        v-if="scene && quest.id !== 'quest-4' && quest.id !== 'quest-5'"
+        v-if="scene && quest.id !== 'quest-4' && quest.id !== 'quest-6'"
         class="quest-scene-bg quest-scene-bg--data"
         aria-hidden="true"
       >
@@ -193,9 +193,9 @@ const sceneVars = computed(() => {
         />
       </div>
       <SummaryCard
-        :eyebrow="quest.id === 'quest-4' || quest.id === 'quest-5' ? '' : quest.dataEyebrow || ''"
-        :title="quest.id === 'quest-4' || quest.id === 'quest-5' ? '' : quest.dataTitle || ''"
-        :description="quest.id === 'quest-4' || quest.id === 'quest-5' ? '' : quest.dataHint || ''"
+        :eyebrow="quest.id === 'quest-4' || quest.id === 'quest-6' ? '' : quest.dataEyebrow || ''"
+        :title="quest.id === 'quest-4' || quest.id === 'quest-6' ? '' : quest.dataTitle || ''"
+        :description="quest.id === 'quest-4' || quest.id === 'quest-6' ? '' : quest.dataHint || ''"
       >
         <slot name="data" />
       </SummaryCard>
@@ -560,7 +560,7 @@ const sceneVars = computed(() => {
   padding-bottom: clamp(110px, 16%, 180px) !important;
 }
 .quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data,
-.quest-layout[data-quest-id='quest-5'] .quest-layout__panel--data {
+.quest-layout[data-quest-id='quest-6'] .quest-layout__panel--data {
   padding-bottom: clamp(1rem, 3vw, 1.5rem) !important;
 }
 .quest-layout[data-quest-id] .quest-layout__panel--task {
@@ -746,7 +746,7 @@ const sceneVars = computed(() => {
     padding-bottom: clamp(80px, 20vw, 130px) !important;
   }
   .quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data,
-  .quest-layout[data-quest-id='quest-5'] .quest-layout__panel--data {
+  .quest-layout[data-quest-id='quest-6'] .quest-layout__panel--data {
     padding-bottom: clamp(1rem, 4vw, 1.35rem) !important;
   }
   .quest-scene-bg__img {

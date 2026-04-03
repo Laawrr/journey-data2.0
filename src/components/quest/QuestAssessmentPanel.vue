@@ -56,7 +56,7 @@ const showResultSummary = computed(() => {
   return Boolean(props.result.totalPoints > 0 || Object.keys(props.result.questionResults || {}).length)
 })
 
-const showPartLabels = computed(() => props.task?.questId === 'quest-6')
+const showPartLabels = computed(() => props.task?.questId === 'quest-5')
 
 function getVisibleSectionTitle(section) {
   const title = String(section?.title || '').trim()

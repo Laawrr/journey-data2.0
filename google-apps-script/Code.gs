@@ -90,14 +90,14 @@ var QUEST_CONFIG = {
     scoreField: 'quest4Score'
   },
   'quest-5': {
-    title: 'ENRICHMENT: THE FINAL QUEST',
-    progressField: 'quest5Status',
-    scoreField: 'quest5Score'
-  },
-  'quest-6': {
     title: 'THE ROYAL TRIAL',
     progressField: 'quest6Status',
     scoreField: 'quest6Score'
+  },
+  'quest-6': {
+    title: 'ENRICHMENT: THE FINAL QUEST',
+    progressField: 'quest5Status',
+    scoreField: 'quest5Score'
   },
   'end-quest': {
     title: 'END QUEST',
@@ -1807,7 +1807,7 @@ function evaluateMathExpressionValue(expression) {
 function buildQuestSixQuestionBank() {
   return getQuestContentRecords()
     .filter(function (row) {
-      return row.questId === 'quest-6'
+      return row.questId === 'quest-5'
     })
     .map(function (row) {
       return {
@@ -1950,7 +1950,7 @@ function buildAnswerFromStoredResponses(questId, responseEntry, scoreRecord) {
   var rows = responseEntry && responseEntry.rows ? responseEntry.rows : []
 
   if (!rows.length) {
-    if (questId === 'quest-6' && asNumber(scoreRecord.quest6Score) > 0) {
+    if (questId === 'quest-5' && asNumber(scoreRecord.quest6Score) > 0) {
       return {
         assessmentResult: buildQuestSixFallbackAssessmentResult(
           asNumber(scoreRecord.quest6Score),
@@ -2023,7 +2023,7 @@ function buildAnswerFromStoredResponses(questId, responseEntry, scoreRecord) {
     return toTextValue(rows[0].answer)
   }
 
-  if (questId === 'quest-6') {
+  if (questId === 'quest-5') {
     answer.assessmentResult = buildQuestSixAssessmentResult(
       answer,
       asNumber(scoreRecord.quest6Score)
@@ -2054,7 +2054,7 @@ function buildQuestRecordFromSheetData(questId, progressRecord, scoreRecord, res
   if (scoreField && scoreValue > 0) {
     started = true
 
-    if (questId === 'quest-6') {
+    if (questId === 'quest-5') {
       passed = scoreValue >= QUEST_SIX_PASS_SCORE
       completed = completed || passed
     } else {
@@ -2648,7 +2648,7 @@ function resolveCompletionState(questStatus) {
 }
 
 function resolveQuestPassedValue(questId, questStatus, scoreValue, studentPassed) {
-  if (questId === 'quest-6') {
+  if (questId === 'quest-5') {
     return scoreValue === '' ? '' : scoreValue >= QUEST_SIX_PASS_SCORE ? 'Yes' : 'No'
   }
 
