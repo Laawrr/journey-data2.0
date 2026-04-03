@@ -9,15 +9,7 @@ const props = defineProps({
   progressValue: { type: Number, default: 0 }
 })
 
-/**
- * Per-quest immersive scene configuration.
- * bg/bgData/bgTask = vivid, saturated background colors (not pastels).
- * All image paths reference /public/ folder assets that already exist.
- * Verified paths from src/data/storyArtwork.js:
- *   merchant_a.png, merchant_b.png, castle.png, king.png
- *   team_a.png, team_b.png, ring.png
- *   wise_mean.png, king2.0.png, king_sword.png, wizard.png, clouds.png
- */
+/* Story/data panels: quest-scene-bg uses these assets. Task panel omits scene layer (was taskRight corner ornament). */
 const SCENE_CONFIG = {
   'quest-1': {
     bg: '#fef0b0',
@@ -78,7 +70,12 @@ const SCENE_CONFIG = {
 
 const scene = computed(() => SCENE_CONFIG[props.quest?.id] ?? null)
 
-// Inject CSS custom properties for per-quest theming into the root element
+function isDecorativeCloudSrc(src) {
+  if (!src || typeof src !== 'string') return false
+  const filename = src.toLowerCase().split('/').pop() || ''
+  return filename.includes('cloud')
+}
+
 const sceneVars = computed(() => {
   if (!scene.value) return {}
   return {
@@ -148,10 +145,9 @@ const sceneVars = computed(() => {
       class="page-card section-card stack-lg quest-layout__panel quest-layout__panel--story animate-fade-up"
       style="--delay: 0.08s"
     >
-      <!-- SCENE BACKDROP: decorative only, aria-hidden (Quest 2 story uses inline layout instead) -->
       <div v-if="scene && quest.id !== 'quest-2'" class="quest-scene-bg" aria-hidden="true">
         <img
-          v-if="scene.storyLeft"
+          v-if="scene.storyLeft && !isDecorativeCloudSrc(scene.storyLeft)"
           :src="scene.storyLeft"
           class="quest-scene-bg__img quest-scene-bg__img--left"
           alt=""
@@ -159,16 +155,14 @@ const sceneVars = computed(() => {
           decoding="async"
         />
         <img
-          v-if="scene.storyRight"
+          v-if="scene.storyRight && !isDecorativeCloudSrc(scene.storyRight)"
           :src="scene.storyRight"
           class="quest-scene-bg__img quest-scene-bg__img--right"
           alt=""
           loading="lazy"
           decoding="async"
         />
-        <div class="quest-scene-bg__clouds"></div>
       </div>
-      <!-- FOREGROUND: existing SummaryCard + slot untouched -->
       <SummaryCard
         :class="quest.id === 'quest-2' ? 'quest-layout__story-summary--quest2' : undefined"
         :eyebrow="quest.id === 'quest-2' ? '' : quest.storyEyebrow || ''"
@@ -184,21 +178,19 @@ const sceneVars = computed(() => {
       class="page-card section-card stack-lg quest-layout__panel quest-layout__panel--data animate-fade-up"
       style="--delay: 0.14s"
     >
-      <!-- Quest 4 / 5 data panels: no decorative scene layer (clean reading layout in slot) -->
       <div
         v-if="scene && quest.id !== 'quest-4' && quest.id !== 'quest-5'"
         class="quest-scene-bg quest-scene-bg--data"
         aria-hidden="true"
       >
         <img
-          v-if="scene.dataRight"
+          v-if="scene.dataRight && !isDecorativeCloudSrc(scene.dataRight)"
           :src="scene.dataRight"
           class="quest-scene-bg__img quest-scene-bg__img--right"
           alt=""
           loading="lazy"
           decoding="async"
         />
-        <div class="quest-scene-bg__clouds quest-scene-bg__clouds--subtle"></div>
       </div>
       <SummaryCard
         :eyebrow="quest.id === 'quest-4' || quest.id === 'quest-5' ? '' : quest.dataEyebrow || ''"
@@ -213,18 +205,6 @@ const sceneVars = computed(() => {
       class="page-card section-card stack-lg quest-layout__panel quest-layout__panel--task animate-fade-up"
       :style="{ '--delay': quest.id === 'quest-1' ? '0.14s' : '0.20s' }"
     >
-      <div v-if="scene" class="quest-scene-bg quest-scene-bg--task" aria-hidden="true">
-        <img
-          v-if="scene.taskRight"
-          :src="scene.taskRight"
-          class="quest-scene-bg__img quest-scene-bg__img--right"
-          alt=""
-          loading="lazy"
-          decoding="async"
-        />
-        <div class="quest-scene-bg__clouds quest-scene-bg__clouds--bottom"></div>
-      </div>
-      <!-- existing SummaryCard + slot content: DO NOT CHANGE -->
       <SummaryCard
         :eyebrow="quest.taskEyebrow || ''"
         :title="quest.task.title"
@@ -242,7 +222,6 @@ const sceneVars = computed(() => {
   isolation: isolate;
 }
 
-.quest-layout::before,
 .quest-layout::after {
   content: '';
   position: absolute;
@@ -252,17 +231,6 @@ const sceneVars = computed(() => {
   border-radius: 50%;
   filter: blur(12px);
   opacity: 0.9;
-}
-
-.quest-layout::before {
-  top: 0.4rem;
-  left: -1.25rem;
-  width: min(22vw, 220px);
-  height: min(22vw, 220px);
-  background: radial-gradient(circle, var(--quest-page-glow-a, rgba(242, 211, 136, 0.22)), transparent 70%);
-}
-
-.quest-layout::after {
   right: -0.8rem;
   top: 28%;
   width: min(20vw, 200px);
@@ -288,16 +256,6 @@ const sceneVars = computed(() => {
       var(--quest-hero-bottom, rgba(247, 251, 250, 0.86))
     ),
     var(--quest-hero-base, rgba(255, 255, 255, 0.72));
-}
-
-.quest-layout__hero::after {
-  content: '';
-  position: absolute;
-  inset: auto -46px -52px auto;
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
-  background: var(--quest-hero-bubble, rgba(242, 211, 136, 0.18));
 }
 
 .quest-layout__hero-copy,
@@ -527,34 +485,6 @@ const sceneVars = computed(() => {
     var(--quest-panel-base, rgba(255, 255, 255, 0.46));
 }
 
-.quest-layout__panel::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 1.5rem;
-  right: 1.5rem;
-  height: 3px;
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    var(--quest-panel-line-start, rgba(167, 210, 203, 0.18)),
-    var(--quest-panel-line-mid, rgba(135, 76, 98, 0.32)),
-    var(--quest-panel-line-end, rgba(242, 211, 136, 0.2))
-  );
-}
-
-.quest-layout__panel::after {
-  content: '';
-  position: absolute;
-  right: -28px;
-  bottom: -36px;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--quest-panel-orb, rgba(255, 255, 255, 0.32)), transparent 72%);
-  pointer-events: none;
-}
-
 .quest-layout__panel--task {
   background:
     radial-gradient(circle at top right, var(--quest-task-glow, rgba(242, 211, 136, 0.14)), transparent 28%),
@@ -610,62 +540,34 @@ const sceneVars = computed(() => {
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   QUEST IMMERSIVE SCENE — Final Architecture
-   Key principle: SummaryCard is transparent (layout only).
-   Inner dialogue/data cards retain their own glass backgrounds.
-   Vivid panel bg + large illustrations form the visible "stage."
-═══════════════════════════════════════════════════════════════════════ */
-
-/* 1. PANEL: vivid background + bottom padding exposes illustrations */
 .quest-layout[data-quest-id] .quest-layout__panel {
   position: relative;
   isolation: isolate;
   overflow: hidden;
+}
+.quest-layout[data-quest-id] .quest-layout__panel--story {
   background: var(--qbg, var(--color-surface));
-  /* padding-bottom creates a visible stage floor for illustrations */
   padding-bottom: clamp(150px, 22%, 230px) !important;
+}
+.quest-layout[data-quest-id='quest-2'] .quest-layout__panel--story {
+  padding-bottom: clamp(1rem, 2.4vw, 1.5rem) !important;
 }
 .quest-layout[data-quest-id] .quest-layout__panel--data {
   background: var(--qbg-data, var(--color-surface));
+  padding-bottom: clamp(1rem, 2.4vw, 1.5rem) !important;
+}
+.quest-layout[data-quest-id='quest-2'] .quest-layout__panel--data {
   padding-bottom: clamp(110px, 16%, 180px) !important;
 }
-
-/* Quest 4 Instructions: no bottom “stage” for hidden scene art */
-.quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data {
-  padding-bottom: clamp(1rem, 3vw, 1.5rem) !important;
-}
-
-.quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data::after {
-  display: none;
-}
-
+.quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data,
 .quest-layout[data-quest-id='quest-5'] .quest-layout__panel--data {
   padding-bottom: clamp(1rem, 3vw, 1.5rem) !important;
 }
-
-.quest-layout[data-quest-id='quest-5'] .quest-layout__panel--data::after {
-  display: none;
-}
 .quest-layout[data-quest-id] .quest-layout__panel--task {
   background: var(--qbg-task, var(--color-surface));
-  padding-bottom: clamp(90px, 13%, 150px) !important;
+  padding-bottom: clamp(1rem, 2.4vw, 1.5rem) !important;
 }
 
-/* 2. ACCENT RADIAL OVERLAY — subtle corner glow for depth */
-.quest-layout[data-quest-id] .quest-layout__panel::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  background:
-    radial-gradient(ellipse at top right, rgba(255, 255, 255, 0.35) 0%, transparent 55%),
-    radial-gradient(ellipse at bottom left, rgba(0, 0, 0, 0.04) 0%, transparent 50%);
-}
-
-/* 3. SCENE BACKDROP CONTAINER */
 .quest-scene-bg {
   position: absolute;
   inset: 0;
@@ -675,7 +577,6 @@ const sceneVars = computed(() => {
   border-radius: inherit;
 }
 
-/* 4. CHARACTER ILLUSTRATIONS — large, docked to bottom sides */
 .quest-scene-bg__img {
   position: absolute;
   bottom: 0;
@@ -686,7 +587,6 @@ const sceneVars = computed(() => {
   opacity: 0.92;
   filter: drop-shadow(0 8px 28px rgba(0, 0, 0, 0.12));
   transition: opacity 250ms ease;
-  /* Keep art in the “stage” zone: fade out toward the reading area */
   -webkit-mask-image: linear-gradient(
     to top,
     rgba(0, 0, 0, 1) 0%,
@@ -703,58 +603,25 @@ const sceneVars = computed(() => {
 
 @supports not (mask-image: linear-gradient(to top, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0))) {
   .quest-scene-bg__img {
-    /* No mask support: reduce size/contrast so reading stays clear */
     height: clamp(180px, 40%, 300px);
     opacity: 0.72;
   }
-  .quest-scene-bg--data .quest-scene-bg__img,
-  .quest-scene-bg--task .quest-scene-bg__img {
+  .quest-scene-bg--data .quest-scene-bg__img {
     opacity: 0.62;
   }
 }
+
 .quest-scene-bg__img--left {
   left: clamp(-24px, -1.5vw, 4px);
 }
+
 .quest-scene-bg__img--right {
   right: clamp(-24px, -1.5vw, 4px);
 }
 
-/* Data/task panels: slightly smaller illustrations */
 .quest-scene-bg--data .quest-scene-bg__img {
   height: clamp(140px, 30%, 250px);
   opacity: 0.8;
-}
-.quest-scene-bg--task .quest-scene-bg__img {
-  height: clamp(110px, 24%, 200px);
-  opacity: 0.7;
-}
-
-/* 5. CLOUDS — bottom corners, prominent */
-.quest-scene-bg__clouds {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: clamp(65px, 15%, 110px);
-  background:
-    url('/story-assets/clouds.png') -10px bottom / auto 100% no-repeat,
-    url('/story-assets/clouds.png') calc(100% + 10px) bottom / auto 100% no-repeat;
-  opacity: var(--qcloud, 0.6);
-  /* Mirror the right cloud */
-  transform: scaleX(1);
-}
-/* Flip the second cloud instance so it faces the right direction */
-.quest-scene-bg__clouds::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: url('/story-assets/clouds.png') right bottom / auto 100% no-repeat;
-  transform: scaleX(-1);
-  opacity: 0.85;
-}
-.quest-scene-bg__clouds--subtle {
-  opacity: calc(var(--qcloud, 0.6) * 0.55);
-  height: clamp(45px, 10%, 75px);
 }
 
 /* 6. ══ CRITICAL ══ SummaryCard → TRANSPARENT
@@ -859,11 +726,6 @@ const sceneVars = computed(() => {
   z-index: 1;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   RESPONSIVE
-═══════════════════════════════════════════════════════════════════════ */
-
-/* Tablet 641–1024px */
 @media (min-width: 641px) and (max-width: 1024px) {
   .quest-scene-bg__img {
     height: clamp(170px, 35%, 290px);
@@ -871,27 +733,21 @@ const sceneVars = computed(() => {
   .quest-scene-bg--data .quest-scene-bg__img {
     height: clamp(115px, 24%, 210px);
   }
-  .quest-scene-bg--task .quest-scene-bg__img {
-    height: clamp(90px, 19%, 168px);
-  }
 }
 
-/* Mobile ≤640px */
 @media (max-width: 640px) {
-  .quest-layout[data-quest-id] .quest-layout__panel {
+  .quest-layout[data-quest-id] .quest-layout__panel--story {
     padding-bottom: clamp(110px, 28vw, 180px) !important;
   }
-  .quest-layout[data-quest-id] .quest-layout__panel--data {
+  .quest-layout[data-quest-id='quest-2'] .quest-layout__panel--story {
+    padding-bottom: clamp(1rem, 4vw, 1.35rem) !important;
+  }
+  .quest-layout[data-quest-id='quest-2'] .quest-layout__panel--data {
     padding-bottom: clamp(80px, 20vw, 130px) !important;
   }
-  .quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data {
-    padding-bottom: clamp(1rem, 4vw, 1.35rem) !important;
-  }
+  .quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data,
   .quest-layout[data-quest-id='quest-5'] .quest-layout__panel--data {
     padding-bottom: clamp(1rem, 4vw, 1.35rem) !important;
-  }
-  .quest-layout[data-quest-id] .quest-layout__panel--task {
-    padding-bottom: clamp(65px, 16vw, 105px) !important;
   }
   .quest-scene-bg__img {
     height: clamp(100px, 27vw, 170px);
@@ -900,17 +756,11 @@ const sceneVars = computed(() => {
   .quest-scene-bg--data .quest-scene-bg__img {
     height: clamp(70px, 18vw, 115px);
   }
-  .quest-scene-bg--task .quest-scene-bg__img {
-    height: clamp(55px, 14vw, 92px);
-  }
   .quest-scene-bg__img--left {
     left: -14px;
   }
   .quest-scene-bg__img--right {
     right: -14px;
-  }
-  .quest-scene-bg__clouds {
-    height: 45px;
   }
 }
 </style>

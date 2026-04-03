@@ -1088,12 +1088,13 @@ watch(
 }
 
 .quest-page::before {
-  top: 0;
-  left: -0.8rem;
-  width: min(24vw, 240px);
-  height: min(24vw, 240px);
-  background: radial-gradient(circle, var(--quest-page-glow-a), transparent 72%);
-  filter: blur(12px);
+  /* Decorative top-left rounded-block ornament (glow behind transparent cards).
+     Disabled to keep quest sections/cards cleaner without affecting layout. */
+  opacity: 0;
+  background: none;
+  filter: none;
+  width: 0;
+  height: 0;
 }
 
 .quest-page::after {
