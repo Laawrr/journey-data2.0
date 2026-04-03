@@ -275,6 +275,61 @@ export const QUESTS = [
     type: 'quest',
     order: 5,
     isGraded: true,
+    title: 'THE ROYAL TRIAL',
+    pageTitle: 'Chapter 5: The Royal Trial',
+    chapterTag: 'Royal Trial',
+    subtitle: 'Finish the chapter check and show what you learned.',
+    description: 'Answer the tasks on mean, median, and mode.',
+    cardImage: QUEST_BANNERS.quest6,
+    heroArtwork: [
+      {
+        src: STORY_ASSETS.wiseMean,
+        alt: 'The Wise Mean guardian',
+        className: 'quest-layout__art--wise-mean'
+      },
+      {
+        src: STORY_ASSETS.kingSword,
+        alt: 'The king awaiting your defense',
+        className: 'quest-layout__art--king'
+      },
+      {
+        src: STORY_ASSETS.repeatingMode,
+        alt: 'The Repeating Mode guardian',
+        className: 'quest-layout__art--mode'
+      }
+    ],
+    showGuideCard: false,
+    storyLead: 'You now stand before the King.',
+    storyHint: 'Read the final scene before you begin.',
+    dialogues: [
+      {
+        speaker: 'King',
+        text: 'You have learned mean, median, and mode. Now show what you know.'
+      },
+      {
+        speaker: 'King',
+        text: 'Read each step with care.'
+      },
+      {
+        speaker: 'You',
+        text: 'I am ready to answer, Your Majesty.'
+      }
+    ],
+    dataCards: [],
+    task: createDynamicTask('assessment', 'Finish Chapter 5', {
+      title: 'Chapter questions',
+      prompt: 'Work through each part, then submit when you are done.',
+      launcherSubtitle: 'Finish each part to finish the quest.',
+      introLines: [],
+      passScore: 70
+    }),
+    completionText: 'Chapter 5 complete. Enrichment: The Final Quest is now ready.'
+  },
+  {
+    id: 'quest-6',
+    type: 'quest',
+    order: 6,
+    isGraded: true,
     title: 'Enrichment: The Final Quest',
     pageTitle: 'Enrichment: The Final Quest',
     chapterTag: 'Story Scene',
@@ -324,66 +379,11 @@ export const QUESTS = [
         items: ['Daily temperature (deg C): 30, 31, 30, 32, 35']
       }
     ],
-    task: createDynamicTask('form', 'Finish Chapter 5', {
+    task: createDynamicTask('form', 'Finish Chapter 6', {
       title: 'Story Task',
       prompt: 'Open the task when you are ready.',
       launcherSubtitle: 'Open the task when you are ready.',
       launcherReminder: ''
-    }),
-    completionText: 'Chapter 5 complete. You are ready for the Royal Trial.'
-  },
-  {
-    id: 'quest-6',
-    type: 'quest',
-    order: 6,
-    isGraded: true,
-    title: 'THE ROYAL TRIAL',
-    pageTitle: 'Chapter 6: The Royal Trial',
-    chapterTag: 'Final Chapter',
-    subtitle: 'Finish the final chapter check and show what you learned.',
-    description: 'Answer the last tasks on mean, median, and mode.',
-    cardImage: QUEST_BANNERS.quest6,
-    heroArtwork: [
-      {
-        src: STORY_ASSETS.wiseMean,
-        alt: 'The Wise Mean guardian',
-        className: 'quest-layout__art--wise-mean'
-      },
-      {
-        src: STORY_ASSETS.kingSword,
-        alt: 'The king awaiting your defense',
-        className: 'quest-layout__art--king'
-      },
-      {
-        src: STORY_ASSETS.repeatingMode,
-        alt: 'The Repeating Mode guardian',
-        className: 'quest-layout__art--mode'
-      }
-    ],
-    showGuideCard: false,
-    storyLead: 'You now stand before the King.',
-    storyHint: 'Read the final scene before you begin.',
-    dialogues: [
-      {
-        speaker: 'King',
-        text: 'You have learned mean, median, and mode. Now show what you know.'
-      },
-      {
-        speaker: 'King',
-        text: 'Read each step with care.'
-      },
-      {
-        speaker: 'You',
-        text: 'I am ready to answer, Your Majesty.'
-      }
-    ],
-    dataCards: [],
-    task: createDynamicTask('assessment', 'Finish Chapter 6', {
-      title: 'Chapter questions',
-      prompt: 'Work through each part, then submit when you are done.',
-      launcherSubtitle: 'Finish each part to finish the quest.',
-      introLines: [],
-      passScore: 70
     }),
     completionText: 'Chapter 6 complete. END QUEST is now open.'
   },

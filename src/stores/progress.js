@@ -29,8 +29,8 @@ const GRADED_QUEST_MAP = {
   'quest-1': 'quest1Score',
   'quest-2': 'quest2Score',
   'quest-4': 'quest4Score',
-  'quest-5': 'quest5Score',
-  'quest-6': 'quest6Score'
+  'quest-5': 'quest6Score',
+  'quest-6': 'quest5Score'
 }
 
 /** Debounced autosync after checkpoints / attempts (avoid hammering Apps Script). */

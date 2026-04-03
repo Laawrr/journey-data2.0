@@ -6,8 +6,8 @@ const PROGRESS_FIELD_MAP = {
   'quest-2': 'quest2Status',
   'quest-3': 'quest3Status',
   'quest-4': 'quest4Status',
-  'quest-5': 'quest5Status',
-  'quest-6': 'quest6Status',
+  'quest-5': 'quest6Status',
+  'quest-6': 'quest5Status',
   'end-quest': 'endQuestStatus'
 }
 
@@ -15,8 +15,8 @@ const SCORE_FIELD_MAP = {
   'quest-1': 'quest1Score',
   'quest-2': 'quest2Score',
   'quest-4': 'quest4Score',
-  'quest-5': 'quest5Score',
-  'quest-6': 'quest6Score'
+  'quest-5': 'quest6Score',
+  'quest-6': 'quest5Score'
 }
 
 function resolveUserId(user = {}) {
@@ -69,8 +69,8 @@ function buildProgressSheetPayload(user, progress) {
     quest2Status: toSheetStatus(progress, 'quest-2'),
     quest3Status: toSheetStatus(progress, 'quest-3'),
     quest4Status: toSheetStatus(progress, 'quest-4'),
-    quest5Status: toSheetStatus(progress, 'quest-5'),
-    quest6Status: toSheetStatus(progress, 'quest-6'),
+    quest5Status: toSheetStatus(progress, 'quest-6'),
+    quest6Status: toSheetStatus(progress, 'quest-5'),
     endQuestStatus: toSheetStatus(progress, 'end-quest'),
     overallStatus: progress?.overallStatus || 'NOT_STARTED',
     currentQuest: deriveCurrentQuest(progress),

@@ -2,8 +2,8 @@ const QUEST_SCORE_FIELDS = {
   'quest-1': 'quest1Score',
   'quest-2': 'quest2Score',
   'quest-4': 'quest4Score',
-  'quest-5': 'quest5Score',
-  'quest-6': 'quest6Score'
+  'quest-5': 'quest6Score',
+  'quest-6': 'quest5Score'
 }
 
 function sanitizeFileName(value = 'admin-export') {

@@ -860,7 +860,7 @@ watch(
               </div>
             </div>
           </div>
-          <div v-else-if="quest.id === 'quest-5'" class="quest-5-data">
+          <div v-else-if="quest.id === 'quest-6'" class="quest-5-data">
             <header class="quest-5-data__header">
               <h2 class="quest-5-data__title">{{ quest.dataTitle }}</h2>
               <p v-if="quest.dataHint" class="quest-5-data__hint">{{ quest.dataHint }}</p>
@@ -1241,100 +1241,6 @@ watch(
 }
 
 .quest-page--quest-5 {
-  --quest-page-glow-a: rgba(242, 211, 136, 0.3);
-  --quest-page-glow-b: rgba(194, 231, 224, 0.28);
-  --quest-hero-glow-a: rgba(242, 211, 136, 0.24);
-  --quest-hero-glow-b: rgba(194, 231, 224, 0.22);
-  --quest-hero-top: rgba(252, 251, 245, 0.94);
-  --quest-hero-bottom: rgba(242, 248, 246, 0.88);
-  --quest-art-glow: rgba(194, 231, 224, 0.18);
-  --quest-panel-top: rgba(252, 251, 246, 0.8);
-  --quest-panel-bottom: rgba(242, 248, 246, 0.64);
-  --quest-task-glow: rgba(242, 211, 136, 0.16);
-  --summary-card-accent-start: rgba(255, 249, 230, 0.62);
-  --summary-card-accent-end: rgba(242, 211, 136, 0.28);
-}
-
-/* Quest 5 — no cast row: tighter story stack; dialogue thread reads as primary */
-.quest-page--quest-5 .quest-story.stack-md {
-  gap: 0.55rem;
-}
-
-.quest-page--quest-5 .quest-story__dialogues {
-  padding-top: 0.35rem;
-  max-width: min(40rem, 100%);
-}
-
-/* Quest 5 — Temperature Data (inherits --qacc from QuestLayout) */
-.quest-page--quest-5 .quest-5-data__header {
-  margin-bottom: clamp(0.85rem, 2.5vw, 1.15rem);
-}
-
-.quest-page--quest-5 .quest-5-data__title {
-  margin: 0 0 0.5rem;
-  font-size: clamp(1.2rem, 2.2vw, 1.45rem);
-  font-weight: 800;
-  color: var(--color-primary);
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.quest-page--quest-5 .quest-5-data__hint {
-  margin: 0;
-  max-width: 40rem;
-  font-size: clamp(0.92rem, 1.4vw, 1.02rem);
-  line-height: 1.6;
-  color: var(--color-text);
-  opacity: 0.88;
-}
-
-.quest-page--quest-5 .quest-5-data__body {
-  display: grid;
-  gap: 0.85rem;
-  max-width: min(36rem, 100%);
-}
-
-.quest-page--quest-5 .quest-5-weather-card {
-  margin: 0;
-  padding: 1rem 1.15rem;
-  border-radius: var(--radius-lg, 14px);
-  border: 1px solid rgba(var(--qacc, 0, 100, 148), 0.18);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.82));
-  box-shadow: 0 4px 18px rgba(41, 30, 36, 0.06);
-}
-
-.quest-page--quest-5 .quest-5-weather-card__heading {
-  margin: 0 0 0.65rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: rgba(var(--qacc, 0, 100, 148), 0.9);
-}
-
-.quest-page--quest-5 .quest-5-weather-card__metric {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.quest-page--quest-5 .quest-5-weather-card__label {
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: var(--color-primary);
-}
-
-.quest-page--quest-5 .quest-5-weather-card__values {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(1.05rem, 2vw, 1.2rem);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.5;
-  color: var(--color-text);
-  word-break: break-word;
-}
-
-.quest-page--quest-6 {
   --quest-page-glow-a: rgba(135, 76, 98, 0.2);
   --quest-page-glow-b: rgba(242, 211, 136, 0.3);
   --quest-hero-glow-a: rgba(135, 76, 98, 0.18);
@@ -1350,7 +1256,32 @@ watch(
   --dialogue-glow: rgba(242, 211, 136, 0.22);
 }
 
-/* Quest 6 — no cast row: dialogue-first story stack */
+/* Quest 5 — no cast row: dialogue-first story stack */
+.quest-page--quest-5 .quest-story.stack-md {
+  gap: 0.55rem;
+}
+
+.quest-page--quest-5 .quest-story__dialogues {
+  padding-top: 0.35rem;
+  max-width: min(40rem, 100%);
+}
+
+.quest-page--quest-6 {
+  --quest-page-glow-a: rgba(242, 211, 136, 0.3);
+  --quest-page-glow-b: rgba(194, 231, 224, 0.28);
+  --quest-hero-glow-a: rgba(242, 211, 136, 0.24);
+  --quest-hero-glow-b: rgba(194, 231, 224, 0.22);
+  --quest-hero-top: rgba(252, 251, 245, 0.94);
+  --quest-hero-bottom: rgba(242, 248, 246, 0.88);
+  --quest-art-glow: rgba(194, 231, 224, 0.18);
+  --quest-panel-top: rgba(252, 251, 246, 0.8);
+  --quest-panel-bottom: rgba(242, 248, 246, 0.64);
+  --quest-task-glow: rgba(242, 211, 136, 0.16);
+  --summary-card-accent-start: rgba(255, 249, 230, 0.62);
+  --summary-card-accent-end: rgba(242, 211, 136, 0.28);
+}
+
+/* Quest 6 — no cast row: tighter story stack; dialogue thread reads as primary */
 .quest-page--quest-6 .quest-story.stack-md {
   gap: 0.55rem;
 }
@@ -1358,6 +1289,75 @@ watch(
 .quest-page--quest-6 .quest-story__dialogues {
   padding-top: 0.35rem;
   max-width: min(40rem, 100%);
+}
+
+/* Quest 6 — Temperature Data (inherits --qacc from QuestLayout) */
+.quest-page--quest-6 .quest-5-data__header {
+  margin-bottom: clamp(0.85rem, 2.5vw, 1.15rem);
+}
+
+.quest-page--quest-6 .quest-5-data__title {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.2rem, 2.2vw, 1.45rem);
+  font-weight: 800;
+  color: var(--color-primary);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.quest-page--quest-6 .quest-5-data__hint {
+  margin: 0;
+  max-width: 40rem;
+  font-size: clamp(0.92rem, 1.4vw, 1.02rem);
+  line-height: 1.6;
+  color: var(--color-text);
+  opacity: 0.88;
+}
+
+.quest-page--quest-6 .quest-5-data__body {
+  display: grid;
+  gap: 0.85rem;
+  max-width: min(36rem, 100%);
+}
+
+.quest-page--quest-6 .quest-5-weather-card {
+  margin: 0;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-lg, 14px);
+  border: 1px solid rgba(var(--qacc, 0, 100, 148), 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.82));
+  box-shadow: 0 4px 18px rgba(41, 30, 36, 0.06);
+}
+
+.quest-page--quest-6 .quest-5-weather-card__heading {
+  margin: 0 0 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(var(--qacc, 0, 100, 148), 0.9);
+}
+
+.quest-page--quest-6 .quest-5-weather-card__metric {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.quest-page--quest-6 .quest-5-weather-card__label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.quest-page--quest-6 .quest-5-weather-card__values {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.05rem, 2vw, 1.2rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  color: var(--color-text);
+  word-break: break-word;
 }
 
 .quest-loading {

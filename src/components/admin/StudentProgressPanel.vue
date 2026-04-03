@@ -14,8 +14,8 @@ function getStatusForQuest(questId) {
     'quest-2': 'quest2Status',
     'quest-3': 'quest3Status',
     'quest-4': 'quest4Status',
-    'quest-5': 'quest5Status',
-    'quest-6': 'quest6Status',
+    'quest-5': 'quest6Status',
+    'quest-6': 'quest5Status',
     'end-quest': 'endQuestStatus'
   }
 

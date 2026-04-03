@@ -24,11 +24,11 @@ const questScores = computed(() =>
     },
     {
       label: 'Quest 5',
-      value: props.scores.quest5Score
+      value: props.scores.quest6Score
     },
     {
       label: 'Quest 6',
-      value: props.scores.quest6Score
+      value: props.scores.quest5Score
     }
   ].filter((item) => item.value !== undefined)
 )
