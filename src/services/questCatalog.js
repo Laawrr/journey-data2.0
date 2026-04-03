@@ -42,7 +42,6 @@ export const QUESTS = [
     showGuideCard: false,
     storyLead: 'The Gate of Curiosity',
     storyNote: 'The King listens to both sellers before he decides.',
-    dataTitle: 'Sales Data',
     dialogues: [
       {
         speaker: 'King',
@@ -50,27 +49,20 @@ export const QUESTS = [
       },
       {
         speaker: 'Merchant A',
-        text: 'My sales are steady every day.'
+        text: 'My sales are steady every day.',
+        datasetLine: 'Merchant A: 500, 550, 600, 650, 700'
       },
       {
         speaker: 'Merchant B',
-        text: 'My average is higher.'
+        text: 'My average is higher.',
+        datasetLine: 'Merchant B: 300, 500, 550, 600, 1200'
       },
       {
         speaker: 'King',
         text: 'Data Explorers, help me decide who is telling the truth.'
       }
     ],
-    dataCards: [
-      {
-        title: 'Rice Seller Records',
-        tone: 'secondary',
-        items: [
-          'Merchant A: 500, 550, 600, 650, 700',
-          'Merchant B: 300, 500, 550, 600, 1200'
-        ]
-      }
-    ],
+    dataCards: [],
     task: createDynamicTask('form', 'Finish Chapter 1', {
       title: 'Story Task',
       prompt: 'Open the task when you are ready.',
@@ -89,6 +81,13 @@ export const QUESTS = [
     chapterTag: 'Story Scene',
     subtitle: 'Two teams make two different claims.',
     description: 'The King asks the Data Explorers to decide using data.',
+    introScorecard: {
+      hint: 'Analyze the data carefully and answer the following questions',
+      rows: [
+        { label: 'Team A', scores: '20,22,18,25,15' },
+        { label: 'Team B', scores: '20,20,20,20,20' }
+      ]
+    },
     cardImage: QUEST_BANNERS.quest2,
     heroArtwork: [
       {
@@ -110,7 +109,6 @@ export const QUESTS = [
     showGuideCard: false,
     storyLead: 'The Marketplace Challenge',
     storyNote: 'The King asks both teams to prove their claim with data.',
-    dataTitle: 'Team Scores',
     dialogues: [
       {
         speaker: 'King',
@@ -129,16 +127,7 @@ export const QUESTS = [
         text: 'Use the data to decide which team is telling the truth.'
       }
     ],
-    dataCards: [
-      {
-        title: 'Basketball Scores',
-        tone: 'secondary',
-        items: [
-          'Team Ginebra Scores: 20, 22, 18, 25, 15',
-          'Team TNT Scores: 20, 20, 20, 20, 20'
-        ]
-      }
-    ],
+    dataCards: [],
     task: createDynamicTask('form', 'Finish Chapter 2', {
       title: 'Story Task',
       prompt: 'Open the task when you are ready.',
@@ -217,20 +206,25 @@ export const QUESTS = [
     cardImage: QUEST_BANNERS.quest4,
     heroArtwork: [
       {
-        src: STORY_ASSETS.wiseMean,
-        alt: 'The Wise Mean guardian',
-        className: 'quest-layout__art--wise-mean'
+        src: '/story-assets/section euclid.png',
+        alt: 'Section Euclid',
+        className: 'quest-layout__art--team-a'
       },
       {
-        src: STORY_ASSETS.kingAlt,
-        alt: 'A prince standing in court',
-        className: 'quest-layout__art--prince'
+        src: '/story-assets/section pascal.png',
+        alt: 'Section Pascal',
+        className: 'quest-layout__art--team-b'
+      },
+      {
+        src: '/story-assets/wiseman.png',
+        alt: 'The Wise Mean guardian',
+        className: 'quest-layout__art--quest4-wiseman'
       }
     ],
     showGuideCard: false,
     storyLead: 'The School of Truth',
     storyNote: 'The Wise Mean welcomes the Data Explorer into the hall.',
-    dataTitle: 'Class Scores',
+    dataTitle: 'Instructions',
     dataHint:
       'Study the data carefully and answer the questions on your own. Determine which measure best represents the data and explain your reasoning clearly in a few sentences.',
     dialogues: [
@@ -259,6 +253,10 @@ export const QUESTS = [
       {
         title: 'Class Records',
         tone: 'secondary',
+        recordRows: [
+          { label: 'Section Euclid', values: '85, 88, 90, 92, 9' },
+          { label: 'Section Pascal', values: '60, 75, 80, 95, 100' }
+        ],
         items: [
           'Section Euclid: 85, 88, 90, 92, 9',
           'Section Pascal: 60, 75, 80, 95, 100'
@@ -305,6 +303,7 @@ export const QUESTS = [
     storyLead: 'Enrichment: The Final Quest',
     storyNote: 'The King asks the Data Explorers to study the weather.',
     dataTitle: 'Temperature Data',
+    dataHint: 'Use this record while you work through the chapter task.',
     dialogues: [
       {
         speaker: 'King',
@@ -319,6 +318,10 @@ export const QUESTS = [
       {
         title: 'Weather Record',
         tone: 'secondary',
+        weatherRecord: {
+          label: 'Daily temperature (°C)',
+          values: '30, 31, 30, 32, 35'
+        },
         items: ['Daily temperature (deg C): 30, 31, 30, 32, 35']
       }
     ],
@@ -358,13 +361,9 @@ export const QUESTS = [
         className: 'quest-layout__art--mode'
       }
     ],
-    instruction: 'Read the short scene. Then finish each part of the final check.',
-    guideTitle: 'Chapter Path',
-    flowSteps: ['Read the final scene.', 'Work through each part.', 'Submit when every step is done.'],
+    showGuideCard: false,
     storyLead: 'You now stand before the King.',
     storyHint: 'Read the final scene before you begin.',
-    dataTitle: 'Final check notes',
-    dataHint: 'Use these notes while you work.',
     dialogues: [
       {
         speaker: 'King',
@@ -379,34 +378,12 @@ export const QUESTS = [
         text: 'I am ready to answer, Your Majesty.'
       }
     ],
-    dataCards: [
-      {
-        title: 'Final Check Notes',
-        tone: 'secondary',
-        items: [
-          'The final check is split into parts.',
-          'Answer every required step.',
-          'Read the notes after scoring.'
-        ]
-      },
-      {
-        title: 'What to Notice',
-        tone: 'accent',
-        items: [
-          'Take your time.',
-          'Some math answers can use math expressions.',
-          'Check your work before you submit.'
-        ]
-      }
-    ],
+    dataCards: [],
     task: createDynamicTask('assessment', 'Finish Chapter 6', {
-      title: 'Final Chapter Check',
-      prompt: 'Finish each part of the final check.',
-      introEyebrow: 'Before the Throne',
-      introLines: [
-        'Read each part with care.',
-        'Finish every required step before you submit.'
-      ],
+      title: 'Chapter questions',
+      prompt: 'Work through each part, then submit when you are done.',
+      launcherSubtitle: 'Finish each part to finish the quest.',
+      introLines: [],
       passScore: 70
     }),
     completionText: 'Chapter 6 complete. END QUEST is now open.'

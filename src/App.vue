@@ -20,6 +20,14 @@ const showBackgroundSaveOverlay = computed(() => isStudentSession.value && progr
 const showSessionRefreshBanner = computed(
   () => isStudentSession.value && progressStore.isRefreshingSession && !progressStore.syncPending
 )
+/** Queued local writes / outbox only — no Sheets HTTP in flight (see progress store isSyncing). */
+const showSavePendingStatus = computed(
+  () =>
+    isStudentSession.value &&
+    progressStore.syncPending &&
+    !progressStore.isSyncing &&
+    isOnline.value
+)
 const offlineMessage = computed(
   () => 'Connection lost. Google Sheets data cannot be loaded or saved until you reconnect.'
 )
@@ -45,26 +53,14 @@ const handleOffline = () => {
   isOnline.value = false
 }
 
-const handlePageHide = () => {
-  if (authStore.user && !authStore.isTeacher && progressStore.syncPending) {
-    void progressStore.syncProgress(authStore.user, {
-      requestOptions: {
-        keepalive: true
-      }
-    })
-  }
-}
-
 onMounted(() => {
   window.addEventListener('online', handleOnline)
   window.addEventListener('offline', handleOffline)
-  window.addEventListener('pagehide', handlePageHide)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('online', handleOnline)
   window.removeEventListener('offline', handleOffline)
-  window.removeEventListener('pagehide', handlePageHide)
 })
 </script>
 
@@ -76,10 +72,6 @@ onBeforeUnmount(() => {
 
     <div v-else-if="showSessionRefreshBanner" class="network-banner network-banner--soft">
       Refreshing your Google Sheets session in the background.
-    </div>
-
-    <div v-else-if="isStudentSession && progressStore.syncPending" class="network-banner network-banner--soft">
-      Current changes are waiting to save to Google Sheets.
     </div>
 
     <Navbar v-if="shouldShowNavbar" />
@@ -97,6 +89,18 @@ onBeforeUnmount(() => {
             <span class="save-overlay__spinner" aria-hidden="true"></span>
             <p class="save-overlay__text">Saving progress...</p>
           </div>
+        </div>
+      </Transition>
+
+      <Transition name="save-pending-fade">
+        <div
+          v-if="showSavePendingStatus"
+          class="save-pending-chip"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="save-pending-chip__dot" aria-hidden="true"></span>
+          <span class="save-pending-chip__text">Save queued — syncing shortly</span>
         </div>
       </Transition>
     </main>
@@ -203,5 +207,51 @@ onBeforeUnmount(() => {
   to {
     transform: rotate(360deg);
   }
+}
+
+.save-pending-chip {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: min(320px, calc(100vw - 2rem));
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(135, 76, 98, 0.14);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 18px rgba(41, 30, 36, 0.1);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  pointer-events: none;
+}
+
+.save-pending-chip__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: rgba(242, 211, 136, 0.95);
+  box-shadow: 0 0 0 2px rgba(135, 76, 98, 0.12);
+  flex-shrink: 0;
+}
+
+.save-pending-chip__text {
+  line-height: 1.25;
+}
+
+.save-pending-fade-enter-active,
+.save-pending-fade-leave-active {
+  transition:
+    opacity 200ms ease,
+    transform 200ms ease;
+}
+
+.save-pending-fade-enter-from,
+.save-pending-fade-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
 }
 </style>

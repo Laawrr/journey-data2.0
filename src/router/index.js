@@ -181,7 +181,6 @@ export function createAppRouter(pinia) {
       !isOffline
     ) {
       await progressStore.loadUserProgress(authStore.user, {
-        force: true,
         includeFinalSummary: false
       })
     }

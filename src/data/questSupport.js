@@ -12,12 +12,8 @@ export const QUEST_TUTORIALS = {
   'quest-6': {
     eyebrow: 'Chapter Guide',
     title: 'Chapter 6 steps',
-    description: 'Finish each part of the final check.',
-    steps: [
-      'Answer every required step.',
-      'Take your time with the math and concept items.',
-      'Read the notes before you move on.'
-    ]
+    description: 'Finish each part to finish the quest.',
+    steps: ['Read the scene.', 'Complete every task part.', 'Submit when you are ready.']
   },
   'end-quest': {
     eyebrow: 'Journey Guide',

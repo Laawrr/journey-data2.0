@@ -527,6 +527,182 @@ function markQuestComplete(payload) {
   })
 }
 
+/**
+ * Quest status strength for regression checks (syncUserJourney only).
+ * Completed > In Progress > Unlocked > Locked > unknown
+ */
+function questStatusRank(status) {
+  var s = String(status || '').trim()
+  if (s === 'Completed') {
+    return 3
+  }
+  if (s === 'In Progress') {
+    return 2
+  }
+  if (s === 'Unlocked') {
+    return 1
+  }
+  if (s === 'Locked') {
+    return 0
+  }
+  return 0
+}
+
+/** PASSED > IN_PROGRESS > NOT_STARTED (and unknown treated as weakest). */
+function overallStatusRank(status) {
+  var s = String(status || '')
+    .trim()
+    .toUpperCase()
+  if (s === 'PASSED') {
+    return 2
+  }
+  if (s === 'IN_PROGRESS') {
+    return 1
+  }
+  return 0
+}
+
+function mergeQuestStatusField(existingVal, incomingVal, fieldLabel, notes) {
+  var ev = String(existingVal || '').trim()
+  var iv =
+    incomingVal === undefined || incomingVal === null ? '' : String(incomingVal).trim()
+  if (!iv) {
+    return ev
+  }
+  var re = questStatusRank(ev)
+  var ri = questStatusRank(iv)
+  if (ri < re) {
+    if (notes) {
+      notes.push(fieldLabel + ': kept "' + ev + '" (skipped weaker "' + iv + '")')
+    }
+    return ev
+  }
+  return iv
+}
+
+function mergeOverallStatusField(existingVal, incomingVal, notes) {
+  var ev = String(existingVal || '')
+    .trim()
+    .toUpperCase()
+  var ivRaw = incomingVal === undefined || incomingVal === null ? '' : String(incomingVal).trim()
+  if (!ivRaw) {
+    return ev || 'NOT_STARTED'
+  }
+  var iv = ivRaw.toUpperCase()
+  var re = overallStatusRank(ev)
+  var ri = overallStatusRank(iv)
+  if (ri < re) {
+    if (notes) {
+      notes.push('overallStatus: kept "' + ev + '" (skipped weaker "' + ivRaw + '")')
+    }
+    return ev
+  }
+  return ivRaw
+}
+
+function mergeSyncProgressRecord(userId, progressPayload, updatedAt, notes) {
+  var existing = findRecordByField(SHEETS.progress, HEADERS.progress, 'userId', userId)
+  if (!existing) {
+    existing = buildDefaultProgressRow(userId)
+  }
+
+  var merged = {
+    userId: userId,
+    quest1Status: mergeQuestStatusField(existing.quest1Status, progressPayload.quest1Status, 'quest1Status', notes),
+    quest2Status: mergeQuestStatusField(existing.quest2Status, progressPayload.quest2Status, 'quest2Status', notes),
+    quest3Status: mergeQuestStatusField(existing.quest3Status, progressPayload.quest3Status, 'quest3Status', notes),
+    quest4Status: mergeQuestStatusField(existing.quest4Status, progressPayload.quest4Status, 'quest4Status', notes),
+    quest5Status: mergeQuestStatusField(existing.quest5Status, progressPayload.quest5Status, 'quest5Status', notes),
+    quest6Status: mergeQuestStatusField(existing.quest6Status, progressPayload.quest6Status, 'quest6Status', notes),
+    endQuestStatus: mergeQuestStatusField(
+      existing.endQuestStatus,
+      progressPayload.endQuestStatus,
+      'endQuestStatus',
+      notes
+    ),
+    overallStatus: mergeOverallStatusField(existing.overallStatus, progressPayload.overallStatus, notes),
+    lastUpdated: updatedAt,
+    currentQuest: ''
+  }
+
+  merged.currentQuest = findCurrentQuestFromProgress(merged)
+  return merged
+}
+
+function mergeNumericScoreField(fieldLabel, existingVal, incomingVal, notes) {
+  var ev = asNumber(existingVal)
+  var iv = asNumber(incomingVal)
+  var next = Math.max(ev, iv)
+  if (iv < ev && ev > 0) {
+    if (notes) {
+      notes.push(fieldLabel + ': kept ' + ev + ' (skipped lower incoming ' + iv + ')')
+    }
+  }
+  return next
+}
+
+function averageGradedQuestScoresFromRecord(scoreRecord) {
+  var vals = [
+    asNumber(scoreRecord.quest1Score),
+    asNumber(scoreRecord.quest2Score),
+    asNumber(scoreRecord.quest4Score),
+    asNumber(scoreRecord.quest5Score),
+    asNumber(scoreRecord.quest6Score)
+  ]
+  var sum = vals.reduce(function (acc, v) {
+    return acc + v
+  }, 0)
+  return Math.round(sum / vals.length) || 0
+}
+
+function mergeSyncScoreRecord(userId, scorePayload, updatedAt, mergedProgress, notes) {
+  var existing = findRecordByField(SHEETS.scores, HEADERS.scores, 'userId', userId)
+  if (!existing) {
+    existing = buildDefaultScoreRow(userId)
+  }
+
+  var merged = {
+    userId: userId,
+    quest1Score: mergeNumericScoreField('quest1Score', existing.quest1Score, scorePayload.quest1Score, notes),
+    quest2Score: mergeNumericScoreField('quest2Score', existing.quest2Score, scorePayload.quest2Score, notes),
+    quest4Score: mergeNumericScoreField('quest4Score', existing.quest4Score, scorePayload.quest4Score, notes),
+    quest5Score: mergeNumericScoreField('quest5Score', existing.quest5Score, scorePayload.quest5Score, notes),
+    quest6Score: mergeNumericScoreField('quest6Score', existing.quest6Score, scorePayload.quest6Score, notes),
+    lastUpdated: updatedAt
+  }
+
+  merged.totalScore = averageGradedQuestScoresFromRecord(merged)
+
+  var incomingPassed = String(scorePayload.passed || '').trim().toUpperCase() === 'YES'
+  var existingPassed = String(existing.passed || '').trim().toUpperCase() === 'YES'
+  var progressPassed = String(mergedProgress.overallStatus || '')
+    .trim()
+    .toUpperCase() === 'PASSED'
+
+  if (!incomingPassed && existingPassed && String(scorePayload.passed || '').trim().toUpperCase() === 'NO') {
+    if (notes) {
+      notes.push('passed: kept YES (skipped incoming NO)')
+    }
+  }
+
+  merged.passed = existingPassed || incomingPassed || progressPassed ? 'YES' : 'NO'
+  return merged
+}
+
+function logSyncRegressionSkipped(userId, details) {
+  var text = String(details || '').trim()
+  if (!text) {
+    return
+  }
+  if (text.length > 1800) {
+    text = text.slice(0, 1797) + '...'
+  }
+  var userRecord = findRecordByField(SHEETS.users, HEADERS.users, 'userId', userId)
+  var fullName = userRecord ? userRecord.fullName || '' : ''
+  logStudentActivity(userId, 'sync_regression_skipped', 'syncUserJourney', text)
+  logActivity('sync_regression_skipped', userId, fullName, 'syncUserJourney', text)
+}
+
 function syncUserJourney(payload) {
   return withDocumentLock(function () {
     var userRecord = resolveUserRecord(payload)
@@ -544,36 +720,50 @@ function syncUserJourney(payload) {
       progressPayload.lastUpdated || scorePayload.lastUpdated || payload.lastUpdated || new Date().toISOString()
     )
     var syncedQuestIds = []
+    var regressionNotes = []
+    var bypassRegressionGuard = parseBooleanFlag(payload.allowRegressiveSync, false)
 
     if (!userId) {
       throw new Error('userId is required.')
     }
 
-    saveQuestProgressInternal({
-      userId: userId,
-      quest1Status: progressPayload.quest1Status,
-      quest2Status: progressPayload.quest2Status,
-      quest3Status: progressPayload.quest3Status,
-      quest4Status: progressPayload.quest4Status,
-      quest5Status: progressPayload.quest5Status,
-      quest6Status: progressPayload.quest6Status,
-      endQuestStatus: progressPayload.endQuestStatus,
-      overallStatus: progressPayload.overallStatus,
-      currentQuest: progressPayload.currentQuest,
-      lastUpdated: progressPayload.lastUpdated || updatedAt
-    })
+    if (bypassRegressionGuard) {
+      saveQuestProgressInternal({
+        userId: userId,
+        quest1Status: progressPayload.quest1Status,
+        quest2Status: progressPayload.quest2Status,
+        quest3Status: progressPayload.quest3Status,
+        quest4Status: progressPayload.quest4Status,
+        quest5Status: progressPayload.quest5Status,
+        quest6Status: progressPayload.quest6Status,
+        endQuestStatus: progressPayload.endQuestStatus,
+        overallStatus: progressPayload.overallStatus,
+        currentQuest: progressPayload.currentQuest,
+        lastUpdated: progressPayload.lastUpdated || updatedAt
+      })
 
-    saveQuestScoreInternal({
-      userId: userId,
-      quest1Score: scorePayload.quest1Score,
-      quest2Score: scorePayload.quest2Score,
-      quest4Score: scorePayload.quest4Score,
-      quest5Score: scorePayload.quest5Score,
-      quest6Score: scorePayload.quest6Score,
-      totalScore: scorePayload.totalScore,
-      passed: scorePayload.passed,
-      lastUpdated: scorePayload.lastUpdated || updatedAt
-    })
+      saveQuestScoreInternal({
+        userId: userId,
+        quest1Score: scorePayload.quest1Score,
+        quest2Score: scorePayload.quest2Score,
+        quest4Score: scorePayload.quest4Score,
+        quest5Score: scorePayload.quest5Score,
+        quest6Score: scorePayload.quest6Score,
+        totalScore: scorePayload.totalScore,
+        passed: scorePayload.passed,
+        lastUpdated: scorePayload.lastUpdated || updatedAt
+      })
+    } else {
+      var mergedProgress = mergeSyncProgressRecord(userId, progressPayload, updatedAt, regressionNotes)
+      var mergedScores = mergeSyncScoreRecord(userId, scorePayload, updatedAt, mergedProgress, regressionNotes)
+
+      saveQuestProgressInternal(mergedProgress)
+      saveQuestScoreInternal(mergedScores)
+
+      if (regressionNotes.length) {
+        logSyncRegressionSkipped(userId, regressionNotes.join(' | '))
+      }
+    }
 
     completedQuests.forEach(function (questSync) {
       var questId = String(questSync.questId || resolveQuestId(questSync.questName) || '').trim()

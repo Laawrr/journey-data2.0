@@ -736,8 +736,74 @@ watch(
         :progress-value="progressValue"
       >
         <template #story>
-          <div class="quest-story stack-md">
-            <div v-if="questCast.length" class="quest-story__cast">
+          <div v-if="quest.id === 'quest-2' && quest.introScorecard" class="quest2-story stack-md">
+            <header class="quest2-story__header">
+              <h2 v-if="quest.storyLead" class="heading-md quest2-story__title">{{ quest.storyLead }}</h2>
+              <p v-if="quest.storyNote || quest.storyHint" class="quest2-story__scenario text-soft">
+                {{ quest.storyNote || quest.storyHint }}
+              </p>
+            </header>
+
+            <div class="quest2-story__body">
+              <img
+                class="quest2-story__char quest2-story__char--a"
+                src="/story-assets/team_a.png"
+                alt="Team A"
+                loading="lazy"
+                decoding="async"
+              />
+              <div class="quest2-story__data-block quest2-story__data-block--pair-a">
+                <span class="quest2-story__data-label">{{ quest.introScorecard.rows[0].label }}</span>
+                <p class="quest2-story__data-values">{{ quest.introScorecard.rows[0].scores }}</p>
+              </div>
+              <div class="quest2-story__ring-wrap">
+                <img
+                  class="quest2-story__ring"
+                  src="/story-assets/ring.png"
+                  alt="Basketball Ring"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <img
+                class="quest2-story__char quest2-story__char--b"
+                src="/story-assets/team_b.png"
+                alt="Team B"
+                loading="lazy"
+                decoding="async"
+              />
+              <div class="quest2-story__data-block quest2-story__data-block--pair-b">
+                <span class="quest2-story__data-label">{{ quest.introScorecard.rows[1].label }}</span>
+                <p class="quest2-story__data-values">{{ quest.introScorecard.rows[1].scores }}</p>
+              </div>
+              <p class="quest2-story__hint">{{ quest.introScorecard.hint }}</p>
+            </div>
+
+            <div class="quest2-story__dialogues">
+              <DialogueBox
+                v-for="item in dialogueScenes"
+                :key="`${item.speaker}-${item.text}`"
+                :speaker="item.speaker"
+                :text="item.text"
+                :avatar-src="item.avatarSrc"
+                :role="item.role"
+                :tone="item.tone"
+                :align="item.align"
+                :dataset-line="item.datasetLine"
+              />
+            </div>
+          </div>
+
+          <div v-else class="quest-story stack-md">
+            <div
+              v-if="
+                questCast.length &&
+                quest.id !== 'quest-1' &&
+                quest.id !== 'quest-5' &&
+                quest.id !== 'quest-6'
+              "
+              class="quest-story__cast"
+            >
               <article v-for="member in questCast" :key="member.speaker" class="quest-story__cast-card">
                 <img class="quest-story__cast-image" :src="member.avatarSrc" :alt="member.speaker" />
                 <div class="quest-story__cast-copy">
@@ -757,13 +823,56 @@ watch(
                 :role="item.role"
                 :tone="item.tone"
                 :align="item.align"
+                :dataset-line="item.datasetLine"
               />
             </div>
           </div>
         </template>
 
         <template #data>
-          <div class="quest-data-grid">
+          <div v-if="quest.id === 'quest-4'" class="quest-4-instructions">
+            <div class="quest-4-instructions__grid">
+              <div class="quest-4-instructions__intro">
+                <h2 class="quest-4-instructions__title">{{ quest.dataTitle }}</h2>
+                <p class="quest-4-instructions__lead">{{ quest.dataHint }}</p>
+              </div>
+              <div class="quest-4-instructions__records">
+                <template v-for="card in quest.dataCards" :key="card.title">
+                  <h3 class="quest-4-instructions__records-heading">{{ card.title }}</h3>
+                  <div class="quest-4-records">
+                    <article
+                      v-for="row in card.recordRows || []"
+                      :key="row.label"
+                      class="quest-4-records__block"
+                    >
+                      <span class="quest-4-records__label">{{ row.label }}</span>
+                      <span class="quest-4-records__values">{{ row.values }}</span>
+                    </article>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+          <div v-else-if="quest.id === 'quest-5'" class="quest-5-data">
+            <header class="quest-5-data__header">
+              <h2 class="quest-5-data__title">{{ quest.dataTitle }}</h2>
+              <p v-if="quest.dataHint" class="quest-5-data__hint">{{ quest.dataHint }}</p>
+            </header>
+            <div class="quest-5-data__body">
+              <article
+                v-for="card in quest.dataCards"
+                :key="card.title"
+                class="quest-5-weather-card"
+              >
+                <h3 class="quest-5-weather-card__heading">{{ card.title }}</h3>
+                <div v-if="card.weatherRecord" class="quest-5-weather-card__metric">
+                  <span class="quest-5-weather-card__label">{{ card.weatherRecord.label }}</span>
+                  <p class="quest-5-weather-card__values">{{ card.weatherRecord.values }}</p>
+                </div>
+              </article>
+            </div>
+          </div>
+          <div v-else class="quest-data-grid">
             <SummaryCard
               v-for="card in quest.dataCards"
               :key="card.title"
@@ -1052,6 +1161,77 @@ watch(
   --quest-task-glow: rgba(167, 210, 203, 0.18);
 }
 
+/* Quest 4 — Instructions panel: two-column intro + class records (inherits --qacc from QuestLayout) */
+.quest-page--quest-4 .quest-4-instructions__grid {
+  display: grid;
+  gap: clamp(1.35rem, 4vw, 2.25rem);
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+
+@media (min-width: 720px) {
+  .quest-page--quest-4 .quest-4-instructions__grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    column-gap: clamp(1.75rem, 5vw, 3rem);
+  }
+}
+
+.quest-page--quest-4 .quest-4-instructions__title {
+  margin: 0 0 0.65rem;
+  font-size: clamp(1.25rem, 2.4vw, 1.5rem);
+  font-weight: 800;
+  color: var(--color-primary);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.quest-page--quest-4 .quest-4-instructions__lead {
+  margin: 0;
+  color: var(--color-text);
+  opacity: 0.88;
+  line-height: 1.65;
+  font-size: clamp(0.95rem, 1.45vw, 1.05rem);
+}
+
+.quest-page--quest-4 .quest-4-instructions__records-heading {
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: rgba(var(--qacc, 67, 122, 34), 0.88);
+}
+
+.quest-page--quest-4 .quest-4-records {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.quest-page--quest-4 .quest-4-records__block {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-lg, 14px);
+  border: 1px solid rgba(var(--qacc, 67, 122, 34), 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.8));
+  box-shadow: 0 4px 16px rgba(41, 30, 36, 0.06);
+}
+
+.quest-page--quest-4 .quest-4-records__label {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
+.quest-page--quest-4 .quest-4-records__values {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-text);
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+}
+
 .quest-page--quest-5 {
   --quest-page-glow-a: rgba(242, 211, 136, 0.3);
   --quest-page-glow-b: rgba(194, 231, 224, 0.28);
@@ -1065,6 +1245,85 @@ watch(
   --quest-task-glow: rgba(242, 211, 136, 0.16);
   --summary-card-accent-start: rgba(255, 249, 230, 0.62);
   --summary-card-accent-end: rgba(242, 211, 136, 0.28);
+}
+
+/* Quest 5 — no cast row: tighter story stack; dialogue thread reads as primary */
+.quest-page--quest-5 .quest-story.stack-md {
+  gap: 0.55rem;
+}
+
+.quest-page--quest-5 .quest-story__dialogues {
+  padding-top: 0.35rem;
+  max-width: min(40rem, 100%);
+}
+
+/* Quest 5 — Temperature Data (inherits --qacc from QuestLayout) */
+.quest-page--quest-5 .quest-5-data__header {
+  margin-bottom: clamp(0.85rem, 2.5vw, 1.15rem);
+}
+
+.quest-page--quest-5 .quest-5-data__title {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.2rem, 2.2vw, 1.45rem);
+  font-weight: 800;
+  color: var(--color-primary);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.quest-page--quest-5 .quest-5-data__hint {
+  margin: 0;
+  max-width: 40rem;
+  font-size: clamp(0.92rem, 1.4vw, 1.02rem);
+  line-height: 1.6;
+  color: var(--color-text);
+  opacity: 0.88;
+}
+
+.quest-page--quest-5 .quest-5-data__body {
+  display: grid;
+  gap: 0.85rem;
+  max-width: min(36rem, 100%);
+}
+
+.quest-page--quest-5 .quest-5-weather-card {
+  margin: 0;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-lg, 14px);
+  border: 1px solid rgba(var(--qacc, 0, 100, 148), 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.82));
+  box-shadow: 0 4px 18px rgba(41, 30, 36, 0.06);
+}
+
+.quest-page--quest-5 .quest-5-weather-card__heading {
+  margin: 0 0 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(var(--qacc, 0, 100, 148), 0.9);
+}
+
+.quest-page--quest-5 .quest-5-weather-card__metric {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.quest-page--quest-5 .quest-5-weather-card__label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.quest-page--quest-5 .quest-5-weather-card__values {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.05rem, 2vw, 1.2rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  color: var(--color-text);
+  word-break: break-word;
 }
 
 .quest-page--quest-6 {
@@ -1081,6 +1340,16 @@ watch(
   --quest-panel-line-mid: rgba(135, 76, 98, 0.38);
   --quest-task-glow: rgba(242, 211, 136, 0.2);
   --dialogue-glow: rgba(242, 211, 136, 0.22);
+}
+
+/* Quest 6 — no cast row: dialogue-first story stack */
+.quest-page--quest-6 .quest-story.stack-md {
+  gap: 0.55rem;
+}
+
+.quest-page--quest-6 .quest-story__dialogues {
+  padding-top: 0.35rem;
+  max-width: min(40rem, 100%);
 }
 
 .quest-loading {
@@ -1239,9 +1508,266 @@ watch(
   letter-spacing: 0.04em;
 }
 
-.quest-story__dialogues {
+/* Shared story thread: medium-long dialogue bars; L/R rows align via DialogueBox align-self */
+.quest-story__dialogues,
+.quest2-story__dialogues {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+  width: 100%;
+  max-width: min(42rem, 100%);
+  margin-inline: auto;
+  box-sizing: border-box;
+  margin-top: 0.05rem;
+  padding-top: clamp(0.45rem, 1.2vw, 0.72rem);
+}
+
+/* Tighter handoff from cast row into the thread (stack-md alone is looser) */
+.quest-story.stack-md {
+  gap: 0.72rem;
+}
+
+/* Quest 2 — story panel (section 2): scenario + characters + scorecard + ring + dialogues */
+.quest2-story {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.78rem, 1.75vw, 1.15rem);
+}
+
+.quest2-story__header {
+  text-align: center;
+  max-width: min(42rem, 100%);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.quest2-story__title {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.quest2-story__scenario {
+  margin: 0;
+  font-size: clamp(0.98rem, 2vw, 1.08rem);
+  line-height: 1.65;
+  max-width: 48ch;
+  margin-inline: auto;
+}
+
+/* Row-aligned pairs: Team A img + card, Team B img + card; ring spans both rows */
+.quest2-story__body {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(6.5rem, 0.95fr) minmax(0, 1.35fr) minmax(6rem, 0.95fr);
+  grid-template-rows: auto auto auto;
+  gap: clamp(0.65rem, 1.8vw, 1.05rem) clamp(0.75rem, 2vw, 1.25rem);
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
+.quest2-story__char {
+  display: block;
+  width: 100%;
+  max-width: min(15rem, 100%);
+  height: auto;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 10px 22px rgba(44, 32, 37, 0.12));
+}
+
+.quest2-story__char--a {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: center;
+  max-height: clamp(180px, 30vw, 280px);
+}
+
+.quest2-story__data-block--pair-a {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  min-width: 0;
+}
+
+.quest2-story__ring-wrap {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  align-self: center;
+  padding: 0.25rem 0;
+}
+
+.quest2-story__char--b {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: center;
+  max-height: clamp(172px, 28vw, 268px);
+}
+
+.quest2-story__data-block--pair-b {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  min-width: 0;
+}
+
+.quest2-story__data-block {
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(56, 133, 118, 0.14);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(247, 251, 250, 0.72)),
+    rgba(255, 255, 255, 0.5);
+  box-shadow: 0 8px 20px rgba(56, 133, 118, 0.06);
+}
+
+.quest2-story__data-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(56, 133, 118);
+  margin-bottom: 0.35rem;
+}
+
+.quest2-story__data-values {
+  margin: 0;
+  font-size: clamp(1rem, 2.2vw, 1.12rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.quest2-story__hint {
+  grid-column: 1 / 3;
+  grid-row: 3;
+  justify-self: center;
+  margin: 0;
+  text-align: center;
+  max-width: 40rem;
+  font-size: clamp(0.92rem, 1.9vw, 1.02rem);
+  color: var(--color-text-soft);
+  line-height: 1.6;
+  font-weight: 600;
+}
+
+.quest2-story__ring {
+  width: min(11rem, 100%);
+  max-width: 180px;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 24px rgba(44, 32, 37, 0.1));
+}
+
+.quest2-story__dialogues {
+  border-top-color: rgba(56, 133, 118, 0.12);
+}
+
+@media (max-width: 820px) {
+  .quest2-story__body {
+    grid-template-columns: minmax(5.5rem, 0.85fr) minmax(0, 1.4fr);
+    grid-template-rows: auto auto auto auto;
+  }
+
+  .quest2-story__ring-wrap {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    align-self: center;
+    padding: 0.15rem 0 0.35rem;
+  }
+
+  .quest2-story__char--a {
+    grid-column: 1;
+    grid-row: 2;
+    max-height: clamp(150px, 34vw, 220px);
+  }
+
+  .quest2-story__data-block--pair-a {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .quest2-story__char--b {
+    grid-column: 1;
+    grid-row: 3;
+    max-height: clamp(142px, 32vw, 210px);
+  }
+
+  .quest2-story__data-block--pair-b {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .quest2-story__hint {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  .quest2-story__ring {
+    max-width: 160px;
+  }
+}
+
+@media (max-width: 560px) {
+  .quest2-story__body {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto auto;
+    gap: 0.55rem 0.65rem;
+  }
+
+  .quest2-story__ring-wrap {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .quest2-story__char--a {
+    grid-column: 1;
+    grid-row: 2;
+    max-width: 100%;
+    max-height: clamp(128px, 38vw, 195px);
+  }
+
+  .quest2-story__data-block--pair-a {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .quest2-story__char--b {
+    grid-column: 1;
+    grid-row: 3;
+    max-width: 100%;
+    max-height: clamp(122px, 36vw, 188px);
+  }
+
+  .quest2-story__data-block--pair-b {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: center;
+  }
+
+  .quest2-story__hint {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    padding-inline: 0.15rem;
+  }
+
+  .quest2-story__ring {
+    max-width: 140px;
+  }
+
+  .quest2-story__data-block {
+    padding: 0.65rem 0.75rem;
+  }
 }
 
 .quest-list {
