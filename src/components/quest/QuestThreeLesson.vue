@@ -187,7 +187,6 @@ function isFractionLine(line) {
           loading="lazy"
           decoding="async"
         />
-        <div class="quest-scene-bg__clouds"></div>
       </div>
       <div class="quest-three__lesson-shell">
         <div class="quest-three__flow">
@@ -396,16 +395,6 @@ function isFractionLine(line) {
     rgba(255, 255, 255, 0.7);
 }
 
-.quest-three__hero::after {
-  content: '';
-  position: absolute;
-  inset: auto -48px -54px auto;
-  width: 180px;
-  height: 180px;
-  border-radius: 50%;
-  background: var(--quest-three-accent);
-}
-
 .quest-three__hero-copy,
 .quest-three__hero-side {
   position: relative;
@@ -542,14 +531,7 @@ function isFractionLine(line) {
   background: #e0d8ff;
   padding-bottom: clamp(140px, 20%, 220px) !important;
 }
-.quest-three__lesson::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at top right, rgba(255, 255, 255, 0.32) 0%, transparent 52%);
-}
+
 .quest-scene-bg--q3 {
   position: absolute;
   inset: 0;
@@ -558,6 +540,7 @@ function isFractionLine(line) {
   overflow: hidden;
   border-radius: inherit;
 }
+
 .quest-scene-bg--q3 .quest-scene-bg__img {
   position: absolute;
   bottom: 0;
@@ -567,7 +550,6 @@ function isFractionLine(line) {
   object-position: bottom;
   opacity: 0.88;
   filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.1));
-  /* Fade out artwork toward the top so it never competes with text */
   -webkit-mask-image: linear-gradient(
     to top,
     rgba(0, 0, 0, 1) 0%,
@@ -581,22 +563,13 @@ function isFractionLine(line) {
     rgba(0, 0, 0, 0) 100%
   );
 }
+
 .quest-scene-bg--q3 .quest-scene-bg__img--left {
   left: clamp(-60px, -4vw, -10px);
 }
+
 .quest-scene-bg--q3 .quest-scene-bg__img--right {
   right: clamp(-60px, -4vw, -10px);
-}
-.quest-scene-bg--q3 .quest-scene-bg__clouds {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: clamp(60px, 13%, 95px);
-  background:
-    url('/story-assets/clouds.png') -10px bottom / auto 100% no-repeat,
-    url('/story-assets/clouds.png') calc(100% + 10px) bottom / auto 100% no-repeat;
-  opacity: 0.52;
 }
 
 @supports not (mask-image: linear-gradient(to top, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0))) {
@@ -605,6 +578,7 @@ function isFractionLine(line) {
     opacity: 0.7;
   }
 }
+
 /* Make SummaryCard/lesson cards transparent — inner cards keep their own bg */
 .quest-three__lesson :deep(.summary-card),
 .quest-three__lesson :deep([class*='summary-card']) {
@@ -614,6 +588,7 @@ function isFractionLine(line) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
 @media (max-width: 640px) {
   .quest-scene-bg--q3 .quest-scene-bg__img {
     height: clamp(95px, 25vw, 155px);
