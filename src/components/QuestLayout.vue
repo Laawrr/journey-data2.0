@@ -47,10 +47,10 @@ const SCENE_CONFIG = {
     bgTask: '#d4f5dc',
     accentRgb: '67, 122, 34',
     cloudOpa: 0.5,
-    storyLeft: '/story-assets/wise_mean.png',
-    storyRight: '/story-assets/king2.0.png',
-    dataRight: '/story-assets/wise_mean.png',
-    taskRight: '/story-assets/wise_mean.png'
+    storyLeft: '/story-assets/section euclid.png',
+    storyRight: '/story-assets/section pascal.png',
+    dataRight: '/story-assets/wiseman.png',
+    taskRight: '/story-assets/wiseman.png'
   },
   'quest-5': {
     bg: '#b4d8ff',
@@ -148,8 +148,8 @@ const sceneVars = computed(() => {
       class="page-card section-card stack-lg quest-layout__panel quest-layout__panel--story animate-fade-up"
       style="--delay: 0.08s"
     >
-      <!-- SCENE BACKDROP: decorative only, aria-hidden -->
-      <div v-if="scene" class="quest-scene-bg" aria-hidden="true">
+      <!-- SCENE BACKDROP: decorative only, aria-hidden (Quest 2 story uses inline layout instead) -->
+      <div v-if="scene && quest.id !== 'quest-2'" class="quest-scene-bg" aria-hidden="true">
         <img
           v-if="scene.storyLeft"
           :src="scene.storyLeft"
@@ -170,19 +170,26 @@ const sceneVars = computed(() => {
       </div>
       <!-- FOREGROUND: existing SummaryCard + slot untouched -->
       <SummaryCard
-        :eyebrow="quest.storyEyebrow || ''"
-        :title="quest.storyLead"
-        :description="quest.storyHint || ''"
+        :class="quest.id === 'quest-2' ? 'quest-layout__story-summary--quest2' : undefined"
+        :eyebrow="quest.id === 'quest-2' ? '' : quest.storyEyebrow || ''"
+        :title="quest.id === 'quest-2' ? '' : quest.storyLead"
+        :description="quest.id === 'quest-2' ? '' : quest.storyHint || quest.storyNote || ''"
       >
         <slot name="story" />
       </SummaryCard>
     </section>
 
     <section
+      v-if="quest.id !== 'quest-2' && quest.id !== 'quest-1' && quest.id !== 'quest-6'"
       class="page-card section-card stack-lg quest-layout__panel quest-layout__panel--data animate-fade-up"
       style="--delay: 0.14s"
     >
-      <div v-if="scene" class="quest-scene-bg quest-scene-bg--data" aria-hidden="true">
+      <!-- Quest 4 / 5 data panels: no decorative scene layer (clean reading layout in slot) -->
+      <div
+        v-if="scene && quest.id !== 'quest-4' && quest.id !== 'quest-5'"
+        class="quest-scene-bg quest-scene-bg--data"
+        aria-hidden="true"
+      >
         <img
           v-if="scene.dataRight"
           :src="scene.dataRight"
@@ -194,9 +201,9 @@ const sceneVars = computed(() => {
         <div class="quest-scene-bg__clouds quest-scene-bg__clouds--subtle"></div>
       </div>
       <SummaryCard
-        :eyebrow="quest.dataEyebrow || ''"
-        :title="quest.dataTitle || ''"
-        :description="quest.dataHint || ''"
+        :eyebrow="quest.id === 'quest-4' || quest.id === 'quest-5' ? '' : quest.dataEyebrow || ''"
+        :title="quest.id === 'quest-4' || quest.id === 'quest-5' ? '' : quest.dataTitle || ''"
+        :description="quest.id === 'quest-4' || quest.id === 'quest-5' ? '' : quest.dataHint || ''"
       >
         <slot name="data" />
       </SummaryCard>
@@ -204,7 +211,7 @@ const sceneVars = computed(() => {
 
     <section
       class="page-card section-card stack-lg quest-layout__panel quest-layout__panel--task animate-fade-up"
-      style="--delay: 0.20s"
+      :style="{ '--delay': quest.id === 'quest-1' ? '0.14s' : '0.20s' }"
     >
       <div v-if="scene" class="quest-scene-bg quest-scene-bg--task" aria-hidden="true">
         <img
@@ -446,6 +453,15 @@ const sceneVars = computed(() => {
   width: min(9rem, 24%);
 }
 
+/* Quest 4: Wise Mean between Section Euclid (team-a) and Section Pascal (team-b) */
+.quest-layout__art--quest4-wiseman {
+  bottom: 0;
+  left: 50%;
+  width: min(8.5rem, 23%);
+  transform: translateX(-50%);
+  z-index: 1;
+}
+
 .quest-layout__art--ring {
   right: 1.2rem;
   top: 1rem;
@@ -577,6 +593,21 @@ const sceneVars = computed(() => {
   .quest-layout__art--clouds {
     display: none;
   }
+
+  .quest-layout__art--quest4-wiseman {
+    width: min(6.5rem, 28%);
+    bottom: 0.15rem;
+  }
+
+  .quest-layout[data-quest-id='quest-4'] .quest-layout__art--team-a {
+    left: 2%;
+    width: min(7rem, 30%);
+  }
+
+  .quest-layout[data-quest-id='quest-4'] .quest-layout__art--team-b {
+    right: 2%;
+    width: min(7rem, 30%);
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -598,6 +629,23 @@ const sceneVars = computed(() => {
 .quest-layout[data-quest-id] .quest-layout__panel--data {
   background: var(--qbg-data, var(--color-surface));
   padding-bottom: clamp(110px, 16%, 180px) !important;
+}
+
+/* Quest 4 Instructions: no bottom “stage” for hidden scene art */
+.quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data {
+  padding-bottom: clamp(1rem, 3vw, 1.5rem) !important;
+}
+
+.quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data::after {
+  display: none;
+}
+
+.quest-layout[data-quest-id='quest-5'] .quest-layout__panel--data {
+  padding-bottom: clamp(1rem, 3vw, 1.5rem) !important;
+}
+
+.quest-layout[data-quest-id='quest-5'] .quest-layout__panel--data::after {
+  display: none;
 }
 .quest-layout[data-quest-id] .quest-layout__panel--task {
   background: var(--qbg-task, var(--color-surface));
@@ -730,6 +778,18 @@ const sceneVars = computed(() => {
   box-shadow: none !important;
 }
 
+/* Story panel: consistent horizontal inset for dialogue threads (Quest 2 baseline, all quests) */
+.quest-layout[data-quest-id] .quest-layout__panel--story.section-card {
+  padding-inline: clamp(0.6rem, 1.75vw, 1.05rem);
+}
+
+.quest-layout[data-quest-id='quest-2']
+  .quest-layout__panel--story
+  :deep(.summary-card.quest-layout__story-summary--quest2) {
+  padding-inline: clamp(0.35rem, 1.1vw, 0.55rem);
+  padding-block: 1rem;
+}
+
 /* 7. INNER CARDS — dialogue boxes, data cards retain glass look */
 /* DialogueBox bodies already have rgba(255,255,255,0.75–0.96) — keep them */
 /* Just ensure they sit above the scene layer */
@@ -823,6 +883,12 @@ const sceneVars = computed(() => {
   }
   .quest-layout[data-quest-id] .quest-layout__panel--data {
     padding-bottom: clamp(80px, 20vw, 130px) !important;
+  }
+  .quest-layout[data-quest-id='quest-4'] .quest-layout__panel--data {
+    padding-bottom: clamp(1rem, 4vw, 1.35rem) !important;
+  }
+  .quest-layout[data-quest-id='quest-5'] .quest-layout__panel--data {
+    padding-bottom: clamp(1rem, 4vw, 1.35rem) !important;
   }
   .quest-layout[data-quest-id] .quest-layout__panel--task {
     padding-bottom: clamp(65px, 16vw, 105px) !important;

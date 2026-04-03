@@ -30,14 +30,20 @@ async function bootstrap() {
   app.use(router)
   app.mount('#app')
 
+  await router.isReady()
+
+  // After initial navigation, ensure we never sync with a blank store before Sheets hydrate.
+  // loadUserProgress first when local state is not trustworthy; then flush pending writes.
   if (authStore.user && !authStore.isTeacher) {
-    if (progressStore.syncPending) {
-      progressStore.syncProgress(authStore.user)
-    } else {
-      progressStore.loadUserProgress(authStore.user, {
-        force: true,
-        background: true
+    if (!progressStore.hasHydratedProgressFor(authStore.user)) {
+      await progressStore.loadUserProgress(authStore.user, {
+        background: true,
+        includeFinalSummary: false
       })
+    }
+
+    if (progressStore.syncPending) {
+      void progressStore.syncProgress(authStore.user)
     }
   }
 

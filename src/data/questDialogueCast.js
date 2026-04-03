@@ -43,20 +43,38 @@ const DIALOGUE_CAST = {
     align: 'left',
     role: 'Guardian'
   },
+  'wise mean': {
+    avatarSrc: '/story-assets/wiseman.png',
+    tone: 'guardian',
+    align: 'left',
+    role: 'Guardian'
+  },
+  'section euclid': {
+    avatarSrc: '/story-assets/section euclid.png',
+    tone: 'student',
+    align: 'left',
+    role: 'Class Section'
+  },
+  'section pascal': {
+    avatarSrc: '/story-assets/section pascal.png',
+    tone: 'student',
+    align: 'right',
+    role: 'Class Section'
+  },
   'student from section euclid': {
-    avatarSrc: STORY_ASSETS.balancedMedian,
+    avatarSrc: '/story-assets/section euclid.png',
     tone: 'student',
     align: 'left',
     role: 'Student'
   },
   'student from section pascal': {
-    avatarSrc: STORY_ASSETS.repeatingMode,
+    avatarSrc: '/story-assets/section pascal.png',
     tone: 'student',
     align: 'right',
     role: 'Student'
   },
   you: {
-    avatarSrc: STORY_ASSETS.ring,
+    avatarSrc: '/story-assets/me.png',
     tone: 'player',
     align: 'right',
     role: 'Data Explorer'

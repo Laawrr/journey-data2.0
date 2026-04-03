@@ -110,6 +110,27 @@ async function installOfflineApp() {
           >
             Install App
           </button>
+          <a
+            class="button button-secondary dashboard-download-btn"
+            href="/files/journey-module.pdf"
+            download="Journey-to-the-Center-of-Data.pdf"
+          >
+            <svg
+              class="dashboard-download-btn__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Download PDF
+          </a>
           <button class="button button-secondary" type="button" @click="replayIntro">
             Replay Intro Tutorial
           </button>
@@ -177,6 +198,17 @@ async function installOfflineApp() {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.dashboard-download-btn {
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.dashboard-download-btn__icon {
+  flex-shrink: 0;
+  width: 1.1em;
+  height: 1.1em;
 }
 
 .dashboard-offline-note {

@@ -32,6 +32,9 @@ const GRADED_QUEST_MAP = {
   'quest-5': 'quest5Score',
   'quest-6': 'quest6Score'
 }
+
+/** Debounced autosync after checkpoints / attempts (avoid hammering Apps Script). */
+const QUEST_AUTOSAVE_DEBOUNCE_MS = 1400
 let loadUserProgressPromise = null
 let loadUserProgressKey = ''
 let syncProgressPromise = null
@@ -157,6 +160,16 @@ function hasCompletedIntro(progress = null) {
 
   return Object.values(progress.quests).some((record) => hasStartedQuestRecord(record))
 }
+
+/** True when restored or login-applied state is safe to treat as authoritative local (not a fresh Pinia default). */
+function hasValidLocalProgressSnapshot(progress, introCompleted, lastSyncedAt) {
+  return (
+    hasCompletedIntro(progress) ||
+    Boolean(introCompleted) ||
+    Boolean(String(lastSyncedAt || '').trim())
+  )
+}
+
 
 function cloneDefaultProgress() {
   return JSON.parse(JSON.stringify(buildDefaultProgress()))
@@ -682,13 +695,7 @@ export const useProgressStore = defineStore('progress', {
         return null
       }
 
-      if (
-        !shouldForce &&
-        identityKey !== '|' &&
-        identityKey === buildIdentityKey({ userId: this.loadedUserId, email: this.loadedEmail }) &&
-        this.hydratedFromSession &&
-        !this.syncPending
-      ) {
+      if (!shouldForce && identityKey !== '|' && this.hasHydratedProgressFor(resolvedIdentity)) {
         return {
           appState: this.progress,
           finalSummary: this.summaryCache,
@@ -793,11 +800,15 @@ export const useProgressStore = defineStore('progress', {
         return false
       }
 
-      return (
-        this.hydratedFromSession &&
-        buildIdentityKey(resolvedIdentity) ===
+      if (
+        !this.hydratedFromSession ||
+        buildIdentityKey(resolvedIdentity) !==
           buildIdentityKey({ userId: this.loadedUserId, email: this.loadedEmail })
-      )
+      ) {
+        return false
+      }
+
+      return hasValidLocalProgressSnapshot(this.progress, this.introCompleted, this.lastSyncedAt)
     },
     getQuestStatus(questId) {
       const quest = getQuestById(questId)
@@ -872,9 +883,7 @@ export const useProgressStore = defineStore('progress', {
       this.progress.overallStatus = 'IN_PROGRESS'
       this.refreshDerivedState()
       this.markSyncPending()
-      this.scheduleSyncProgress(null, {
-        delayMs: 40
-      })
+      // Intentionally no scheduleSyncProgress: sync on checkpoint/submit/complete or page unload.
       return true
     },
     async saveQuestCheckpoint(questId, answer) {
@@ -891,7 +900,7 @@ export const useProgressStore = defineStore('progress', {
       this.refreshDerivedState()
       this.markSyncPending()
       this.scheduleSyncProgress(null, {
-        delayMs: 60
+        delayMs: QUEST_AUTOSAVE_DEBOUNCE_MS
       })
       return true
     },
@@ -935,7 +944,7 @@ export const useProgressStore = defineStore('progress', {
       this.refreshDerivedState()
       this.markSyncPending()
       this.scheduleSyncProgress(null, {
-        delayMs: 60
+        delayMs: QUEST_AUTOSAVE_DEBOUNCE_MS
       })
       return true
     },
@@ -974,6 +983,10 @@ export const useProgressStore = defineStore('progress', {
       const resolvedIdentity = this.getResolvedIdentity(identity)
 
       if (!resolvedIdentity.email && !resolvedIdentity.userId) {
+        return false
+      }
+
+      if (!hasValidLocalProgressSnapshot(this.progress, this.introCompleted, this.lastSyncedAt)) {
         return false
       }
 
@@ -1027,8 +1040,6 @@ export const useProgressStore = defineStore('progress', {
               return false
             }
 
-            this.isSyncing = true
-
             let lockToken = null
             try {
               if (userId && this.syncPending) {
@@ -1074,16 +1085,24 @@ export const useProgressStore = defineStore('progress', {
                 contentDefinitions = getAllQuestContentDefinitions()
               }
 
-              const response = await syncUserJourney(
-                authStore.user || resolvedIdentity,
-                this.progress,
-                contentDefinitions,
-                {
-                  questIds: requestedQuestIds,
-                  includeFinalSummary: this.progress.overallStatus === 'PASSED',
-                  requestOptions: options.requestOptions
-                }
-              )
+              // UI: only block the shell while the Google Sheets sync HTTP call is in flight — not during
+              // IndexedDB lock waits, outbox retries, or content preload (prevents overlay flicker/spam).
+              let response
+              this.isSyncing = true
+              try {
+                response = await syncUserJourney(
+                  authStore.user || resolvedIdentity,
+                  this.progress,
+                  contentDefinitions,
+                  {
+                    questIds: requestedQuestIds,
+                    includeFinalSummary: this.progress.overallStatus === 'PASSED',
+                    requestOptions: options.requestOptions
+                  }
+                )
+              } finally {
+                this.isSyncing = false
+              }
 
               this.lastSyncedAt = response.updatedAt || new Date().toISOString()
               this.lastError = ''
@@ -1157,8 +1176,6 @@ export const useProgressStore = defineStore('progress', {
               await this.persistOutboxMirror()
               this.persistSessionSnapshot()
               return false
-            } finally {
-              this.isSyncing = false
             }
           }
 

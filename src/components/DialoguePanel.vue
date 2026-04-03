@@ -17,12 +17,14 @@ defineProps({
 <style scoped>
 .dialogue-panel {
   display: grid;
-  gap: 0.55rem;
-  padding: 1rem 1.1rem;
+  gap: 0.36rem;
+  max-width: min(42rem, 100%);
+  padding: 0.62rem 0.78rem;
   border-radius: var(--radius-lg);
   border: 1px solid rgba(135, 76, 98, 0.1);
   background: rgba(255, 255, 255, 0.75);
   box-shadow: 0 10px 24px rgba(89, 122, 116, 0.08);
+  box-sizing: border-box;
 }
 
 .dialogue-panel--player {
@@ -32,13 +34,13 @@ defineProps({
 .dialogue-panel header {
   color: var(--color-primary);
   font-weight: 800;
-  font-size: 1.02rem;
-  line-height: 1.15;
+  font-size: clamp(0.88rem, 2.1vw, 0.94rem);
+  line-height: 1.2;
 }
 
 .dialogue-panel p {
   margin: 0;
-  line-height: 1.65;
-  font-size: 1.02rem;
+  line-height: 1.58;
+  font-size: clamp(0.88rem, 2.1vw, 0.94rem);
 }
 </style>

@@ -23,6 +23,10 @@ defineProps({
   align: {
     type: String,
     default: 'left'
+  },
+  datasetLine: {
+    type: String,
+    default: ''
   }
 })
 </script>
@@ -30,7 +34,11 @@ defineProps({
 <template>
   <article
     class="dialogue-box"
-    :class="[`dialogue-box--${tone}`, `dialogue-box--${align || 'left'}`]"
+    :class="[
+      `dialogue-box--${tone}`,
+      `dialogue-box--${align || 'left'}`,
+      { 'dialogue-box--has-dataset': Boolean(datasetLine) }
+    ]"
   >
     <div class="dialogue-box__avatar-shell">
       <img v-if="avatarSrc" class="dialogue-box__avatar" :src="avatarSrc" :alt="speaker" />
@@ -41,16 +49,38 @@ defineProps({
         <header>{{ speaker }}</header>
         <span v-if="role" class="dialogue-box__role">{{ role }}</span>
       </div>
-      <p>{{ text }}</p>
+      <p class="dialogue-box__text">{{ text }}</p>
+      <p v-if="datasetLine" class="dialogue-box__dataset">{{ datasetLine }}</p>
     </div>
   </article>
 </template>
 
 <style scoped>
+/*
+  Dialogue sizing system:
+  - Long horizontal bars: --dialogue-bubble-max caps readable line length (royal/maroon slightly wider than light tones).
+  - Tight --dialogue-gap keeps avatar + bubble visually grouped.
+*/
 .dialogue-box {
+  --dialogue-avatar: 4rem;
+  --dialogue-gap: 0.36rem;
+  --dialogue-bubble-max: 34rem;
   display: flex;
-  align-items: flex-start;
-  gap: 0.9rem;
+  align-items: flex-end;
+  gap: var(--dialogue-gap);
+  width: fit-content;
+  max-width: min(calc(var(--dialogue-bubble-max) + var(--dialogue-avatar) + var(--dialogue-gap) + 0.35rem), 100%);
+  box-sizing: border-box;
+}
+
+.dialogue-box--royal,
+.dialogue-box--center {
+  --dialogue-bubble-max: 38rem;
+}
+
+.dialogue-box--left {
+  justify-self: start;
+  align-self: flex-start;
 }
 
 .dialogue-box--left .dialogue-box__body {
@@ -59,6 +89,8 @@ defineProps({
 
 .dialogue-box--right {
   flex-direction: row-reverse;
+  justify-self: end;
+  align-self: flex-end;
 }
 
 .dialogue-box--right .dialogue-box__body {
@@ -73,6 +105,8 @@ defineProps({
   flex-direction: column;
   align-items: center;
   text-align: center;
+  justify-self: center;
+  align-self: center;
 }
 
 .dialogue-box--center .dialogue-box__avatar-shell {
@@ -81,7 +115,7 @@ defineProps({
 
 .dialogue-box--center .dialogue-box__body {
   text-align: center;
-  max-width: 40rem;
+  max-width: min(var(--dialogue-bubble-max), 100%);
 }
 
 .dialogue-box--center .dialogue-box__heading {
@@ -90,12 +124,12 @@ defineProps({
 
 .dialogue-box__avatar-shell {
   flex: 0 0 auto;
-  width: 96px;
-  height: 96px;
+  width: var(--dialogue-avatar);
+  height: var(--dialogue-avatar);
   display: grid;
   place-items: end center;
-  padding: 0.35rem;
-  border-radius: var(--radius-lg);
+  padding: 0.2rem;
+  border-radius: calc(var(--radius-lg) - 2px);
   overflow: hidden;
   border: 1px solid var(--dialogue-card-border, rgba(255, 255, 255, 0.44));
   background:
@@ -106,7 +140,7 @@ defineProps({
       var(--dialogue-card-bottom, rgba(247, 251, 250, 0.32))
     ),
     var(--dialogue-card-base, rgba(255, 255, 255, 0.16));
-  box-shadow: 0 10px 24px rgba(89, 122, 116, 0.08);
+  box-shadow: 0 6px 16px rgba(89, 122, 116, 0.07);
   backdrop-filter: blur(14px) saturate(135%);
   -webkit-backdrop-filter: blur(14px) saturate(135%);
 }
@@ -118,13 +152,14 @@ defineProps({
 }
 
 .dialogue-box__body {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: min(var(--dialogue-bubble-max), calc(100vw - 5.5rem));
   overflow: hidden;
   display: grid;
-  gap: 0.55rem;
-  padding: 1rem 1.1rem;
-  border-radius: var(--radius-lg);
+  gap: 0.28rem;
+  padding: 0.58rem 0.76rem;
+  border-radius: calc(var(--radius-lg) - 2px);
   border: 1px solid var(--dialogue-card-border, rgba(255, 255, 255, 0.44));
   background:
     linear-gradient(
@@ -133,43 +168,68 @@ defineProps({
       var(--dialogue-card-bottom, rgba(247, 251, 250, 0.42))
     ),
     var(--dialogue-card-base, rgba(255, 255, 255, 0.16));
-  box-shadow: 0 10px 24px rgba(89, 122, 116, 0.08);
+  box-shadow: 0 6px 16px rgba(89, 122, 116, 0.07);
   backdrop-filter: blur(15px) saturate(135%);
   -webkit-backdrop-filter: blur(15px) saturate(135%);
+}
+
+.dialogue-box--has-dataset .dialogue-box__body {
+  gap: 0.4rem;
+  padding: 0.72rem 0.82rem 0.78rem;
+  min-height: 6.5rem;
 }
 
 .dialogue-box__heading {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.6rem 0.7rem;
+  gap: 0.4rem 0.55rem;
+  width: 100%;
 }
 
 .dialogue-box header {
   color: var(--color-primary);
   font-weight: 800;
-  font-size: 1.02rem;
-  line-height: 1.1;
+  font-size: 0.94rem;
+  line-height: 1.2;
 }
 
 .dialogue-box__role {
   display: inline-flex;
   align-items: center;
-  padding: 0.28rem 0.65rem;
+  padding: 0.18rem 0.48rem;
   border-radius: 999px;
   background: rgba(135, 76, 98, 0.08);
   color: var(--color-text-soft);
-  font-size: 0.78rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.055em;
   text-transform: uppercase;
   line-height: 1;
 }
 
-.dialogue-box p {
+.dialogue-box__text {
   margin: 0;
-  line-height: 1.65;
-  font-size: 1.02rem;
+  line-height: 1.52;
+  font-size: clamp(0.9rem, 2vw, 0.95rem);
+}
+
+.dialogue-box__dataset {
+  margin: 0;
+  padding-top: 0.5rem;
+  margin-top: 0.1rem;
+  border-top: 1px solid rgba(135, 76, 98, 0.14);
+  line-height: 1.5;
+  font-size: clamp(0.84rem, 1.9vw, 0.92rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--color-text, #2a2428);
+}
+
+.dialogue-box--royal .dialogue-box__dataset {
+  border-top-color: rgba(255, 255, 255, 0.28);
+  color: rgba(255, 248, 251, 0.96);
 }
 
 .dialogue-box--royal .dialogue-box__body {
@@ -215,6 +275,22 @@ defineProps({
 }
 
 @media (max-width: 640px) {
+  .dialogue-box {
+    --dialogue-avatar: 3.5rem;
+    --dialogue-gap: 0.32rem;
+    max-width: 100%;
+  }
+
+  .dialogue-box__body {
+    max-width: min(var(--dialogue-bubble-max), calc(100vw - 4.1rem));
+    padding: 0.52rem 0.64rem;
+  }
+
+  .dialogue-box--has-dataset .dialogue-box__body {
+    min-height: 0;
+    padding: 0.58rem 0.64rem 0.64rem;
+  }
+
   .dialogue-box--left {
     flex-direction: column;
     align-items: flex-start;
@@ -229,9 +305,12 @@ defineProps({
     align-items: center;
   }
 
+  .dialogue-box--center .dialogue-box__body {
+    max-width: min(var(--dialogue-bubble-max), calc(100% - 0.5rem));
+  }
+
   .dialogue-box__avatar-shell {
-    width: 80px;
-    height: 80px;
+    padding: 0.15rem;
   }
 }
 </style>
