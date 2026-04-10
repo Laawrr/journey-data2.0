@@ -206,7 +206,7 @@ export const QUESTS = [
     heroArtwork: [
       {
         src: '/story-assets/section euclid.png',
-        alt: 'Section Euclid',
+        alt: 'Section Emerald',
         className: 'quest-layout__art--team-a'
       },
       {
@@ -236,7 +236,7 @@ export const QUESTS = [
         text: 'Two classes both want the Best Class Award.'
       },
       {
-        speaker: 'Section Euclid',
+        speaker: 'Section Emerald',
         text: 'Our scores stay close to each other.'
       },
       {
@@ -253,11 +253,11 @@ export const QUESTS = [
         title: 'Class Records',
         tone: 'secondary',
         recordRows: [
-          { label: 'Section Euclid', values: '85, 88, 90, 92, 9' },
+          { label: 'Section Emerald', values: '85, 88, 90, 92, 9' },
           { label: 'Section Pascal', values: '60, 75, 80, 95, 100' }
         ],
         items: [
-          'Section Euclid: 85, 88, 90, 92, 9',
+          'Section Emerald: 85, 88, 90, 92, 9',
           'Section Pascal: 60, 75, 80, 95, 100'
         ]
       }
