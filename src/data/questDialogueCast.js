@@ -55,6 +55,12 @@ const DIALOGUE_CAST = {
     align: 'left',
     role: 'Class Section'
   },
+  'section emerald': {
+    avatarSrc: '/story-assets/section euclid.png',
+    tone: 'student',
+    align: 'left',
+    role: 'Class Section'
+  },
   'section pascal': {
     avatarSrc: '/story-assets/section pascal.png',
     tone: 'student',
