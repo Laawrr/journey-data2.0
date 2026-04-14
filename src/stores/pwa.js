@@ -39,6 +39,10 @@ export const usePwaStore = defineStore('pwa', {
     setDeferredPrompt(promptEvent) {
       this.deferredPrompt = promptEvent
       this.isInstallAvailable = Boolean(promptEvent)
+      if (promptEvent && this.isInstalled) {
+        this.isInstalled = false
+        writePersistedPwaState({ isInstalled: false })
+      }
     },
     clearDeferredPrompt() {
       this.deferredPrompt = null

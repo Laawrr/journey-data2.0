@@ -122,7 +122,7 @@ function replayIntro() {
             Replay Intro
           </button>
           <button
-            v-if="!pwaStore.isInstalled && !pwaStore.setupCompleted"
+            v-if="!pwaStore.isInstalled && (!pwaStore.setupCompleted || pwaStore.isInstallAvailable)"
             class="button button-primary"
             type="button"
             @click="showInstallModal = true"

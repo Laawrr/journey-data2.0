@@ -2,10 +2,8 @@ let activePwaStore = null
 let installPromptListenersRegistered = false
 
 function handleBeforeInstallPrompt(event) {
-  if (!activePwaStore?.isInstalled) {
-    event.preventDefault()
-    activePwaStore?.setDeferredPrompt(event)
-  }
+  event.preventDefault()
+  activePwaStore?.setDeferredPrompt(event)
 }
 
 function handleAppInstalled() {
@@ -31,10 +29,6 @@ export function registerServiceWorker() {
 
 export function setupInstallPromptListeners(pwaStore) {
   activePwaStore = pwaStore
-
-  if (activePwaStore.isInstalled) {
-    activePwaStore.clearDeferredPrompt()
-  }
 
   if (installPromptListenersRegistered) {
     return
