@@ -25,7 +25,7 @@ const NotFoundView = () => import('@/views/NotFoundView.vue')
 const routes = [
   {
     path: '/',
-    redirect: '/dashboard'
+    redirect: '/intro'
   },
   {
     path: '/login',
