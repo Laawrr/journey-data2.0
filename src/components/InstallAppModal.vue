@@ -77,6 +77,7 @@ async function startSetup() {
     } else {
       phase.value = 'success'
       currentStep.value = steps.length
+      pwaStore.markSetupCompleted()
     }
   } catch (error) {
     phase.value = 'error'

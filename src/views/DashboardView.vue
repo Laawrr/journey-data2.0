@@ -122,7 +122,7 @@ function replayIntro() {
             Replay Intro
           </button>
           <button
-            v-if="!pwaStore.isInstalled"
+            v-if="!pwaStore.isInstalled && !pwaStore.setupCompleted"
             class="button button-primary"
             type="button"
             @click="showInstallModal = true"
@@ -137,6 +137,9 @@ function replayIntro() {
         </p>
         <p v-else-if="pwaStore.isInstalled" class="dashboard-offline-note">
           App installed on this device for quicker access.
+        </p>
+        <p v-else-if="pwaStore.setupCompleted" class="dashboard-offline-note">
+          App is set up for offline access on this device.
         </p>
       </div>
 

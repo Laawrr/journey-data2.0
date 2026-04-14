@@ -60,7 +60,10 @@ async function bootstrap() {
 
   if (authStore.user && !authStore.isTeacher) {
     if (isDemoBypassEnabled()) {
-      progressStore.applyDemoSession(authStore.user)
+      const restored = progressStore.restoreSessionSnapshot(authStore.user, null, { persist: false })
+      if (!restored) {
+        progressStore.applyDemoSession(authStore.user)
+      }
     } else if (!progressStore.hasHydratedProgressFor(authStore.user)) {
       progressStore.restoreSessionSnapshot(authStore.user, null, { persist: false })
     }
