@@ -14,7 +14,7 @@ function buildIdentityKey(identity = {}) {
 /**
  * Called once at app startup before router. Restores session + progress from IndexedDB, then sessionStorage fallback.
  */
-export async function hydrateOfflineStores(pinia) {
+export async function hydrateOfflineStores(pinia, options = {}) {
   await openDatabase()
   await migrateSessionStorageToIdb()
   await recoverStaleInFlightEntries()
@@ -22,25 +22,28 @@ export async function hydrateOfflineStores(pinia) {
 
   const authStore = useAuthStore(pinia)
   const progressStore = useProgressStore(pinia)
+  const preferExistingState = options.preferExistingState === true
 
   const idbUser = await loadSessionRecord()
   const ssUser = loadSessionUserFromSession()
-  const user = idbUser || ssUser
+  const user = preferExistingState && authStore.user ? authStore.user : idbUser || ssUser
 
-  if (user) {
-    authStore.applyOfflineHydratedUser(user)
-  } else {
+  if (user && !authStore.user) {
+    authStore.applyOfflineHydratedUser(user, { persist: false })
+  } else if (!user && !authStore.sessionRestored) {
     authStore.markSessionRestoredEmpty()
   }
 
   if (authStore.user) {
-    const uid = authStore.user.userId || authStore.user.id
-    const idbSnap = await loadProgressRecord(uid)
-    const ssSnap = loadProgressSnapshotFromSession()
-    const snapshot = idbSnap || ssSnap
+    if (!progressStore.hasHydratedProgressFor(authStore.user)) {
+      const uid = authStore.user.userId || authStore.user.id
+      const idbSnap = await loadProgressRecord(uid)
+      const ssSnap = loadProgressSnapshotFromSession()
+      const snapshot = idbSnap || ssSnap
 
-    if (snapshot && buildIdentityKey(snapshot) === buildIdentityKey(authStore.user)) {
-      progressStore.applyOfflineHydratedSnapshot(snapshot)
+      if (snapshot && buildIdentityKey(snapshot) === buildIdentityKey(authStore.user)) {
+        progressStore.applyOfflineHydratedSnapshot(snapshot, { persist: false })
+      }
     }
 
     await progressStore.reconcileOutboxFromIdb()

@@ -1,4 +1,4 @@
-import { MAIN_QUESTS, QUESTS, getQuestById } from '@/services/questCatalog'
+import { MAIN_QUESTS, QUESTS, getQuestMetaById } from '@/services/questManifest'
 import { requestAction } from './client'
 
 const PROGRESS_FIELD_MAP = {
@@ -38,7 +38,7 @@ function toSheetStatus(progress, questId) {
     return 'In Progress'
   }
 
-  const quest = getQuestById(questId)
+  const quest = getQuestMetaById(questId)
   if (quest?.order === 1) {
     return 'Unlocked'
   }

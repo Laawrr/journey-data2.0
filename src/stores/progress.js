@@ -4,10 +4,10 @@ import { getUserProgress, syncUserJourney } from '@/services/api/progressApi'
 import { getFinalSummary } from '@/services/api/summaryApi'
 import { isBackendConfigured } from '@/services/api/client'
 import {
-  QUEST_THREE_SCENES,
   getQuestThreeCurrentSceneOrder,
-  getQuestThreeReadCount
-} from '@/data/questThreeLesson'
+  getQuestThreeReadCount,
+  QUEST_THREE_SCENE_TOTAL
+} from '@/data/questThreeRouteMap'
 import {
   ensureQuestContentLoaded,
   getAllQuestContentDefinitions,
@@ -23,7 +23,8 @@ import {
   transitionOutboxInFlightToPending,
   upsertOutboxEntry
 } from '@/services/offline/outboxRepository'
-import { MAIN_QUESTS, QUESTS, getQuestById } from '@/services/questCatalog'
+import { clearOfflineDataForUserId } from '@/services/offline/lifecycle'
+import { MAIN_QUESTS, QUESTS, getQuestMetaById } from '@/services/questManifest'
 
 const GRADED_QUEST_MAP = {
   'quest-1': 'quest1Score',
@@ -225,7 +226,7 @@ function getQuestThreeCompletionRatio(answer = {}, isCompleted = false) {
     return 1
   }
 
-  const totalScenes = QUEST_THREE_SCENES.length || 1
+  const totalScenes = QUEST_THREE_SCENE_TOTAL || 1
   const readCount = getQuestThreeReadCount(answer, false)
   const currentScene = getQuestThreeCurrentSceneOrder(answer, false)
   const inProgressSceneWeight = currentScene > readCount ? 0.5 : 0
@@ -260,7 +261,7 @@ function sanitizeQuestRecord(quest, record = {}, overallStatus = 'NOT_STARTED') 
   if (quest.id === 'quest-3') {
     const persistedComplete = Boolean(nextRecord.completed || nextRecord.passed)
     const flowComplete =
-      getQuestThreeReadCount(nextRecord.answer, false) >= QUEST_THREE_SCENES.length ||
+      getQuestThreeReadCount(nextRecord.answer, false) >= QUEST_THREE_SCENE_TOTAL ||
       Boolean(nextRecord.answer?.lessonRead)
     const shouldComplete = persistedComplete || flowComplete
 
@@ -274,11 +275,10 @@ function sanitizeQuestRecord(quest, record = {}, overallStatus = 'NOT_STARTED') 
           : {}
       nextRecord.answer = {
         ...existingAnswer,
-        currentScene: QUEST_THREE_SCENES.length,
-        scenesRead: QUEST_THREE_SCENES.length,
+        currentScene: QUEST_THREE_SCENE_TOTAL,
+        scenesRead: QUEST_THREE_SCENE_TOTAL,
         lessonRead: true,
-        finalHall:
-          existingAnswer.finalHall || QUEST_THREE_SCENES[QUEST_THREE_SCENES.length - 1]?.title || ''
+        finalHall: existingAnswer.finalHall || 'The Chamber of the Mode'
       }
     }
 
@@ -389,6 +389,10 @@ function isGoogleSheetsAvailable() {
   return isBackendConfigured() && (typeof navigator === 'undefined' || navigator.onLine)
 }
 
+function isDemoLocalOnlyMode(authStore) {
+  return Boolean(authStore?.isDemoBypassActive && authStore?.isDemoSession)
+}
+
 function markProgressMutation() {
   progressMutationVersion += 1
   return progressMutationVersion
@@ -466,6 +470,10 @@ export const useProgressStore = defineStore('progress', {
     }
   },
   actions: {
+    isLocalOnlySession() {
+      const authStore = useAuthStore()
+      return isDemoLocalOnlyMode(authStore)
+    },
     getResolvedIdentity(identity = null) {
       const authStore = useAuthStore()
       return resolveIdentity(identity, authStore.user)
@@ -533,7 +541,7 @@ export const useProgressStore = defineStore('progress', {
         }
       }
     },
-    restoreSessionSnapshot(identity = null, prefetchedSnapshot = null) {
+    restoreSessionSnapshot(identity = null, prefetchedSnapshot = null, options = {}) {
       const snapshot = prefetchedSnapshot || loadProgressSnapshot()
       const resolvedIdentity = this.getResolvedIdentity(identity)
 
@@ -561,18 +569,60 @@ export const useProgressStore = defineStore('progress', {
       this.hydratedFromSession = true
 
       if (snapshot.progress) {
-        this.normalizeProgress(snapshot.progress)
+        this.normalizeProgress(snapshot.progress, options)
       } else {
         this.progress = cloneDefaultProgress()
-        this.refreshDerivedState()
+        this.refreshDerivedState(options)
       }
 
       this.introCompleted = Boolean(snapshot.introCompleted || this.introCompleted)
       return true
     },
-    applyOfflineHydratedSnapshot(snapshot) {
+    applyOfflineHydratedSnapshot(snapshot, options = {}) {
       // Bootstrap already validated identity matching; reuse restore logic.
-      return this.restoreSessionSnapshot(null, snapshot)
+      return this.restoreSessionSnapshot(null, snapshot, options)
+    },
+    applyDemoSession(identity = null) {
+      const resolvedIdentity = this.getResolvedIdentity(identity)
+
+      this.loadedEmail = String(resolvedIdentity.email || '').trim().toLowerCase()
+      this.loadedUserId = resolvedIdentity.userId || ''
+      this.progress = cloneDefaultProgress()
+      this.introCompleted = true
+      this.isLoading = false
+      this.isRefreshingSession = false
+      this.isSyncing = false
+      this.hydratedFromSession = true
+      this.syncPending = false
+      this.pendingQuestSyncIds = []
+      this.lastError = ''
+      this.lastSyncedAt = ''
+      this.summaryCache = null
+      return this.progress
+    },
+    async resetDemoProgress(identity = null) {
+      const authStore = useAuthStore()
+      const resolvedIdentity = this.getResolvedIdentity(identity)
+
+      if (!authStore.isDemoSession && !authStore.isDemoBypassActive) {
+        return false
+      }
+
+      clearScheduledSyncTimer()
+      loadUserProgressPromise = null
+      loadUserProgressKey = ''
+      syncProgressPromise = null
+      progressMutationVersion = 0
+
+      if (resolvedIdentity.userId) {
+        await clearOfflineDataForUserId(resolvedIdentity.userId)
+      }
+
+      this.resetProgress()
+      authStore.resetDemoSession({ persist: true })
+      this.applyDemoSession(resolvedIdentity)
+      this.persistSessionSnapshot()
+      return true
     },
     applyBackendState(response = {}, identity = null) {
       const resolvedIdentity = this.getResolvedIdentity(identity)
@@ -584,10 +634,10 @@ export const useProgressStore = defineStore('progress', {
         resolvedIdentity.userId || response.user?.userId || response.user?.id || this.loadedUserId
 
       if (response.appState || response.progress) {
-        this.normalizeProgress(response.appState || response.progress)
+        this.normalizeProgress(response.appState || response.progress, { persist: true })
       } else {
         this.progress = cloneDefaultProgress()
-        this.refreshDerivedState()
+        this.refreshDerivedState({ persist: true })
       }
 
       if (response.finalSummary) {
@@ -635,7 +685,7 @@ export const useProgressStore = defineStore('progress', {
 
       return true
     },
-    refreshDerivedState() {
+    refreshDerivedState(options = {}) {
       this.progress.journeySummary = buildJourneySummary(this.progress)
       this.progress.scores = buildScoreState(this.progress)
       this.progress.finalResult = {
@@ -647,9 +697,11 @@ export const useProgressStore = defineStore('progress', {
         summary: this.progress.journeySummary
       }
       this.introCompleted = this.introCompleted || hasCompletedIntro(this.progress)
-      this.persistSessionSnapshot()
+      if (options.persist !== false) {
+        this.persistSessionSnapshot()
+      }
     },
-    normalizeProgress(progress) {
+    normalizeProgress(progress, options = {}) {
       const base = cloneDefaultProgress()
       const merged = {
         ...base,
@@ -678,7 +730,7 @@ export const useProgressStore = defineStore('progress', {
       }, {})
 
       this.progress = merged
-      this.refreshDerivedState()
+      this.refreshDerivedState(options)
       return this.progress
     },
     markIntroCompleted() {
@@ -686,6 +738,7 @@ export const useProgressStore = defineStore('progress', {
       this.persistSessionSnapshot()
     },
     async loadUserProgress(identity = null, options = {}) {
+      const authStore = useAuthStore()
       const resolvedIdentity = this.getResolvedIdentity(identity)
       const identityKey = buildIdentityKey(resolvedIdentity)
       const shouldForce = options.force === true
@@ -696,6 +749,14 @@ export const useProgressStore = defineStore('progress', {
       }
 
       if (!shouldForce && identityKey !== '|' && this.hasHydratedProgressFor(resolvedIdentity)) {
+        return {
+          appState: this.progress,
+          finalSummary: this.summaryCache,
+          updatedAt: this.lastSyncedAt
+        }
+      }
+
+      if (isDemoLocalOnlyMode(authStore)) {
         return {
           appState: this.progress,
           finalSummary: this.summaryCache,
@@ -775,6 +836,10 @@ export const useProgressStore = defineStore('progress', {
         return this.summaryCache
       }
 
+      if (isDemoLocalOnlyMode(authStore)) {
+        return fallbackSummary
+      }
+
       if (!isGoogleSheetsAvailable()) {
         return fallbackSummary
       }
@@ -811,7 +876,7 @@ export const useProgressStore = defineStore('progress', {
       return hasValidLocalProgressSnapshot(this.progress, this.introCompleted, this.lastSyncedAt)
     },
     getQuestStatus(questId) {
-      const quest = getQuestById(questId)
+      const quest = getQuestMetaById(questId)
       const record = this.progress.quests[questId]
 
       if (!quest || !record) {
@@ -846,7 +911,7 @@ export const useProgressStore = defineStore('progress', {
     },
     getQuestProgressValue(questId) {
       const record = this.progress.quests[questId]
-      const quest = getQuestById(questId)
+      const quest = getQuestMetaById(questId)
       return buildQuestProgressValue(quest, record, {
         isEndQuestUnlocked: this.isEndQuestUnlocked,
         completedStages: this.progress.journeySummary.completedStages,
@@ -854,7 +919,7 @@ export const useProgressStore = defineStore('progress', {
       })
     },
     isQuestUnlocked(questId) {
-      const quest = getQuestById(questId)
+      const quest = getQuestMetaById(questId)
 
       if (!quest) {
         return false
@@ -882,7 +947,9 @@ export const useProgressStore = defineStore('progress', {
       record.startedAt = new Date().toISOString()
       this.progress.overallStatus = 'IN_PROGRESS'
       this.refreshDerivedState()
-      this.markSyncPending()
+      if (!this.isLocalOnlySession()) {
+        this.markSyncPending()
+      }
       // Intentionally no scheduleSyncProgress: sync on checkpoint/submit/complete or page unload.
       return true
     },
@@ -898,10 +965,14 @@ export const useProgressStore = defineStore('progress', {
       record.startedAt = record.startedAt || new Date().toISOString()
       this.progress.overallStatus = 'IN_PROGRESS'
       this.refreshDerivedState()
-      this.markSyncPending()
-      this.scheduleSyncProgress(null, {
-        delayMs: QUEST_AUTOSAVE_DEBOUNCE_MS
-      })
+
+      if (!this.isLocalOnlySession()) {
+        this.markSyncPending()
+        this.scheduleSyncProgress(null, {
+          delayMs: QUEST_AUTOSAVE_DEBOUNCE_MS
+        })
+      }
+
       return true
     },
     async completeQuest(questId, answer, options = {}) {
@@ -921,12 +992,16 @@ export const useProgressStore = defineStore('progress', {
       record.completedAt = new Date().toISOString()
       this.progress.overallStatus = 'IN_PROGRESS'
       this.refreshDerivedState()
-      this.queueQuestSync(questId)
-      this.markSyncPending()
-      this.scheduleSyncProgress(null, {
-        immediate: true,
-        questIds: [questId]
-      })
+
+      if (!this.isLocalOnlySession()) {
+        this.queueQuestSync(questId)
+        this.markSyncPending()
+        this.scheduleSyncProgress(null, {
+          immediate: true,
+          questIds: [questId]
+        })
+      }
+
       return true
     },
     async recordAttempt(questId, answer) {
@@ -942,10 +1017,14 @@ export const useProgressStore = defineStore('progress', {
       record.attempts += 1
       this.progress.overallStatus = 'IN_PROGRESS'
       this.refreshDerivedState()
-      this.markSyncPending()
-      this.scheduleSyncProgress(null, {
-        delayMs: QUEST_AUTOSAVE_DEBOUNCE_MS
-      })
+
+      if (!this.isLocalOnlySession()) {
+        this.markSyncPending()
+        this.scheduleSyncProgress(null, {
+          delayMs: QUEST_AUTOSAVE_DEBOUNCE_MS
+        })
+      }
+
       return true
     },
     async markJourneyPassed() {
@@ -970,17 +1049,29 @@ export const useProgressStore = defineStore('progress', {
       this.refreshDerivedState()
       endQuest.answer.summary = this.progress.journeySummary
       this.summaryCache = buildLocalFinalSummary(this.progress, authStore.user)
-      this.queueQuestSync('end-quest')
-      this.markSyncPending()
-      this.scheduleSyncProgress(null, {
-        immediate: true,
-        questIds: ['end-quest']
-      })
+
+      if (!isDemoLocalOnlyMode(authStore)) {
+        this.queueQuestSync('end-quest')
+        this.markSyncPending()
+        this.scheduleSyncProgress(null, {
+          immediate: true,
+          questIds: ['end-quest']
+        })
+      }
+
       return this.summaryCache
     },
     async syncProgress(identity = null, options = {}) {
       const authStore = useAuthStore()
       const resolvedIdentity = this.getResolvedIdentity(identity)
+
+      if (isDemoLocalOnlyMode(authStore)) {
+        this.syncPending = false
+        this.pendingQuestSyncIds = []
+        this.lastError = ''
+        this.persistSessionSnapshot()
+        return true
+      }
 
       if (!resolvedIdentity.email && !resolvedIdentity.userId) {
         return false

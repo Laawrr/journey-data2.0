@@ -1,15 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import {
-  getQuestThreeAccessibleSceneOrder,
-  getQuestThreeSceneBySlug,
-  getQuestThreeSceneSlug
-} from '@/data/questThreeLesson'
+import { isDemoBypassEnabled } from '@/services/demoAuth'
 import { hasSeenIntro, resolvePostAuthRoute } from '@/services/introState'
 import { resolveDefaultRouteForUser } from '@/services/roles'
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
-import { getQuestById } from '@/services/questCatalog'
+import { getQuestMetaById } from '@/services/questManifest'
 
+const demoBypassEnabled = isDemoBypassEnabled()
 const LoginView = () => import('@/views/LoginView.vue')
 const SignupView = () => import('@/views/SignupView.vue')
 const DashboardView = () => import('@/views/DashboardView.vue')
@@ -175,18 +172,33 @@ export function createAppRouter(pinia) {
       await authStore.restoreSession()
     }
 
-    if (authStore.user && !authStore.isTeacher && !progressStore.hasHydratedProgressFor(authStore.user)) {
-      progressStore.restoreSessionSnapshot(authStore.user)
+    if (demoBypassEnabled && (to.name === 'login' || to.name === 'signup')) {
+      return { name: 'dashboard' }
     }
 
     if (
+      demoBypassEnabled &&
+      authStore.user &&
+      !authStore.isTeacher &&
+      !progressStore.hasHydratedProgressFor(authStore.user)
+    ) {
+      progressStore.applyDemoSession(authStore.user)
+    }
+
+    if (authStore.user && !authStore.isTeacher && !progressStore.hasHydratedProgressFor(authStore.user)) {
+      progressStore.restoreSessionSnapshot(authStore.user, null, { persist: false })
+    }
+
+    if (
+      !demoBypassEnabled &&
       authStore.user &&
       !authStore.isTeacher &&
       (to.meta.requiresAuth || to.meta.guestOnly) &&
       !progressStore.hasHydratedProgressFor(authStore.user) &&
       !isOffline
     ) {
-      await progressStore.loadUserProgress(authStore.user, {
+      void progressStore.loadUserProgress(authStore.user, {
+        background: true,
         includeFinalSummary: false
       })
     }
@@ -244,8 +256,13 @@ export function createAppRouter(pinia) {
     }
 
     if (to.name === 'quest' || to.name === 'quest-scene') {
+      const {
+        getQuestThreeAccessibleSceneOrder,
+        getQuestThreeSceneBySlug,
+        getQuestThreeSceneSlug
+      } = await import('@/data/questThreeRouteMap')
       const questId = String(to.params.questId)
-      const quest = getQuestById(questId)
+      const quest = getQuestMetaById(questId)
 
       if (!quest || quest.type !== 'quest') {
         return { name: 'not-found' }

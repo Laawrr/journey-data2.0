@@ -26,10 +26,15 @@ export const usePwaStore = defineStore('pwa', {
         return false
       }
 
-      await this.deferredPrompt.prompt()
-      const outcome = await this.deferredPrompt.userChoice
-      this.clearDeferredPrompt()
-      return outcome?.outcome === 'accepted'
+      const promptEvent = this.deferredPrompt
+
+      try {
+        await promptEvent.prompt()
+        const outcome = await promptEvent.userChoice
+        return outcome?.outcome === 'accepted'
+      } finally {
+        this.clearDeferredPrompt()
+      }
     }
   }
 })

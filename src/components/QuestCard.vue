@@ -39,8 +39,15 @@ const emit = defineEmits(['open'])
         <p class="quest-card__description">{{ quest.description }}</p>
       </div>
 
-      <div v-if="quest.cardImage" class="quest-card__art">
-        <img class="quest-card__image" :src="quest.cardImage" :alt="quest.title" />
+      <div v-if="quest.cardImage && !locked" class="quest-card__art">
+        <img
+          class="quest-card__image"
+          :src="quest.cardImage"
+          :alt="quest.title"
+          loading="lazy"
+          decoding="async"
+          fetchpriority="low"
+        />
       </div>
     </div>
     <button class="button button-primary quest-card__button" type="button" :disabled="locked" @click="emit('open')">

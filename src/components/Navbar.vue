@@ -20,17 +20,34 @@ const subtitleLabel = computed(() =>
   authStore.isTeacher ? 'Teacher Dashboard' : 'Learning Quest'
 )
 const isAdminRoute = computed(() => String(route.path || '').startsWith('/admin'))
+const showResetProgressAction = computed(
+  () => authStore.isAuthenticated && authStore.isDemoBypassActive && authStore.isDemoSession && !authStore.isTeacher
+)
 
 const showInstallAction = computed(() => pwaStore.isInstallAvailable && !pwaStore.isInstalled)
 
 const handleLogout = async () => {
   await authStore.logout()
   progressStore.resetProgress()
-  router.push({ name: 'login' })
+  router.push(authStore.isDemoBypassActive ? { name: 'dashboard' } : { name: 'login' })
 }
 
 async function handleInstall() {
   await pwaStore.promptInstall()
+}
+
+async function handleResetProgress() {
+  const demoUser = authStore.user
+
+  if (!demoUser) {
+    return
+  }
+
+  await progressStore.resetDemoProgress(demoUser)
+
+  if (route.name !== 'dashboard') {
+    await router.replace({ name: 'dashboard' })
+  }
 }
 </script>
 
@@ -69,6 +86,14 @@ async function handleInstall() {
           <template v-else>
             <RouterLink class="button button-ghost" :to="{ name: 'dashboard' }">Dashboard</RouterLink>
           </template>
+          <button
+            v-if="showResetProgressAction"
+            class="button button-secondary"
+            type="button"
+            @click="handleResetProgress"
+          >
+            Reset Progress
+          </button>
           <button class="button button-primary" type="button" @click="handleLogout">Logout</button>
         </template>
 

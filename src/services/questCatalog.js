@@ -45,7 +45,7 @@ export const QUESTS = [
     dialogues: [
       {
         speaker: 'King',
-        text: 'I have called two rice sellers from the palengke.'
+        text: 'I have called two rice sellers from the palengke so I can compare their sales and see whose record is more steady.'
       },
       {
         speaker: 'Merchant A',

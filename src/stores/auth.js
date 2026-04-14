@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { loginUser, signupUser } from '@/services/api/authApi'
 import { isBackendConfigured } from '@/services/api/client'
+import { createDemoSessionUser, isDemoBypassEnabled, isDemoSessionUser } from '@/services/demoAuth'
 import { hasAdminAccess, normalizeRole } from '@/services/roles'
 import { clearSessionCache, loadSessionUser, saveSessionUser } from '@/services/sessionCache'
 import { clearAllOfflineUserData, clearOfflineDataForUserId } from '@/services/offline/lifecycle'
@@ -65,11 +66,21 @@ export const useAuthStore = defineStore('auth', {
   }),
   getters: {
     isAuthenticated: (state) => Boolean(state.user),
+    isDemoBypassActive: () => isDemoBypassEnabled(),
+    isDemoSession: (state) => state.user?.authMode === 'demo',
     isTeacher(state) {
       return hasAdminAccess(state.user)
     }
   },
   actions: {
+    startDemoSession(options = {}) {
+      this.error = ''
+      this.isRestoringSession = false
+      return this.setUser(createDemoSessionUser(), {
+        ...options,
+        persist: options.persist !== false
+      })
+    },
     setUser(user, options = {}) {
       const previousId = this.user?.userId || this.user?.id || ''
       const nextUser = user ? normalizeUser(user) : null
@@ -94,7 +105,7 @@ export const useAuthStore = defineStore('auth', {
 
       return this.user
     },
-    applyOfflineHydratedUser(user) {
+    applyOfflineHydratedUser(user, options = {}) {
       if (!user) {
         this.markSessionRestoredEmpty()
         return null
@@ -102,7 +113,11 @@ export const useAuthStore = defineStore('auth', {
 
       this.user = normalizeUser(user)
       this.sessionRestored = true
-      saveSessionUser(this.user)
+
+      if (options.persist !== false) {
+        saveSessionUser(this.user)
+      }
+
       return this.user
     },
     markSessionRestoredEmpty() {
@@ -162,6 +177,10 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     async restoreSession() {
+      if (isDemoBypassEnabled()) {
+        return this.startDemoSession({ persist: false })
+      }
+
       if (this.sessionRestored) {
         return this.user
       }
@@ -188,10 +207,25 @@ export const useAuthStore = defineStore('auth', {
     },
     async logout() {
       this.error = ''
+
+      if (isDemoBypassEnabled()) {
+        this.startDemoSession({ persist: false })
+        return
+      }
+
       await clearAllOfflineUserData()
       clearSessionCache()
       this.user = null
       this.sessionRestored = true
+    },
+    resetDemoSession(options = {}) {
+      if (!isDemoBypassEnabled() && !isDemoSessionUser(this.user)) {
+        return null
+      }
+
+      return this.startDemoSession({
+        persist: options.persist !== false
+      })
     }
   }
 })
