@@ -3,6 +3,11 @@ import { loginUser, signupUser } from '@/services/api/authApi'
 import { isBackendConfigured } from '@/services/api/client'
 import { createDemoSessionUser, isDemoBypassEnabled, isDemoSessionUser } from '@/services/demoAuth'
 import { hasAdminAccess, normalizeRole } from '@/services/roles'
+import {
+  findOfflineProfileByIdentifier,
+  findOfflineProfileByUserId,
+  saveOfflineProfile
+} from '@/services/offline/localProfiles'
 import { clearSessionCache, loadSessionUser, saveSessionUser } from '@/services/sessionCache'
 import { clearAllOfflineUserData, clearOfflineDataForUserId } from '@/services/offline/lifecycle'
 import { hashPassword } from '@/services/security'
@@ -56,18 +61,54 @@ function assertGoogleSheetsReady(authActionLabel) {
   }
 }
 
+function isOnline() {
+  return typeof navigator === 'undefined' || navigator.onLine
+}
+
+function createOfflineUserId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return `offline-${crypto.randomUUID()}`
+  }
+
+  return `offline-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+async function persistStudentOfflineProfile(user, passwordHash, options = {}) {
+  if (!user || hasAdminAccess(user) || !passwordHash) {
+    return null
+  }
+
+  const existingProfile =
+    (await findOfflineProfileByUserId(user.userId || user.id)) ||
+    (await findOfflineProfileByIdentifier(user.email || user.username))
+
+  return saveOfflineProfile({
+    profileKey: existingProfile?.profileKey,
+    user,
+    userId: user.userId || user.id || '',
+    email: user.email,
+    username: user.username,
+    passwordHash,
+    source: options.source || 'google-sheets',
+    pendingRegistration: options.pendingRegistration === true,
+    lastSyncError: options.lastSyncError || ''
+  })
+}
+
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     user: null,
     isLoading: false,
     error: '',
     sessionRestored: false,
-    isRestoringSession: false
+    isRestoringSession: false,
+    lastOfflinePromotionError: ''
   }),
   getters: {
     isAuthenticated: (state) => Boolean(state.user),
     isDemoBypassActive: () => isDemoBypassEnabled(),
     isDemoSession: (state) => state.user?.authMode === 'demo',
+    isOfflineLocalSession: (state) => state.user?.authMode === 'offline-local',
     isTeacher(state) {
       return hasAdminAccess(state.user)
     }
@@ -86,12 +127,13 @@ export const useAuthStore = defineStore('auth', {
       const nextUser = user ? normalizeUser(user) : null
       const nextId = nextUser?.userId || nextUser?.id || ''
 
-      if (previousId && nextId && previousId !== nextId) {
+      if (options.clearPreviousOfflineData !== false && previousId && nextId && previousId !== nextId) {
         void clearOfflineDataForUserId(previousId).catch(() => {})
       }
 
       this.user = nextUser
       this.sessionRestored = true
+      this.lastOfflinePromotionError = ''
 
       if (options.persist === false) {
         return this.user
@@ -129,20 +171,59 @@ export const useAuthStore = defineStore('auth', {
       this.error = ''
 
       try {
-        assertGoogleSheetsReady('sign up')
-
+        const passwordHash = await hashPassword(form.password)
         const payload = {
           fullName: String(form.fullName).trim(),
           username: normalizeUsername(form.username),
           email: normalizeEmail(form.email),
-          password: await hashPassword(form.password),
+          password: passwordHash,
           birthday: String(form.birthday || '').trim(),
           section: String(form.section || '').trim(),
           role: 'student'
         }
 
+        if (!isBackendConfigured() || !isOnline()) {
+          const existingEmailProfile = await findOfflineProfileByIdentifier(payload.email)
+          const existingUsernameProfile = await findOfflineProfileByIdentifier(payload.username)
+          if (existingEmailProfile || existingUsernameProfile) {
+            throw new Error('This username or email is already saved on this device.')
+          }
+
+          const offlineUser = {
+            ...payload,
+            userId: createOfflineUserId(),
+            id: '',
+            authMode: 'offline-local',
+            pendingRegistration: true
+          }
+
+          const savedProfile = await persistStudentOfflineProfile(offlineUser, passwordHash, {
+            source: 'offline-local',
+            pendingRegistration: true
+          })
+
+          if (!savedProfile) {
+            throw new Error('This device could not save an offline learner profile.')
+          }
+
+          this.setUser(offlineUser)
+          return {
+            user: this.user,
+            sourceMode: 'offline-local'
+          }
+        }
+
+        assertGoogleSheetsReady('sign up')
         const response = await signupUser(payload)
-        this.setUser(response.user)
+        this.setUser({
+          ...response.user,
+          authMode: 'google-sheets',
+          pendingRegistration: false
+        })
+        await persistStudentOfflineProfile(this.user, passwordHash, {
+          source: 'google-sheets',
+          pendingRegistration: false
+        })
         return response
       } catch (error) {
         this.error = error.message || 'Unable to sign up.'
@@ -156,18 +237,49 @@ export const useAuthStore = defineStore('auth', {
       this.error = ''
 
       try {
-        assertGoogleSheetsReady('log in')
-
         const identifier = String(form.identifier || form.email || form.username || '').trim()
+        const passwordHash = await hashPassword(form.password)
+
+        if (!isBackendConfigured() || !isOnline()) {
+          const offlineProfile = await findOfflineProfileByIdentifier(identifier)
+
+          if (!offlineProfile || offlineProfile.passwordHash !== passwordHash) {
+            throw new Error(
+              'Offline login is only available for learner profiles saved on this device.'
+            )
+          }
+
+          this.setUser({
+            ...offlineProfile.user,
+            authMode: offlineProfile.pendingRegistration ? 'offline-local' : 'offline-cached',
+            pendingRegistration: offlineProfile.pendingRegistration,
+            profileSource: offlineProfile.source
+          })
+
+          return {
+            user: this.user,
+            sourceMode: offlineProfile.pendingRegistration ? 'offline-local' : 'offline-cache'
+          }
+        }
+
+        assertGoogleSheetsReady('log in')
         const payload = {
           identifier,
           email: identifier.includes('@') ? normalizeEmail(identifier) : '',
           username: identifier.includes('@') ? '' : normalizeUsername(identifier),
-          password: await hashPassword(form.password)
+          password: passwordHash
         }
 
         const response = await loginUser(payload)
-        this.setUser(response.user)
+        this.setUser({
+          ...response.user,
+          authMode: 'google-sheets',
+          pendingRegistration: false
+        })
+        await persistStudentOfflineProfile(this.user, passwordHash, {
+          source: 'google-sheets',
+          pendingRegistration: false
+        })
         return response
       } catch (error) {
         this.error = error.message || 'Unable to log in.'
@@ -217,6 +329,64 @@ export const useAuthStore = defineStore('auth', {
       clearSessionCache()
       this.user = null
       this.sessionRestored = true
+    },
+    async promoteOfflineProfile(progressStore = null) {
+      if (!this.user || this.isTeacher || this.user.authMode !== 'offline-local') {
+        return null
+      }
+
+      if (!isBackendConfigured() || !isOnline()) {
+        return null
+      }
+
+      const offlineProfile =
+        (await findOfflineProfileByUserId(this.user.userId || this.user.id)) ||
+        (await findOfflineProfileByIdentifier(this.user.email || this.user.username))
+
+      if (!offlineProfile?.passwordHash) {
+        return null
+      }
+
+      try {
+        const response = await signupUser({
+          fullName: String(offlineProfile.user?.fullName || '').trim(),
+          username: normalizeUsername(offlineProfile.username),
+          email: normalizeEmail(offlineProfile.email),
+          passwordHash: offlineProfile.passwordHash,
+          birthday: String(offlineProfile.user?.birthday || '').trim(),
+          section: String(offlineProfile.user?.section || '').trim(),
+          role: 'student'
+        })
+
+        const previousUser = this.user
+        const nextUser = {
+          ...response.user,
+          authMode: 'google-sheets',
+          pendingRegistration: false
+        }
+
+        await persistStudentOfflineProfile(nextUser, offlineProfile.passwordHash, {
+          source: 'google-sheets',
+          pendingRegistration: false
+        })
+
+        this.setUser(nextUser, {
+          clearPreviousOfflineData: false
+        })
+
+        if (progressStore?.adoptAuthenticatedUser) {
+          await progressStore.adoptAuthenticatedUser(previousUser, nextUser, {
+            markSyncPending: true
+          })
+        }
+
+        this.lastOfflinePromotionError = ''
+        return response
+      } catch (error) {
+        this.lastOfflinePromotionError =
+          error.message || 'Local learner profile could not be registered online yet.'
+        return null
+      }
     },
     resetDemoSession(options = {}) {
       if (!isDemoBypassEnabled() && !isDemoSessionUser(this.user)) {

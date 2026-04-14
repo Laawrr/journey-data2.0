@@ -106,6 +106,7 @@ function formatAnswer(value) {
         :class="{ 'question-field__option--selected': String(modelValue || '') === option }"
       >
         <input
+          class="question-field__radio"
           :checked="String(modelValue || '') === option"
           :disabled="fieldLocked"
           type="radio"
@@ -167,6 +168,7 @@ function formatAnswer(value) {
       <p><strong>Your answer:</strong> {{ formatAnswer(result.userAnswer) }}</p>
       <p
         v-if="
+          result.correct &&
           result.correctAnswer !== undefined &&
           result.correctAnswer !== null &&
           result.correctAnswer !== ''
@@ -174,7 +176,7 @@ function formatAnswer(value) {
       >
         <strong>Right answer:</strong> {{ formatAnswer(result.correctAnswer) }}
       </p>
-      <p v-if="result.explanation" class="text-soft">{{ result.explanation }}</p>
+      <p v-if="result.correct && result.explanation" class="text-soft">{{ result.explanation }}</p>
     </div>
   </article>
 </template>
@@ -288,6 +290,7 @@ function formatAnswer(value) {
 }
 
 .question-field__option {
+  position: relative;
   display: flex;
   gap: 0.85rem;
   align-items: center;
@@ -300,12 +303,18 @@ function formatAnswer(value) {
     border-color var(--transition-base),
     background var(--transition-base),
     box-shadow var(--transition-base);
+  cursor: pointer;
 }
 
 .question-field__option:hover {
   transform: translateY(-1px);
   border-color: rgba(135, 76, 98, 0.24);
   box-shadow: 0 12px 22px rgba(89, 122, 116, 0.08);
+}
+
+.question-field__option:focus-within {
+  border-color: rgba(135, 76, 98, 0.34);
+  box-shadow: 0 0 0 3px rgba(135, 76, 98, 0.12);
 }
 
 .question-field__option--selected {
@@ -315,6 +324,26 @@ function formatAnswer(value) {
     rgba(167, 210, 203, 0.3);
   border-color: rgba(135, 76, 98, 0.28);
   box-shadow: 0 14px 28px rgba(89, 122, 116, 0.1);
+}
+
+.question-field__radio {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.question-field__radio:disabled + .question-field__indicator {
+  opacity: 0.62;
 }
 
 .question-field__indicator {

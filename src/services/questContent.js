@@ -378,7 +378,7 @@ export async function loadQuestContent(force = false) {
     questContentState.loadedFromCache = false
     questContentState.offlineBlocked = true
     questContentState.lastError =
-      'Quest content is not available offline yet. Connect once while signed in to download activities.'
+      'This chapter is not downloaded yet. Reconnect and open Install App on the dashboard to prepare offline use first.'
     return questContentState.byQuest
   }
 

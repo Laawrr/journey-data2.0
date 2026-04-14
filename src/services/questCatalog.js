@@ -4,7 +4,10 @@ function createDynamicTask(mode, submitLabel, extra = {}) {
   return {
     mode,
     title: mode === 'assessment' ? 'Final Chapter Check' : 'Story Task',
-    prompt: mode === 'assessment' ? 'Finish each part of the final check.' : 'Answer each question.',
+    prompt:
+      mode === 'assessment'
+        ? 'Finish each part of the final check. You need a perfect score to continue.'
+        : 'Answer each question. You need a perfect score to continue.',
     submitLabel,
     ...extra
   }
@@ -50,12 +53,12 @@ export const QUESTS = [
       {
         speaker: 'Merchant A',
         text: 'My sales are steady every day.',
-        datasetLine: 'Merchant A: 500, 550, 600, 650, 700'
+        datasetLine: 'Merchant A Sales: Php 500, Php 550, Php 600, Php 650, Php 700'
       },
       {
         speaker: 'Merchant B',
         text: 'My average is higher.',
-        datasetLine: 'Merchant B: 300, 500, 550, 600, 1200'
+        datasetLine: 'Merchant B Sales: Php 300, Php 500, Php 550, Php 600, Php 1200'
       },
       {
         speaker: 'King',
@@ -65,9 +68,9 @@ export const QUESTS = [
     dataCards: [],
     task: createDynamicTask('form', 'Finish Chapter 1', {
       title: 'Story Task',
-      prompt: 'Open the task when you are ready.',
-      launcherSubtitle: 'Open the task when you are ready.',
-      launcherReminder: ''
+      prompt: 'Open the task when you are ready. You need a perfect score to continue.',
+      launcherSubtitle: 'Open the task when you are ready, then earn a perfect score to continue.',
+      launcherReminder: 'You cannot continue to the next quest until you get a perfect score.'
     }),
     completionText: 'Chapter 1 complete. You found what the mean was hiding.'
   },
@@ -76,16 +79,16 @@ export const QUESTS = [
     type: 'quest',
     order: 2,
     isGraded: true,
-    title: 'The Marketplace Challenge',
-    pageTitle: 'The Marketplace Challenge',
+    title: 'The Court of Comparison',
+    pageTitle: 'The Court of Comparison',
     chapterTag: 'Story Scene',
     subtitle: 'Two teams make two different claims.',
     description: 'The King asks the Data Explorers to decide using data.',
     introScorecard: {
       hint: 'Analyze the data carefully and answer the following questions',
       rows: [
-        { label: 'Team Ginebra', scores: '20,22,18,25,15' },
-        { label: 'Team TNT', scores: '20,20,20,20,20' }
+        { label: 'Team Ginebra Scores', scores: '20,22,18,25,15' },
+        { label: 'Team TNT Scores', scores: '20,20,20,20,20' }
       ]
     },
     cardImage: QUEST_BANNERS.quest2,
@@ -107,7 +110,7 @@ export const QUESTS = [
       }
     ],
     showGuideCard: false,
-    storyLead: 'The Marketplace Challenge',
+    storyLead: 'The Court of Comparison',
     introLeadLines: [
       'The Data Explorers are divided into teams.',
       'Scenario: Two basketball Teams claim superiority'
@@ -129,9 +132,9 @@ export const QUESTS = [
     dataCards: [],
     task: createDynamicTask('form', 'Finish Chapter 2', {
       title: 'Story Task',
-      prompt: 'Open the task when you are ready.',
-      launcherSubtitle: 'Open the task when you are ready.',
-      launcherReminder: ''
+      prompt: 'Open the task when you are ready. You need a perfect score to continue.',
+      launcherSubtitle: 'Open the task when you are ready, then earn a perfect score to continue.',
+      launcherReminder: 'You cannot continue to the next quest until you get a perfect score.'
     }),
     completionText: 'Chapter 2 complete. You found the steadier team.'
   },
@@ -264,9 +267,9 @@ export const QUESTS = [
     ],
     task: createDynamicTask('form', 'Finish Chapter 4', {
       title: 'Story Task',
-      prompt: 'Open the task when you are ready.',
-      launcherSubtitle: 'Open the task when you are ready.',
-      launcherReminder: ''
+      prompt: 'Open the task when you are ready. You need a perfect score to continue.',
+      launcherSubtitle: 'Open the task when you are ready, then earn a perfect score to continue.',
+      launcherReminder: 'You cannot continue to the next quest until you get a perfect score.'
     }),
     completionText: 'Chapter 4 complete. You chose the fairest measure.'
   },
@@ -304,7 +307,7 @@ export const QUESTS = [
     dialogues: [
       {
         speaker: 'King',
-        text: 'You have learned mean, median, and mode. Now show what you know.'
+        text: 'You have learned mean, median, and mode. Now show me what you know.'
       },
       {
         speaker: 'King',
@@ -318,10 +321,11 @@ export const QUESTS = [
     dataCards: [],
     task: createDynamicTask('assessment', 'Finish Chapter 5', {
       title: 'Chapter questions',
-      prompt: 'Work through each part, then submit when you are done.',
-      launcherSubtitle: 'Finish each part to finish the quest.',
+      prompt: 'Work through each part, then submit when you are done. You need a perfect score to continue.',
+      launcherSubtitle: 'Finish each part and earn a perfect score to finish the quest.',
+      launcherReminder: 'You cannot continue to the next quest until you get a perfect score.',
       introLines: [],
-      passScore: 70
+      passScore: 100
     }),
     completionText: 'Chapter 5 complete. Enrichment: The Final Quest is now ready.'
   },
@@ -381,9 +385,9 @@ export const QUESTS = [
     ],
     task: createDynamicTask('form', 'Finish Chapter 6', {
       title: 'Story Task',
-      prompt: 'Open the task when you are ready.',
-      launcherSubtitle: 'Open the task when you are ready.',
-      launcherReminder: ''
+      prompt: 'Open the task when you are ready. You need a perfect score to continue.',
+      launcherSubtitle: 'Open the task when you are ready, then earn a perfect score to continue.',
+      launcherReminder: 'You cannot continue to the next quest until you get a perfect score.'
     }),
     completionText: 'Chapter 6 complete. END QUEST is now open.'
   },

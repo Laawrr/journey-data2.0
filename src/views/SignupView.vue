@@ -69,7 +69,10 @@ async function handleSubmit() {
     if (!authStore.isTeacher) {
       progressStore.applyBackendState(response, response.user)
     }
-    helperText.value = 'Account created. Your quest journey is ready to begin.'
+    helperText.value =
+      response.sourceMode === 'offline-local'
+        ? 'Offline learner profile created on this device. It can be registered online later.'
+        : 'Account created. Your quest journey is ready to begin.'
     await router.push(
       resolvePostAuthRoute(
         authStore.user,
@@ -102,6 +105,9 @@ async function handleSubmit() {
         <div class="stack-sm signup-header">
           <span class="eyebrow">New Adventure</span>
           <h2 class="heading-lg">Signup</h2>
+          <p class="text-soft">
+            If you are offline, this creates a local learner profile on this device first.
+          </p>
         </div>
 
         <form class="stack-md" @submit.prevent="handleSubmit">

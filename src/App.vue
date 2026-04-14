@@ -44,6 +44,10 @@ function resolveRouteTransition(currentRoute) {
 const handleOnline = async () => {
   isOnline.value = true
 
+  if (authStore.user && !authStore.isTeacher && authStore.isOfflineLocalSession) {
+    await authStore.promoteOfflineProfile(progressStore)
+  }
+
   if (authStore.user && !authStore.isTeacher && progressStore.syncPending) {
     await progressStore.syncProgress(authStore.user)
   }

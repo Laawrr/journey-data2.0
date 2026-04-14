@@ -18,7 +18,7 @@ export const STORY_ASSETS = {
 
 export const QUEST_BANNERS = {
   quest1: '/quest-banners/quest1_banner.png',
-  quest2: '/quest-banners/quest2_banner.png',
+  quest2: '/story-assets/thecourtofcomparison.png',
   quest3: '/quest-banners/quest3_banner.png',
   quest4: '/quest-banners/quest4_banner.png',
   quest5: '/quest-banners/quest5_banner.png',

@@ -3,13 +3,11 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { resolveDefaultRouteForUser } from '@/services/roles'
 import { useAuthStore } from '@/stores/auth'
-import { usePwaStore } from '@/stores/pwa'
 import { useProgressStore } from '@/stores/progress'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
-const pwaStore = usePwaStore()
 const progressStore = useProgressStore()
 
 const homeRoute = computed(() =>
@@ -23,17 +21,12 @@ const isAdminRoute = computed(() => String(route.path || '').startsWith('/admin'
 const showResetProgressAction = computed(
   () => authStore.isAuthenticated && authStore.isDemoBypassActive && authStore.isDemoSession && !authStore.isTeacher
 )
-
-const showInstallAction = computed(() => pwaStore.isInstallAvailable && !pwaStore.isInstalled)
+const showLogoutAction = computed(() => authStore.isAuthenticated && !authStore.isDemoBypassActive)
 
 const handleLogout = async () => {
   await authStore.logout()
   progressStore.resetProgress()
   router.push(authStore.isDemoBypassActive ? { name: 'dashboard' } : { name: 'login' })
-}
-
-async function handleInstall() {
-  await pwaStore.promptInstall()
 }
 
 async function handleResetProgress() {
@@ -62,16 +55,6 @@ async function handleResetProgress() {
       </RouterLink>
 
       <nav class="navbar__actions">
-        <button
-          v-if="showInstallAction"
-          class="button button-secondary"
-          type="button"
-          @click="handleInstall"
-        >
-          Install Offline App
-        </button>
-        <span v-else-if="pwaStore.isInstalled" class="navbar__install-state">Offline Ready</span>
-
         <span v-if="authStore.isAuthenticated" class="navbar__role">{{ roleLabel }}</span>
 
         <template v-if="authStore.isAuthenticated">
@@ -94,7 +77,14 @@ async function handleResetProgress() {
           >
             Reset Progress
           </button>
-          <button class="button button-primary" type="button" @click="handleLogout">Logout</button>
+          <button
+            v-if="showLogoutAction"
+            class="button button-primary"
+            type="button"
+            @click="handleLogout"
+          >
+            Logout
+          </button>
         </template>
 
         <template v-else>
@@ -165,17 +155,6 @@ async function handleResetProgress() {
   color: #2f5b53;
   font-size: 0.84rem;
   font-weight: 800;
-}
-
-.navbar__install-state {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.55rem 0.95rem;
-  border-radius: 999px;
-  background: rgba(242, 211, 136, 0.4);
-  color: #6b4e13;
-  font-size: 0.84rem;
-  font-weight: 900;
 }
 
 @media (max-width: 760px) {

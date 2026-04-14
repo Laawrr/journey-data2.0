@@ -123,7 +123,7 @@ var DEMO_TEACHER_ACCOUNT = {
   role: 'teacher',
   accountStatus: 'ACTIVE'
 }
-var QUEST_SIX_PASS_SCORE = 70
+var QUEST_SIX_PASS_SCORE = 100
 var SHEET_SETUP_CACHE_KEY = 'journey-data-sheets-ready-v3'
 var SHEET_SETUP_CACHE_TTL_SECONDS = 300
 var sheetsEnsuredInExecution = false
@@ -1576,7 +1576,7 @@ function buildQuestSixFallbackAssessmentResult(scorePercent, totalQuestions) {
     questionResults: {},
     message: passed
       ? 'The Royal Trial is complete. Your saved score is ' + scorePercent + '%.'
-      : 'The Royal Trial score is ' + scorePercent + '%. Review and try again to unlock END QUEST.'
+      : 'The Royal Trial score is ' + scorePercent + '%. Earn a perfect score to unlock END QUEST.'
   }
 }
 
@@ -1942,7 +1942,7 @@ function buildQuestSixAssessmentResult(answer, fallbackScorePercent) {
     questionResults: questionResults,
     message: passed
       ? 'The Royal Trial is complete. You scored ' + correctCount + '/' + totalQuestions + ' (' + scorePercent + '%). END QUEST is now unlocked.'
-      : 'You scored ' + correctCount + '/' + totalQuestions + ' (' + scorePercent + '%). Review the correct answers below and try The Royal Trial again to unlock END QUEST.'
+      : 'You scored ' + correctCount + '/' + totalQuestions + ' (' + scorePercent + '%). Earn a perfect score to unlock END QUEST.'
   }
 }
 

@@ -81,11 +81,11 @@ const taskUnavailableMessage = computed(() => {
   }
 
   if (isSheetBackedQuest(quest.value?.id) && questContentState.offlineBlocked) {
-    return (
-      questContentState.lastError ||
-      'Quest content is not available offline yet. Connect once while signed in to download activities.'
-    )
-  }
+      return (
+        questContentState.lastError ||
+        'This chapter is not downloaded yet. Reconnect and open Install App on the dashboard to prepare offline use first.'
+      )
+    }
 
   if (contentLoading.value) {
     return 'Loading this chapter task.'

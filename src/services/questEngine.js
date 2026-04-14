@@ -283,7 +283,7 @@ function buildEvaluationMessage(quest, result, hasManualOnlyQuestions, hasAutoGr
     return quest?.completionText || 'Chapter complete. You cleared every required question.'
   }
 
-  return 'Some questions still need a fix before this chapter is complete.'
+  return 'Perfect the answer to complete the chapter.'
 }
 
 export function createSubmissionTemplate(quest, taskContent = null) {

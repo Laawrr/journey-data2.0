@@ -15,7 +15,7 @@ export const QUESTS = [
     type: 'quest',
     order: 2,
     isGraded: true,
-    title: 'The Marketplace Challenge',
+    title: 'The Court of Comparison',
     description: 'The King asks the Data Explorers to decide using data.',
     cardImage: QUEST_BANNERS.quest2
   },

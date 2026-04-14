@@ -193,12 +193,12 @@ export function createAppRouter(pinia) {
       !demoBypassEnabled &&
       authStore.user &&
       !authStore.isTeacher &&
+      !authStore.isOfflineLocalSession &&
       (to.meta.requiresAuth || to.meta.guestOnly) &&
       !progressStore.hasHydratedProgressFor(authStore.user) &&
       !isOffline
     ) {
-      void progressStore.loadUserProgress(authStore.user, {
-        background: true,
+      await progressStore.loadUserProgress(authStore.user, {
         includeFinalSummary: false
       })
     }

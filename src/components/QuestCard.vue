@@ -14,6 +14,14 @@ defineProps({
   locked: {
     type: Boolean,
     default: false
+  },
+  supportLabel: {
+    type: String,
+    default: ''
+  },
+  supportTone: {
+    type: String,
+    default: 'neutral'
   }
 })
 
@@ -28,6 +36,14 @@ const emit = defineEmits(['open'])
       'quest-card--ending': quest.type === 'ending'
     }"
   >
+    <span
+      v-if="supportLabel"
+      class="quest-card__support-badge"
+      :class="`quest-card__support-badge--${supportTone}`"
+    >
+      {{ supportLabel }}
+    </span>
+
     <div class="quest-card__body">
       <QuestLabelCapsule
         :label="quest.type === 'ending' ? 'END QUEST' : `Quest ${quest.order}`"
@@ -109,6 +125,35 @@ const emit = defineEmits(['open'])
   display: grid;
   align-content: start;
   gap: 1.1rem;
+}
+
+.quest-card__support-badge {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.42rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgba(89, 122, 116, 0.12);
+}
+
+.quest-card__support-badge--positive {
+  background: rgba(167, 210, 203, 0.92);
+  color: #28564f;
+}
+
+.quest-card__support-badge--warning {
+  background: rgba(242, 211, 136, 0.94);
+  color: #755315;
+}
+
+.quest-card__support-badge--neutral {
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--color-primary);
 }
 
 .quest-card__art {

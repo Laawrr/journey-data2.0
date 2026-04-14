@@ -433,6 +433,224 @@ function buildLocalFinalSummary(progress, user = null) {
   }
 }
 
+function rankOverallStatus(status) {
+  const normalizedStatus = String(status || '')
+    .trim()
+    .toUpperCase()
+
+  if (normalizedStatus === 'PASSED') {
+    return 2
+  }
+
+  if (normalizedStatus === 'IN_PROGRESS') {
+    return 1
+  }
+
+  return 0
+}
+
+function pickLatestTimestamp(left, right) {
+  const leftValue = String(left || '').trim()
+  const rightValue = String(right || '').trim()
+
+  if (!leftValue) {
+    return rightValue
+  }
+
+  if (!rightValue) {
+    return leftValue
+  }
+
+  return rightValue > leftValue ? rightValue : leftValue
+}
+
+function countAnswerEntries(answer) {
+  if (!answer || typeof answer !== 'object' || Array.isArray(answer)) {
+    return hasAnswerValue(answer) ? 1 : 0
+  }
+
+  return Object.entries(answer).filter(
+    ([key, value]) => !['assessmentResult', 'gradingResult'].includes(key) && hasAnswerValue(value)
+  ).length
+}
+
+function pickPreferredAssessmentResult(localResult, incomingResult) {
+  if (!localResult) {
+    return incomingResult || null
+  }
+
+  if (!incomingResult) {
+    return localResult
+  }
+
+  const localPassed = Boolean(localResult.passed)
+  const incomingPassed = Boolean(incomingResult.passed)
+
+  if (localPassed !== incomingPassed) {
+    return localPassed ? localResult : incomingResult
+  }
+
+  const localScore = Number(localResult.scorePercent || 0)
+  const incomingScore = Number(incomingResult.scorePercent || 0)
+
+  if (localScore !== incomingScore) {
+    return localScore > incomingScore ? localResult : incomingResult
+  }
+
+  const localDetailCount = Object.keys(localResult.questionResults || {}).length
+  const incomingDetailCount = Object.keys(incomingResult.questionResults || {}).length
+
+  return localDetailCount >= incomingDetailCount ? localResult : incomingResult
+}
+
+function mergeAnswerPayload(localAnswer, incomingAnswer) {
+  if (!hasAnswerValue(localAnswer)) {
+    return incomingAnswer
+  }
+
+  if (!hasAnswerValue(incomingAnswer)) {
+    return localAnswer
+  }
+
+  if (
+    localAnswer &&
+    incomingAnswer &&
+    typeof localAnswer === 'object' &&
+    typeof incomingAnswer === 'object' &&
+    !Array.isArray(localAnswer) &&
+    !Array.isArray(incomingAnswer)
+  ) {
+    const mergedAnswer = {
+      ...incomingAnswer,
+      ...localAnswer
+    }
+
+    const preferredAssessmentResult = pickPreferredAssessmentResult(
+      localAnswer.assessmentResult,
+      incomingAnswer.assessmentResult
+    )
+    const preferredGradingResult = pickPreferredAssessmentResult(
+      localAnswer.gradingResult,
+      incomingAnswer.gradingResult
+    )
+
+    if (preferredAssessmentResult) {
+      mergedAnswer.assessmentResult = preferredAssessmentResult
+    }
+
+    if (preferredGradingResult) {
+      mergedAnswer.gradingResult = preferredGradingResult
+    }
+
+    return countAnswerEntries(localAnswer) >= countAnswerEntries(incomingAnswer)
+      ? { ...incomingAnswer, ...mergedAnswer }
+      : { ...localAnswer, ...mergedAnswer }
+  }
+
+  return hasAnswerValue(localAnswer) ? localAnswer : incomingAnswer
+}
+
+function mergeQuestRecord(localRecord = {}, incomingRecord = {}) {
+  const completed = Boolean(localRecord.completed || localRecord.passed || incomingRecord.completed || incomingRecord.passed)
+  const passed = Boolean(localRecord.passed || incomingRecord.passed)
+  const started = Boolean(
+    localRecord.started ||
+      incomingRecord.started ||
+      completed ||
+      Number(localRecord.attempts || 0) > 0 ||
+      Number(incomingRecord.attempts || 0) > 0 ||
+      hasAnswerValue(localRecord.answer) ||
+      hasAnswerValue(incomingRecord.answer)
+  )
+
+  return {
+    ...incomingRecord,
+    ...localRecord,
+    started,
+    completed,
+    passed,
+    attempts: Math.max(Number(localRecord.attempts || 0), Number(incomingRecord.attempts || 0)),
+    answer: mergeAnswerPayload(localRecord.answer, incomingRecord.answer),
+    startedAt:
+      String(localRecord.startedAt || '').trim() || String(incomingRecord.startedAt || '').trim() || '',
+    completedAt:
+      String(localRecord.completedAt || '').trim() || String(incomingRecord.completedAt || '').trim() || ''
+  }
+}
+
+function mergeProgressState(localProgress, incomingProgress) {
+  if (!localProgress) {
+    return incomingProgress
+  }
+
+  if (!incomingProgress) {
+    return localProgress
+  }
+
+  const mergedProgress = {
+    ...incomingProgress,
+    ...localProgress,
+    quests: {},
+    scores: {
+      ...(incomingProgress.scores || {}),
+      ...(localProgress.scores || {})
+    },
+    finalResult: {
+      ...(incomingProgress.finalResult || {}),
+      ...(localProgress.finalResult || {})
+    }
+  }
+
+  QUESTS.forEach((quest) => {
+    mergedProgress.quests[quest.id] = mergeQuestRecord(
+      localProgress.quests?.[quest.id] || {},
+      incomingProgress.quests?.[quest.id] || {}
+    )
+  })
+
+  mergedProgress.overallStatus =
+    rankOverallStatus(localProgress.overallStatus) >= rankOverallStatus(incomingProgress.overallStatus)
+      ? localProgress.overallStatus || incomingProgress.overallStatus || 'NOT_STARTED'
+      : incomingProgress.overallStatus || localProgress.overallStatus || 'NOT_STARTED'
+
+  mergedProgress.completedAt = pickLatestTimestamp(localProgress.completedAt, incomingProgress.completedAt)
+  mergedProgress.lastUpdatedAt = pickLatestTimestamp(localProgress.lastUpdatedAt, incomingProgress.lastUpdatedAt)
+  mergedProgress.scores = {
+    ...mergedProgress.scores,
+    quest1Score: Math.max(
+      Number(localProgress.scores?.quest1Score || 0),
+      Number(incomingProgress.scores?.quest1Score || 0)
+    ),
+    quest2Score: Math.max(
+      Number(localProgress.scores?.quest2Score || 0),
+      Number(incomingProgress.scores?.quest2Score || 0)
+    ),
+    quest4Score: Math.max(
+      Number(localProgress.scores?.quest4Score || 0),
+      Number(incomingProgress.scores?.quest4Score || 0)
+    ),
+    quest5Score: Math.max(
+      Number(localProgress.scores?.quest5Score || 0),
+      Number(incomingProgress.scores?.quest5Score || 0)
+    ),
+    quest6Score: Math.max(
+      Number(localProgress.scores?.quest6Score || 0),
+      Number(incomingProgress.scores?.quest6Score || 0)
+    ),
+    totalScore: Math.max(
+      Number(localProgress.scores?.totalScore || 0),
+      Number(incomingProgress.scores?.totalScore || 0)
+    ),
+    passed: Boolean(localProgress.scores?.passed || incomingProgress.scores?.passed),
+    lastUpdated: pickLatestTimestamp(
+      localProgress.scores?.lastUpdated,
+      incomingProgress.scores?.lastUpdated
+    )
+  }
+
+  return mergedProgress
+}
+
 export const useProgressStore = defineStore('progress', {
   state: () => ({
     progress: cloneDefaultProgress(),
@@ -472,7 +690,7 @@ export const useProgressStore = defineStore('progress', {
   actions: {
     isLocalOnlySession() {
       const authStore = useAuthStore()
-      return isDemoLocalOnlyMode(authStore)
+      return isDemoLocalOnlyMode(authStore) || authStore.isOfflineLocalSession
     },
     getResolvedIdentity(identity = null) {
       const authStore = useAuthStore()
@@ -582,6 +800,26 @@ export const useProgressStore = defineStore('progress', {
       // Bootstrap already validated identity matching; reuse restore logic.
       return this.restoreSessionSnapshot(null, snapshot, options)
     },
+    async adoptAuthenticatedUser(previousUser = null, nextUser = null, options = {}) {
+      const previousUserId = String(previousUser?.userId || previousUser?.id || '').trim()
+      const nextUserId = String(nextUser?.userId || nextUser?.id || '').trim()
+      const nextEmail = String(nextUser?.email || '').trim().toLowerCase()
+
+      this.loadedUserId = nextUserId || this.loadedUserId
+      this.loadedEmail = nextEmail || this.loadedEmail
+
+      if (options.markSyncPending) {
+        this.markSyncPending()
+      } else {
+        this.persistSessionSnapshot()
+      }
+
+      if (previousUserId && nextUserId && previousUserId !== nextUserId) {
+        await clearOfflineDataForUserId(previousUserId)
+      }
+
+      return true
+    },
     applyDemoSession(identity = null) {
       const resolvedIdentity = this.getResolvedIdentity(identity)
 
@@ -634,7 +872,13 @@ export const useProgressStore = defineStore('progress', {
         resolvedIdentity.userId || response.user?.userId || response.user?.id || this.loadedUserId
 
       if (response.appState || response.progress) {
-        this.normalizeProgress(response.appState || response.progress, { persist: true })
+        const incomingProgress = response.appState || response.progress
+        const nextProgress =
+          hasValidLocalProgressSnapshot(this.progress, this.introCompleted, this.lastSyncedAt) ||
+          this.syncPending
+            ? mergeProgressState(this.progress, incomingProgress)
+            : incomingProgress
+        this.normalizeProgress(nextProgress, { persist: true })
       } else {
         this.progress = cloneDefaultProgress()
         this.refreshDerivedState({ persist: true })

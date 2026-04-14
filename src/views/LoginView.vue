@@ -42,11 +42,23 @@ async function handleSubmit() {
   try {
     const response = await authStore.login(form)
     if (!authStore.isTeacher) {
-      progressStore.applyBackendState(response, response.user)
+      const restored = progressStore.restoreSessionSnapshot(authStore.user, null, {
+        persist: false
+      })
+
+      if (response.appState || response.progress) {
+        progressStore.applyBackendState(response, response.user)
+      } else if (!restored) {
+        progressStore.applyBackendState(response, response.user)
+      }
     }
     helperText.value = authStore.isTeacher
       ? 'Signed in to the teacher admin panel.'
-      : 'Signed in. Your learning dashboard is ready.'
+      : response.sourceMode === 'offline-local'
+        ? 'Signed in with your local offline learner profile.'
+        : response.sourceMode === 'offline-cache'
+          ? 'Signed in offline with your saved learner profile.'
+          : 'Signed in. Your learning dashboard is ready.'
 
     const redirectPath = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
     await router.push(
@@ -83,6 +95,9 @@ async function handleSubmit() {
           <h2 class="heading-lg">Login</h2>
           <p class="text-soft">
             Use your username or email and password to open your dashboard.
+          </p>
+          <p class="text-soft">
+            Offline login works for learner profiles already saved on this device.
           </p>
         </div>
 

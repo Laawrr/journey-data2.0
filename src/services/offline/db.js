@@ -1,12 +1,13 @@
 const DB_NAME = 'journey-data-offline'
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 export const STORE = {
   meta: 'meta',
   session: 'session',
   progressSnapshot: 'progressSnapshot',
   outbox: 'outbox',
-  questContent: 'questContent'
+  questContent: 'questContent',
+  offlineProfiles: 'offlineProfiles'
 }
 
 let dbPromise = null
@@ -27,6 +28,12 @@ function runUpgrade(db, oldVersion) {
     }
     if (!db.objectStoreNames.contains(STORE.questContent)) {
       db.createObjectStore(STORE.questContent, { keyPath: 'key' })
+    }
+  }
+
+  if (oldVersion < 2) {
+    if (!db.objectStoreNames.contains(STORE.offlineProfiles)) {
+      db.createObjectStore(STORE.offlineProfiles, { keyPath: 'profileKey' })
     }
   }
 }

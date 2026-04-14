@@ -1,6 +1,7 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import InstallAppModal from '@/components/InstallAppModal.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import QuestCard from '@/components/QuestCard.vue'
 import { STORY_ASSETS } from '@/data/storyArtwork'
@@ -13,6 +14,8 @@ const router = useRouter()
 const authStore = useAuthStore()
 const pwaStore = usePwaStore()
 const progressStore = useProgressStore()
+
+const showInstallModal = ref(false)
 
 const questCards = computed(() =>
   QUESTS.map((quest) => {
@@ -61,23 +64,15 @@ function openQuest(quest) {
 
   router.push({
     name: 'quest',
-    params: {
-      questId: quest.id
-    }
+    params: { questId: quest.id }
   })
 }
 
 function replayIntro() {
   router.push({
     name: 'intro',
-    query: {
-      replay: '1'
-    }
+    query: { replay: '1' }
   })
-}
-
-async function installOfflineApp() {
-  await pwaStore.promptInstall()
 }
 </script>
 
@@ -102,14 +97,6 @@ async function installOfflineApp() {
           </span>
         </div>
         <div class="dashboard-actions">
-          <button
-            v-if="pwaStore.isInstallAvailable && !pwaStore.isInstalled"
-            class="button button-accent"
-            type="button"
-            @click="installOfflineApp"
-          >
-            Install App
-          </button>
           <a
             class="button button-secondary dashboard-download-btn"
             href="/files/journey-module.pdf"
@@ -132,10 +119,23 @@ async function installOfflineApp() {
             Download PDF
           </a>
           <button class="button button-secondary" type="button" @click="replayIntro">
-            Replay Intro Tutorial
+            Replay Intro
+          </button>
+          <button
+            v-if="!pwaStore.isInstalled"
+            class="button button-primary"
+            type="button"
+            @click="showInstallModal = true"
+          >
+            Install App
           </button>
         </div>
-        <p v-if="pwaStore.isInstalled" class="dashboard-offline-note">
+        <p v-if="authStore.isOfflineLocalSession" class="dashboard-offline-note">
+          Device-only profile: progress and answers stay on this device. They are not sent to Google
+          Sheets. Optional sync or merge with a classroom account is not automatic and would be a
+          separate step.
+        </p>
+        <p v-else-if="pwaStore.isInstalled" class="dashboard-offline-note">
           App installed on this device for quicker access.
         </p>
       </div>
@@ -184,6 +184,8 @@ async function installOfflineApp() {
         />
       </div>
     </section>
+
+    <InstallAppModal :open="showInstallModal" @close="showInstallModal = false" />
   </section>
 </template>
 

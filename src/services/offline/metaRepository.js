@@ -39,7 +39,7 @@ export async function ensureClientInstallId() {
         : `cid-${Date.now()}-${Math.random().toString(16).slice(2)}`
     await setMetaValue('clientInstallId', id)
   }
-  await setMetaValue('schemaVersion', 1)
+  await setMetaValue('schemaVersion', 2)
   await setMetaValue('lastUpdatedAt', new Date().toISOString())
   return id
 }

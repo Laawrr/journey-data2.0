@@ -13,6 +13,37 @@ import './assets/theme.css'
 import './assets/main.css'
 import './assets/animations.css'
 
+function settleBootstrapTask(task, options = {}) {
+  const timeoutMs = Math.max(0, Number(options.timeoutMs ?? 2500))
+  const fallbackValue = options.fallbackValue
+  const onError = typeof options.onError === 'function' ? options.onError : null
+
+  let timeoutId = null
+
+  const timeoutPromise = new Promise((resolve) => {
+    if (!timeoutMs) {
+      resolve(fallbackValue)
+      return
+    }
+
+    timeoutId = window.setTimeout(() => resolve(fallbackValue), timeoutMs)
+  })
+
+  return Promise.race([
+    Promise.resolve(task).catch((error) => {
+      if (onError) {
+        onError(error)
+      }
+      return fallbackValue
+    }),
+    timeoutPromise
+  ]).finally(() => {
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId)
+    }
+  })
+}
+
 async function bootstrap() {
   const app = createApp(App)
   const pinia = createPinia()
@@ -23,7 +54,9 @@ async function bootstrap() {
   const pwaStore = usePwaStore(pinia)
   const progressStore = useProgressStore(pinia)
 
-  await authStore.restoreSession()
+  await settleBootstrapTask(authStore.restoreSession(), {
+    fallbackValue: null
+  })
 
   if (authStore.user && !authStore.isTeacher) {
     if (isDemoBypassEnabled()) {
@@ -31,6 +64,38 @@ async function bootstrap() {
     } else if (!progressStore.hasHydratedProgressFor(authStore.user)) {
       progressStore.restoreSessionSnapshot(authStore.user, null, { persist: false })
     }
+  }
+
+  await settleBootstrapTask(hydrateOfflineStores(pinia, { preferExistingState: true }), {
+    fallbackValue: false
+  })
+
+  if (
+    authStore.user &&
+    !authStore.isTeacher &&
+    authStore.isOfflineLocalSession &&
+    (typeof navigator === 'undefined' || navigator.onLine)
+  ) {
+    await settleBootstrapTask(authStore.promoteOfflineProfile(progressStore), {
+      fallbackValue: null
+    })
+  }
+
+  if (
+    authStore.user &&
+    !authStore.isTeacher &&
+    !isDemoBypassEnabled() &&
+    !authStore.isOfflineLocalSession &&
+    !progressStore.hasHydratedProgressFor(authStore.user)
+  ) {
+    await settleBootstrapTask(
+      progressStore.loadUserProgress(authStore.user, {
+        includeFinalSummary: false
+      }),
+      {
+        fallbackValue: null
+      }
+    )
   }
 
   setupInstallPromptListeners(pwaStore)
@@ -43,50 +108,29 @@ async function bootstrap() {
   registerServiceWorker()
 
   void router.isReady().then(async () => {
-    const hadAuthUser = Boolean(authStore.user)
-    const hadHydratedProgress =
-      authStore.user && !authStore.isTeacher
-        ? progressStore.hasHydratedProgressFor(authStore.user)
-        : false
+    if (
+      authStore.user &&
+      !authStore.isTeacher &&
+      !isDemoBypassEnabled() &&
+      progressStore.syncPending
+    ) {
+      void progressStore.syncProgress(authStore.user)
+    }
 
-    void hydrateOfflineStores(pinia, { preferExistingState: true }).then(async () => {
-      const hasNewAuthUser = !hadAuthUser && authStore.isAuthenticated
-      const hasNewProgressHydration =
-        authStore.user &&
-        !authStore.isTeacher &&
-        !hadHydratedProgress &&
-        progressStore.hasHydratedProgressFor(authStore.user)
-
-      if (hasNewAuthUser && router.currentRoute.value.meta.guestOnly) {
-        const redirectPath =
-          typeof router.currentRoute.value.query.redirect === 'string'
-            ? router.currentRoute.value.query.redirect
-            : '/dashboard'
-        await router.replace(
-          resolvePostAuthRoute(
-            authStore.user,
-            progressStore.progress,
-            redirectPath,
-            progressStore.introCompleted
-          )
+    if (authStore.isAuthenticated && router.currentRoute.value.meta.guestOnly) {
+      const redirectPath =
+        typeof router.currentRoute.value.query.redirect === 'string'
+          ? router.currentRoute.value.query.redirect
+          : '/dashboard'
+      await router.replace(
+        resolvePostAuthRoute(
+          authStore.user,
+          progressStore.progress,
+          redirectPath,
+          progressStore.introCompleted
         )
-      } else if (hasNewProgressHydration && router.currentRoute.value.meta.studentOnly) {
-        await router.replace(router.currentRoute.value.fullPath)
-      }
-
-      if (authStore.user && !authStore.isTeacher && !isDemoBypassEnabled()) {
-        if (!progressStore.hasHydratedProgressFor(authStore.user)) {
-          await progressStore.loadUserProgress(authStore.user, {
-            background: true,
-            includeFinalSummary: false
-          })
-        }
-
-        if (progressStore.syncPending) {
-          void progressStore.syncProgress(authStore.user)
-        }
-      }
-    })
+      )
+    }
   })
 }
 
