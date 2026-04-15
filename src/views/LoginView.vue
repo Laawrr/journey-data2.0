@@ -139,7 +139,7 @@ async function handleSubmit() {
         <form class="stack-md" @submit.prevent="handleSubmit">
           <template v-if="isDemoMode">
             <label class="field-group">
-              <span class="field-label">Username</span>
+              <span class="field-label">Name</span>
               <input
                 v-model="form.username"
                 class="field-input"
