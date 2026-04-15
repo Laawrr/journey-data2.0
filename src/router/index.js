@@ -172,8 +172,8 @@ export function createAppRouter(pinia) {
       await authStore.restoreSession()
     }
 
-    if (demoBypassEnabled && (to.name === 'login' || to.name === 'signup')) {
-      return { name: 'dashboard' }
+    if (demoBypassEnabled && to.name === 'signup') {
+      return { name: 'login' }
     }
 
     if (
@@ -182,10 +182,15 @@ export function createAppRouter(pinia) {
       !authStore.isTeacher &&
       !progressStore.hasHydratedProgressFor(authStore.user)
     ) {
-      progressStore.applyDemoSession(authStore.user)
-    }
-
-    if (authStore.user && !authStore.isTeacher && !progressStore.hasHydratedProgressFor(authStore.user)) {
+      const restored = await progressStore.restorePersistedSnapshot(authStore.user, { persist: false })
+      if (!restored) {
+        progressStore.applyDemoSession(authStore.user)
+      }
+    } else if (
+      authStore.user &&
+      !authStore.isTeacher &&
+      !progressStore.hasHydratedProgressFor(authStore.user)
+    ) {
       progressStore.restoreSessionSnapshot(authStore.user, null, { persist: false })
     }
 
@@ -216,7 +221,7 @@ export function createAppRouter(pinia) {
     }
 
     if (to.meta.guestOnly && authStore.isAuthenticated) {
-      const redirectPath = typeof to.query.redirect === 'string' ? to.query.redirect : '/dashboard'
+      const redirectPath = typeof to.query.redirect === 'string' ? to.query.redirect : '/intro'
       return resolvePostAuthRoute(
         authStore.user,
         progressStore.progress,

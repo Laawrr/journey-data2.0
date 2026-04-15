@@ -15,6 +15,7 @@ import {
   SHEET_BACKED_QUEST_IDS
 } from '@/services/questContent'
 import { clearSessionCache, loadProgressSnapshot, saveProgressSnapshot } from '@/services/sessionCache'
+import { loadProgressRecord } from '@/services/offline/progressRepository'
 import {
   clearOutboxEntry,
   loadOutboxEntry,
@@ -796,6 +797,26 @@ export const useProgressStore = defineStore('progress', {
       this.introCompleted = Boolean(snapshot.introCompleted || this.introCompleted)
       return true
     },
+    async restorePersistedSnapshot(identity = null, options = {}) {
+      if (this.restoreSessionSnapshot(identity, null, options)) {
+        return true
+      }
+
+      const resolvedIdentity = this.getResolvedIdentity(identity)
+      const userId = String(resolvedIdentity.userId || '').trim()
+
+      if (!userId) {
+        return false
+      }
+
+      const snapshot = await loadProgressRecord(userId)
+
+      if (!snapshot) {
+        return false
+      }
+
+      return this.restoreSessionSnapshot(resolvedIdentity, snapshot, options)
+    },
     applyOfflineHydratedSnapshot(snapshot, options = {}) {
       // Bootstrap already validated identity matching; reuse restore logic.
       return this.restoreSessionSnapshot(null, snapshot, options)
@@ -857,7 +878,10 @@ export const useProgressStore = defineStore('progress', {
       }
 
       this.resetProgress()
-      authStore.resetDemoSession({ persist: true })
+      authStore.resetDemoSession({
+        user: resolvedIdentity.userId ? authStore.user : null,
+        persist: true
+      })
       this.applyDemoSession(resolvedIdentity)
       this.persistSessionSnapshot()
       return true

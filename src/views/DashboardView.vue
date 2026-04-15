@@ -92,6 +92,7 @@ function replayIntro() {
           <span class="eyebrow">{{ progressStore.hasPassedJourney ? 'Completed' : 'In Progress' }}</span>
           <span class="eyebrow">@{{ authStore.user?.username || 'learner' }}</span>
           <span class="eyebrow">{{ authStore.user?.section || 'No class section added' }}</span>
+          <span v-if="authStore.user?.grade" class="eyebrow">{{ authStore.user.grade }}</span>
           <span v-if="progressStore.isEndQuestUnlocked && !progressStore.hasPassedJourney" class="eyebrow">
             END QUEST unlocked
           </span>

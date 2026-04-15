@@ -9,7 +9,12 @@ import {
   saveOfflineProfile
 } from '@/services/offline/localProfiles'
 import { clearSessionCache, loadSessionUser, saveSessionUser } from '@/services/sessionCache'
-import { clearAllOfflineUserData, clearOfflineDataForUserId } from '@/services/offline/lifecycle'
+import {
+  clearAllOfflineUserData,
+  clearOfflineDataForUserId,
+  mirrorSessionUserToIdb
+} from '@/services/offline/lifecycle'
+import { clearSessionRecord } from '@/services/offline/sessionRepository'
 import { hashPassword } from '@/services/security'
 
 let restoreSessionPromise = null
@@ -47,6 +52,7 @@ function normalizeUser(user = {}) {
     username: normalizeUsername(user.username) || buildUsernameFallback(user),
     birthday: String(user.birthday || '').trim(),
     section: String(user.section || '').trim(),
+    grade: String(user.grade || '').trim(),
     role: normalizeRole(user.role)
   }
 }
@@ -117,7 +123,7 @@ export const useAuthStore = defineStore('auth', {
     startDemoSession(options = {}) {
       this.error = ''
       this.isRestoringSession = false
-      return this.setUser(createDemoSessionUser(), {
+      return this.setUser(createDemoSessionUser(options.user || {}), {
         ...options,
         persist: options.persist !== false
       })
@@ -237,6 +243,22 @@ export const useAuthStore = defineStore('auth', {
       this.error = ''
 
       try {
+        if (isDemoBypassEnabled()) {
+          this.startDemoSession({
+            user: {
+              username: form.username,
+              section: form.section,
+              grade: form.grade
+            }
+          })
+          await mirrorSessionUserToIdb(this.user)
+
+          return {
+            user: this.user,
+            sourceMode: 'demo'
+          }
+        }
+
         const identifier = String(form.identifier || form.email || form.username || '').trim()
         const passwordHash = await hashPassword(form.password)
 
@@ -290,7 +312,15 @@ export const useAuthStore = defineStore('auth', {
     },
     async restoreSession() {
       if (isDemoBypassEnabled()) {
-        return this.startDemoSession({ persist: false })
+        const cachedUser = loadSessionUser()
+        if (isDemoSessionUser(cachedUser)) {
+          this.user = normalizeUser(cachedUser)
+          this.sessionRestored = true
+          return this.user
+        }
+
+        this.markSessionRestoredEmpty()
+        return null
       }
 
       if (this.sessionRestored) {
@@ -321,7 +351,10 @@ export const useAuthStore = defineStore('auth', {
       this.error = ''
 
       if (isDemoBypassEnabled()) {
-        this.startDemoSession({ persist: false })
+        await clearSessionRecord()
+        clearSessionCache()
+        this.user = null
+        this.sessionRestored = true
         return
       }
 
@@ -394,6 +427,7 @@ export const useAuthStore = defineStore('auth', {
       }
 
       return this.startDemoSession({
+        user: options.user || this.user || {},
         persist: options.persist !== false
       })
     }

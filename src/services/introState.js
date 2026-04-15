@@ -29,19 +29,21 @@ export function hasSeenIntro(progress = null, introCompleted = false) {
   return Object.values(progress.quests).some((record) => hasStartedQuestRecord(record))
 }
 
-export function sanitizeRedirectPath(path = '/dashboard') {
+export function sanitizeRedirectPath(path = '/dashboard', options = {}) {
+  const fallbackPath = String(options.fallbackPath || '/dashboard')
+  const allowIntro = options.allowIntro === true
   const redirectPath = String(path || '').trim()
 
   if (!redirectPath.startsWith('/')) {
-    return '/dashboard'
+    return fallbackPath
   }
 
   if (
     redirectPath.startsWith('/login') ||
     redirectPath.startsWith('/signup') ||
-    redirectPath.startsWith('/intro')
+    (!allowIntro && redirectPath.startsWith('/intro'))
   ) {
-    return '/dashboard'
+    return fallbackPath
   }
 
   return redirectPath
@@ -50,7 +52,7 @@ export function sanitizeRedirectPath(path = '/dashboard') {
 export function resolvePostAuthRoute(
   user = null,
   progress = null,
-  redirectPath = '/dashboard',
+  redirectPath = '/intro',
   introCompleted = false
 ) {
   if (hasAdminAccess(user)) {
@@ -58,7 +60,10 @@ export function resolvePostAuthRoute(
     return safeAdminRedirect.startsWith('/admin') ? safeAdminRedirect : resolveDefaultRouteForUser(user)
   }
 
-  const safeRedirect = sanitizeRedirectPath(redirectPath)
+  const safeRedirect = sanitizeRedirectPath(redirectPath, {
+    allowIntro: true,
+    fallbackPath: '/intro'
+  })
 
   if (hasSeenIntro(progress, introCompleted)) {
     return safeRedirect
@@ -66,7 +71,7 @@ export function resolvePostAuthRoute(
 
   return {
     name: 'intro',
-    query: safeRedirect === '/dashboard' ? {} : { redirect: safeRedirect }
+    query: safeRedirect === '/intro' ? {} : { redirect: safeRedirect }
   }
 }
 

@@ -1,10 +1,10 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { resolvePostAuthRoute } from '@/services/introState'
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
-import { validatePassword, validateRequired } from '@/services/validators'
+import { validatePassword, validateRequired, validateUsername } from '@/services/validators'
 
 const authStore = useAuthStore()
 const progressStore = useProgressStore()
@@ -13,22 +13,47 @@ const route = useRoute()
 
 const form = reactive({
   identifier: '',
-  password: ''
+  password: '',
+  username: '',
+  section: '',
+  grade: ''
 })
 
 const errors = reactive({
   identifier: '',
   password: '',
+  username: '',
+  section: '',
+  grade: '',
   form: ''
 })
 
 const helperText = ref('')
+const isDemoMode = computed(() => authStore.isDemoBypassActive)
 
 function validateForm() {
-  errors.identifier = validateRequired(form.identifier, 'Username or email')
-  errors.password = validatePassword(form.password)
+  if (isDemoMode.value) {
+    errors.username = validateUsername(form.username)
+    errors.section = validateRequired(form.section, 'Section')
+    errors.grade = validateRequired(form.grade, 'Grade')
+    errors.identifier = ''
+    errors.password = ''
+  } else {
+    errors.identifier = validateRequired(form.identifier, 'Username or email')
+    errors.password = validatePassword(form.password)
+    errors.username = ''
+    errors.section = ''
+    errors.grade = ''
+  }
+
   errors.form = ''
-  return !errors.identifier && !errors.password
+  return (
+    !errors.identifier &&
+    !errors.password &&
+    !errors.username &&
+    !errors.section &&
+    !errors.grade
+  )
 }
 
 async function handleSubmit() {
@@ -42,11 +67,15 @@ async function handleSubmit() {
   try {
     const response = await authStore.login(form)
     if (!authStore.isTeacher) {
-      const restored = progressStore.restoreSessionSnapshot(authStore.user, null, {
+      const restored = await progressStore.restorePersistedSnapshot(authStore.user, {
         persist: false
       })
 
-      if (response.appState || response.progress) {
+      if (authStore.isDemoSession) {
+        if (!restored) {
+          progressStore.applyDemoSession(authStore.user)
+        }
+      } else if (response.appState || response.progress) {
         progressStore.applyBackendState(response, response.user)
       } else if (!restored) {
         progressStore.applyBackendState(response, response.user)
@@ -54,13 +83,15 @@ async function handleSubmit() {
     }
     helperText.value = authStore.isTeacher
       ? 'Signed in to the teacher admin panel.'
+      : response.sourceMode === 'demo'
+        ? 'Demo session ready.'
       : response.sourceMode === 'offline-local'
         ? 'Signed in with your local offline learner profile.'
         : response.sourceMode === 'offline-cache'
           ? 'Signed in offline with your saved learner profile.'
           : 'Signed in. Your learning dashboard is ready.'
 
-    const redirectPath = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
+    const redirectPath = typeof route.query.redirect === 'string' ? route.query.redirect : '/intro'
     await router.push(
       resolvePostAuthRoute(
         authStore.user,
@@ -94,35 +125,66 @@ async function handleSubmit() {
           <span class="eyebrow">Welcome Back</span>
           <h2 class="heading-lg">Login</h2>
           <p class="text-soft">
-            Use your username or email and password to open your dashboard.
+            {{
+              isDemoMode
+                ? 'Enter your demo learner details to open the app.'
+                : 'Use your username or email and password to open your dashboard.'
+            }}
           </p>
-          <p class="text-soft">
+          <p v-if="!isDemoMode" class="text-soft">
             Offline login works for learner profiles already saved on this device.
           </p>
         </div>
 
         <form class="stack-md" @submit.prevent="handleSubmit">
-          <label class="field-group">
-            <span class="field-label">Username or Email</span>
-            <input
-              v-model="form.identifier"
-              class="field-input"
-              type="text"
-              autocomplete="username"
-            />
-            <span v-if="errors.identifier" class="error-text">{{ errors.identifier }}</span>
-          </label>
+          <template v-if="isDemoMode">
+            <label class="field-group">
+              <span class="field-label">Username</span>
+              <input
+                v-model="form.username"
+                class="field-input"
+                type="text"
+                autocomplete="username"
+              />
+              <span v-if="errors.username" class="error-text">{{ errors.username }}</span>
+            </label>
 
-          <label class="field-group">
-            <span class="field-label">Password</span>
-            <input
-              v-model="form.password"
-              class="field-input"
-              type="password"
-              autocomplete="current-password"
-            />
-            <span v-if="errors.password" class="error-text">{{ errors.password }}</span>
-          </label>
+            <label class="field-group">
+              <span class="field-label">Section</span>
+              <input v-model="form.section" class="field-input" type="text" autocomplete="off" />
+              <span v-if="errors.section" class="error-text">{{ errors.section }}</span>
+            </label>
+
+            <label class="field-group">
+              <span class="field-label">Grade</span>
+              <input v-model="form.grade" class="field-input" type="text" autocomplete="off" />
+              <span v-if="errors.grade" class="error-text">{{ errors.grade }}</span>
+            </label>
+          </template>
+
+          <template v-else>
+            <label class="field-group">
+              <span class="field-label">Username or Email</span>
+              <input
+                v-model="form.identifier"
+                class="field-input"
+                type="text"
+                autocomplete="username"
+              />
+              <span v-if="errors.identifier" class="error-text">{{ errors.identifier }}</span>
+            </label>
+
+            <label class="field-group">
+              <span class="field-label">Password</span>
+              <input
+                v-model="form.password"
+                class="field-input"
+                type="password"
+                autocomplete="current-password"
+              />
+              <span v-if="errors.password" class="error-text">{{ errors.password }}</span>
+            </label>
+          </template>
 
           <span v-if="errors.form" class="error-text">{{ errors.form }}</span>
           <span v-else-if="helperText" class="success-text">{{ helperText }}</span>
@@ -132,7 +194,7 @@ async function handleSubmit() {
           </button>
         </form>
 
-        <p class="text-soft">
+        <p v-if="!isDemoMode" class="text-soft">
           Need an account?
           <RouterLink class="link-inline" :to="{ name: 'signup' }">Create one here.</RouterLink>
         </p>

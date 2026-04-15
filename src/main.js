@@ -60,7 +60,7 @@ async function bootstrap() {
 
   if (authStore.user && !authStore.isTeacher) {
     if (isDemoBypassEnabled()) {
-      const restored = progressStore.restoreSessionSnapshot(authStore.user, null, { persist: false })
+      const restored = await progressStore.restorePersistedSnapshot(authStore.user, { persist: false })
       if (!restored) {
         progressStore.applyDemoSession(authStore.user)
       }
@@ -124,7 +124,7 @@ async function bootstrap() {
       const redirectPath =
         typeof router.currentRoute.value.query.redirect === 'string'
           ? router.currentRoute.value.query.redirect
-          : '/dashboard'
+          : '/intro'
       await router.replace(
         resolvePostAuthRoute(
           authStore.user,

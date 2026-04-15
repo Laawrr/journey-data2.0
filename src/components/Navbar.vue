@@ -21,12 +21,12 @@ const isAdminRoute = computed(() => String(route.path || '').startsWith('/admin'
 const showResetProgressAction = computed(
   () => authStore.isAuthenticated && authStore.isDemoBypassActive && authStore.isDemoSession && !authStore.isTeacher
 )
-const showLogoutAction = computed(() => authStore.isAuthenticated && !authStore.isDemoBypassActive)
+const showLogoutAction = computed(() => authStore.isAuthenticated)
 
 const handleLogout = async () => {
   await authStore.logout()
   progressStore.resetProgress()
-  router.push(authStore.isDemoBypassActive ? { name: 'dashboard' } : { name: 'login' })
+  router.push({ name: 'login' })
 }
 
 async function handleResetProgress() {
