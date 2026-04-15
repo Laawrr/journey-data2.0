@@ -1,5 +1,9 @@
 import { STORE, commitTransaction, idbRequest, openDatabase } from './db'
 
+function toPlainRecord(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value))
+}
+
 export async function saveProgressRecord(userId, snapshot) {
   const id = String(userId || '').trim()
   if (!id || !snapshot) {
@@ -13,10 +17,11 @@ export async function saveProgressRecord(userId, snapshot) {
 
   const tx = db.transaction(STORE.progressSnapshot, 'readwrite')
   const store = tx.objectStore(STORE.progressSnapshot)
+  const plainSnapshot = toPlainRecord(snapshot)
   const revision = Number(snapshot.snapshotRevision || 0)
   store.put({
     userId: id,
-    snapshot: { ...snapshot, userId: id },
+    snapshot: { ...plainSnapshot, userId: id },
     savedAt: new Date().toISOString(),
     snapshotRevision: Number.isFinite(revision) ? revision : 0
   })

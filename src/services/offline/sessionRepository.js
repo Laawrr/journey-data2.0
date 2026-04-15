@@ -2,6 +2,10 @@ import { STORE, commitTransaction, idbRequest, openDatabase } from './db'
 
 const SESSION_KEY = 'current'
 
+function toPlainRecord(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value))
+}
+
 export async function saveSessionRecord(user) {
   const db = await openDatabase()
   if (!db || !user) {
@@ -10,9 +14,10 @@ export async function saveSessionRecord(user) {
 
   const tx = db.transaction(STORE.session, 'readwrite')
   const store = tx.objectStore(STORE.session)
+  const plainUser = toPlainRecord(user)
   store.put({
     key: SESSION_KEY,
-    user,
+    user: plainUser,
     savedAt: new Date().toISOString()
   })
   await commitTransaction(tx)
