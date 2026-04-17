@@ -11,7 +11,7 @@ export const INTRO_SLIDES = [
     backgroundImage: '/introbackground.png',
     eyebrow: 'Opening Chapter',
     title: 'The Journey of the Center of Data',
-    subtitle: 'Drawing Conclusions Using Measures of Central Tendency',
+    subtitle: 'Drawing Conclusions from statistical data using the measures of central tendency',
     byline: '',
     authors: [
       'Jehnelyn Clare D. Solante',
