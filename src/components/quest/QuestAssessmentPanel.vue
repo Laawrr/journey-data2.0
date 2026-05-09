@@ -1,7 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import SummaryCard from '@/components/SummaryCard.vue'
+import QuestRubric from '@/components/quest/QuestRubric.vue'
 import QuestQuestionField from '@/components/quest/QuestQuestionField.vue'
+import { getQuestRubric } from '@/data/questRubrics'
 
 const props = defineProps({
   task: {
@@ -57,6 +59,7 @@ const showResultSummary = computed(() => {
 })
 
 const showPartLabels = computed(() => props.task?.questId === 'quest-5')
+const rubric = computed(() => getQuestRubric(props.task?.questId))
 
 function getVisibleSectionTitle(section) {
   const title = String(section?.title || '').trim()
@@ -117,6 +120,8 @@ function onFormSubmit() {
         {{ line }}
       </p>
     </div>
+
+    <QuestRubric v-if="rubric" :rubric="rubric" />
 
     <div class="assessment-form__sections">
       <section v-for="(section, index) in task.sections" :key="section.id" class="assessment-section">
