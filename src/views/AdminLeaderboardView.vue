@@ -35,7 +35,7 @@ const averageScore = computed(() => {
 
 async function loadSections() {
   try {
-    const result = await getSectionSummaryData(authStore.user)
+    const result = await getSectionSummaryData(authStore.activeAdminUser)
     sections.value = (result.data || []).map((item) => item.section)
   } catch (loadError) {
     sections.value = []
@@ -47,7 +47,7 @@ async function loadLeaderboard() {
   error.value = ''
 
   try {
-    const result = await getLeaderboardData(authStore.user, {
+    const result = await getLeaderboardData(authStore.activeAdminUser, {
       section: filters.section,
       top: filters.top,
       passedOnly: filters.passedOnly

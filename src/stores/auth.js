@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { loginUser, signupUser } from '@/services/api/authApi'
+import { loginAdminUser, loginUser, signupUser } from '@/services/api/authApi'
 import { isBackendConfigured } from '@/services/api/client'
 import { createDemoSessionUser, isDemoBypassEnabled, isDemoSessionUser } from '@/services/demoAuth'
 import { hasAdminAccess, normalizeRole } from '@/services/roles'
@@ -8,7 +8,14 @@ import {
   findOfflineProfileByUserId,
   saveOfflineProfile
 } from '@/services/offline/localProfiles'
-import { clearSessionCache, loadSessionUser, saveSessionUser } from '@/services/sessionCache'
+import {
+  clearAdminSessionCache,
+  clearSessionCache,
+  loadAdminSessionUser,
+  loadSessionUser,
+  saveAdminSessionUser,
+  saveSessionUser
+} from '@/services/sessionCache'
 import {
   clearAllOfflineUserData,
   clearOfflineDataForUserId,
@@ -104,6 +111,7 @@ async function persistStudentOfflineProfile(user, passwordHash, options = {}) {
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     user: null,
+    adminUser: null,
     isLoading: false,
     error: '',
     sessionRestored: false,
@@ -112,11 +120,13 @@ export const useAuthStore = defineStore('auth', {
   }),
   getters: {
     isAuthenticated: (state) => Boolean(state.user),
+    isAdminAuthenticated: (state) => hasAdminAccess(state.adminUser),
+    activeAdminUser: (state) => (hasAdminAccess(state.adminUser) ? state.adminUser : null),
     isDemoBypassActive: () => isDemoBypassEnabled(),
     isDemoSession: (state) => state.user?.authMode === 'demo',
     isOfflineLocalSession: (state) => state.user?.authMode === 'offline-local',
     isTeacher(state) {
-      return hasAdminAccess(state.user)
+      return hasAdminAccess(state.adminUser)
     }
   },
   actions: {
@@ -170,7 +180,30 @@ export const useAuthStore = defineStore('auth', {
     },
     markSessionRestoredEmpty() {
       this.user = null
+      this.adminUser = null
       this.sessionRestored = true
+    },
+    setAdminUser(user, options = {}) {
+      const nextUser = user ? normalizeUser(user) : null
+
+      if (nextUser && !hasAdminAccess(nextUser)) {
+        throw new Error('Admin access is required.')
+      }
+
+      this.adminUser = nextUser
+      this.sessionRestored = true
+
+      if (options.persist === false) {
+        return this.adminUser
+      }
+
+      if (this.adminUser) {
+        saveAdminSessionUser(this.adminUser)
+      } else {
+        clearAdminSessionCache()
+      }
+
+      return this.adminUser
     },
     async signup(form) {
       this.isLoading = true
@@ -293,6 +326,11 @@ export const useAuthStore = defineStore('auth', {
         }
 
         const response = await loginUser(payload)
+
+        if (hasAdminAccess(response.user)) {
+          throw new Error('Use the admin login form to access administrator tools.')
+        }
+
         this.setUser({
           ...response.user,
           authMode: 'google-sheets',
@@ -310,11 +348,50 @@ export const useAuthStore = defineStore('auth', {
         this.isLoading = false
       }
     },
+    async loginAdmin(form) {
+      this.isLoading = true
+      this.error = ''
+
+      try {
+        assertGoogleSheetsReady('log in as admin')
+
+        const identifier = String(form.identifier || form.email || form.username || '').trim()
+        const passwordHash = await hashPassword(form.password)
+        const payload = {
+          identifier,
+          email: identifier.includes('@') ? normalizeEmail(identifier) : '',
+          username: identifier.includes('@') ? '' : normalizeUsername(identifier),
+          password: passwordHash
+        }
+
+        const response = await loginAdminUser(payload)
+
+        if (!hasAdminAccess(response.user) || normalizeRole(response.role || response.user?.role) === 'student') {
+          throw new Error('Admin access is required.')
+        }
+
+        this.setAdminUser({
+          ...response.user,
+          authMode: 'google-sheets-admin'
+        })
+
+        return {
+          ...response,
+          user: this.adminUser
+        }
+      } catch (error) {
+        this.error = error.message || 'Unable to log in as admin.'
+        throw error
+      } finally {
+        this.isLoading = false
+      }
+    },
     async restoreSession() {
       if (isDemoBypassEnabled()) {
         const cachedUser = loadSessionUser()
         if (isDemoSessionUser(cachedUser)) {
           this.user = normalizeUser(cachedUser)
+          this.adminUser = null
           this.sessionRestored = true
           return this.user
         }
@@ -336,7 +413,9 @@ export const useAuthStore = defineStore('auth', {
       restoreSessionPromise = Promise.resolve()
         .then(() => {
           const cachedUser = loadSessionUser()
+          const cachedAdminUser = loadAdminSessionUser()
           this.user = cachedUser ? normalizeUser(cachedUser) : null
+          this.adminUser = hasAdminAccess(cachedAdminUser) ? normalizeUser(cachedAdminUser) : null
           this.sessionRestored = true
           return this.user
         })
@@ -354,6 +433,7 @@ export const useAuthStore = defineStore('auth', {
         await clearSessionRecord()
         clearSessionCache()
         this.user = null
+        this.adminUser = null
         this.sessionRestored = true
         return
       }
@@ -361,10 +441,17 @@ export const useAuthStore = defineStore('auth', {
       await clearAllOfflineUserData()
       clearSessionCache()
       this.user = null
+      this.adminUser = null
+      this.sessionRestored = true
+    },
+    logoutAdmin() {
+      this.error = ''
+      this.adminUser = null
+      clearAdminSessionCache()
       this.sessionRestored = true
     },
     async promoteOfflineProfile(progressStore = null) {
-      if (!this.user || this.isTeacher || this.user.authMode !== 'offline-local') {
+      if (!this.user || hasAdminAccess(this.user) || this.user.authMode !== 'offline-local') {
         return null
       }
 

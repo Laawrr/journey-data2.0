@@ -58,7 +58,7 @@ async function bootstrap() {
     fallbackValue: null
   })
 
-  if (authStore.user && !authStore.isTeacher) {
+  if (authStore.user) {
     if (isDemoBypassEnabled()) {
       const restored = await progressStore.restorePersistedSnapshot(authStore.user, { persist: false })
       if (!restored) {
@@ -75,7 +75,6 @@ async function bootstrap() {
 
   if (
     authStore.user &&
-    !authStore.isTeacher &&
     authStore.isOfflineLocalSession &&
     (typeof navigator === 'undefined' || navigator.onLine)
   ) {
@@ -86,7 +85,6 @@ async function bootstrap() {
 
   if (
     authStore.user &&
-    !authStore.isTeacher &&
     !isDemoBypassEnabled() &&
     !authStore.isOfflineLocalSession &&
     !progressStore.hasHydratedProgressFor(authStore.user)
@@ -113,7 +111,6 @@ async function bootstrap() {
   void router.isReady().then(async () => {
     if (
       authStore.user &&
-      !authStore.isTeacher &&
       !isDemoBypassEnabled() &&
       progressStore.syncPending
     ) {

@@ -137,6 +137,7 @@ function doGet() {
     supportedActions: [
       'signupUser',
       'loginUser',
+      'loginAdmin',
       'getUserProgress',
       'saveQuestProgress',
       'saveQuestScore',
@@ -184,6 +185,8 @@ function doPost(e) {
         return jsonResponse(signupUser(payload))
       case 'loginUser':
         return jsonResponse(loginUser(payload))
+      case 'loginAdmin':
+        return jsonResponse(loginAdmin(payload))
       case 'getUserProgress':
         return jsonResponse(getUserProgress(payload))
       case 'saveQuestProgress':
@@ -345,11 +348,7 @@ function loginUser(payload) {
   logActivity('login', userRecord.userId, userRecord.fullName, userRecord.email, 'User login successful.')
 
   if (normalizeRole(userRecord.role) !== STUDENT_ROLE) {
-    return {
-      success: true,
-      user: buildUserResponse(userRecord),
-      updatedAt: userRecord.createdAt || new Date().toISOString()
-    }
+    throw new Error('Use the admin login form to access administrator tools.')
   }
 
   var userState = getOrCreateUserState(userRecord.userId)
@@ -373,6 +372,39 @@ function loginUser(payload) {
   }
 
   return response
+}
+
+function loginAdmin(payload) {
+  var identifier = String(payload.identifier || payload.username || payload.email || '').trim()
+  var email = normalizeEmail(payload.email || identifier)
+  var username = normalizeUsername(payload.username || identifier)
+  var password = String(payload.password || payload.passwordHash || '').trim()
+
+  if (!identifier || !password) {
+    throw new Error('Username or email and password are required.')
+  }
+
+  var userRecord = identifier.indexOf('@') !== -1 ? findUserByEmail(email) : findUserByUsername(username)
+
+  if (userRecord && String(userRecord.accountStatus || 'ACTIVE').toUpperCase() === 'BANNED') {
+    throw new Error('This admin account is not active.')
+  }
+
+  if (!userRecord || String(userRecord.password || '') !== password || !isAdminRole(userRecord.role)) {
+    throw new Error('Incorrect admin username/email or password.')
+  }
+
+  var adminUser = buildUserResponse(userRecord)
+  logActivity('admin_login', userRecord.userId, userRecord.fullName, userRecord.email, 'Admin login successful.')
+
+  return {
+    success: true,
+    role: adminUser.role,
+    name: adminUser.fullName,
+    email: adminUser.email,
+    user: adminUser,
+    updatedAt: userRecord.updatedAt || userRecord.createdAt || new Date().toISOString()
+  }
 }
 
 function getUserProgress(payload) {

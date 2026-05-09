@@ -51,7 +51,7 @@ async function loadSummary() {
   error.value = ''
 
   try {
-    const result = await getAdminSummaryData(authStore.user)
+    const result = await getAdminSummaryData(authStore.activeAdminUser)
     summary.value = result.data
     meta.value = result.meta
   } catch (loadError) {

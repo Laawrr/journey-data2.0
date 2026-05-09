@@ -35,7 +35,7 @@ async function loadDetail() {
   error.value = ''
 
   try {
-    const result = await getStudentDetailData(authStore.user, route.params.id)
+    const result = await getStudentDetailData(authStore.activeAdminUser, route.params.id)
     detail.value = result.data
     meta.value = result.meta
 

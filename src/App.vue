@@ -15,7 +15,7 @@ const pageShellClass = computed(() => ({
   'page-shell': true,
   'page-shell--fullscreen': Boolean(route.meta.fullscreenShell)
 }))
-const isStudentSession = computed(() => authStore.isAuthenticated && !authStore.isTeacher)
+const isStudentSession = computed(() => authStore.isAuthenticated)
 const showBackgroundSaveOverlay = computed(() => isStudentSession.value && progressStore.isSyncing)
 const showSessionRefreshBanner = computed(
   () => isStudentSession.value && progressStore.isRefreshingSession && !progressStore.syncPending
@@ -44,11 +44,11 @@ function resolveRouteTransition(currentRoute) {
 const handleOnline = async () => {
   isOnline.value = true
 
-  if (authStore.user && !authStore.isTeacher && authStore.isOfflineLocalSession) {
+  if (authStore.user && authStore.isOfflineLocalSession) {
     await authStore.promoteOfflineProfile(progressStore)
   }
 
-  if (authStore.user && !authStore.isTeacher && progressStore.syncPending) {
+  if (authStore.user && progressStore.syncPending) {
     await progressStore.syncProgress(authStore.user)
   }
 }

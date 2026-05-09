@@ -10,22 +10,31 @@ const router = useRouter()
 const authStore = useAuthStore()
 const progressStore = useProgressStore()
 
-const homeRoute = computed(() =>
-  authStore.isAuthenticated ? resolveDefaultRouteForUser(authStore.user) : '/login'
-)
-const roleLabel = computed(() => (authStore.isTeacher ? 'Teacher' : 'Student'))
-const subtitleLabel = computed(() =>
-  authStore.isTeacher ? 'Teacher Dashboard' : 'Learning Quest'
-)
 const isAdminRoute = computed(() => String(route.path || '').startsWith('/admin'))
-const showResetProgressAction = computed(
-  () => authStore.isAuthenticated && authStore.isDemoBypassActive && authStore.isDemoSession && !authStore.isTeacher
+const isActiveAdminRoute = computed(() => isAdminRoute.value && authStore.isAdminAuthenticated)
+const homeRoute = computed(() =>
+  isActiveAdminRoute.value
+    ? resolveDefaultRouteForUser(authStore.activeAdminUser)
+    : authStore.isAuthenticated
+      ? resolveDefaultRouteForUser(authStore.user)
+      : '/login'
 )
-const showLogoutAction = computed(() => authStore.isAuthenticated)
+const roleLabel = computed(() => (isActiveAdminRoute.value ? 'Teacher' : 'Student'))
+const subtitleLabel = computed(() =>
+  isActiveAdminRoute.value ? 'Teacher Dashboard' : 'Learning Quest'
+)
+const showResetProgressAction = computed(
+  () => authStore.isAuthenticated && authStore.isDemoBypassActive && authStore.isDemoSession
+)
+const showLogoutAction = computed(() => authStore.isAuthenticated || authStore.isAdminAuthenticated)
 
 const handleLogout = async () => {
-  await authStore.logout()
-  progressStore.resetProgress()
+  if (isAdminRoute.value && authStore.isAdminAuthenticated) {
+    authStore.logoutAdmin()
+  } else {
+    await authStore.logout()
+    progressStore.resetProgress()
+  }
   router.push({ name: 'login' })
 }
 
@@ -55,10 +64,10 @@ async function handleResetProgress() {
       </RouterLink>
 
       <nav class="navbar__actions">
-        <span v-if="authStore.isAuthenticated" class="navbar__role">{{ roleLabel }}</span>
+        <span v-if="authStore.isAuthenticated || authStore.isAdminAuthenticated" class="navbar__role">{{ roleLabel }}</span>
 
-        <template v-if="authStore.isAuthenticated">
-          <template v-if="authStore.isTeacher">
+        <template v-if="authStore.isAuthenticated || authStore.isAdminAuthenticated">
+          <template v-if="isActiveAdminRoute">
             <template v-if="!isAdminRoute">
               <RouterLink class="button button-ghost" :to="{ name: 'admin-dashboard' }">Dashboard</RouterLink>
               <RouterLink class="button button-ghost" :to="{ name: 'admin-students' }">Students</RouterLink>

@@ -176,7 +176,7 @@ async function loadStudents() {
   error.value = ''
 
   try {
-    const result = await getAllStudentsData(authStore.user, { ...filters })
+    const result = await getAllStudentsData(authStore.activeAdminUser, { ...filters })
     students.value = result.data || []
     meta.value = result.meta
   } catch (loadError) {
@@ -234,7 +234,7 @@ async function exportSubmissionRecords() {
   isExportingSubmissions.value = true
 
   try {
-    const result = await getStudentSubmissionRecordsData(authStore.user)
+    const result = await getStudentSubmissionRecordsData(authStore.activeAdminUser)
     const visibleStudentIds = new Set(students.value.map((student) => student.userId))
     const matchingRecords = (result.data || []).filter((record) => visibleStudentIds.has(record.studentId))
 
@@ -267,10 +267,10 @@ async function submitStudentForm() {
     let successMessage = ''
 
     if (editorMode.value === 'edit') {
-      await updateStudentRecord(authStore.user, studentForm.userId, studentForm)
+      await updateStudentRecord(authStore.activeAdminUser, studentForm.userId, studentForm)
       successMessage = 'Student profile updated.'
     } else {
-      await createStudentRecord(authStore.user, studentForm)
+      await createStudentRecord(authStore.activeAdminUser, studentForm)
       successMessage = 'Student account created.'
     }
 
@@ -300,7 +300,7 @@ async function toggleStudentStatus(student) {
   busyStudentId.value = student.userId
 
   try {
-    await setStudentRecordStatus(authStore.user, student.userId, nextStatus)
+    await setStudentRecordStatus(authStore.activeAdminUser, student.userId, nextStatus)
 
     if (studentForm.userId === student.userId) {
       studentForm.accountStatus = nextStatus
@@ -330,7 +330,7 @@ async function deleteStudent(student) {
   busyStudentId.value = student.userId
 
   try {
-    await deleteStudentRecord(authStore.user, student.userId)
+    await deleteStudentRecord(authStore.activeAdminUser, student.userId)
 
     if (studentForm.userId === student.userId) {
       closeStudentModal()

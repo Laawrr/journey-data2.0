@@ -23,6 +23,49 @@ const QUESTION_TYPES = [
 ]
 
 const ACTIVITY_TYPES = ['quiz', 'discussion', 'assessment', 'review']
+const CHOICE_QUESTION_TYPES = new Set(['multiple_choice', 'true_false', 'dropdown', 'select'])
+const QUEST_SLUGS = {
+  'quest-1': 'quest-1',
+  'quest-2': 'quest-2',
+  'quest-3': 'quest-3',
+  'quest-4': 'quest-4',
+  'quest-5': 'quest-5',
+  'quest-6': 'quest-6',
+  'end-quest': 'end-quest'
+}
+const SHORT_ANSWER_SAMPLE = {
+  questId: '1',
+  questSlug: 'quest-1',
+  sectionName: 'main',
+  activityType: 'quiz',
+  questionId: 'q1_gate_curiosity_misleading_data',
+  order: 1,
+  questionType: 'short_answer',
+  question: "Why might Merchant B's sales data mislead the king?",
+  promptText: 'Explain your answer using the sales data. Write at least 2–3 sentences.',
+  possibleAnswersText: '',
+  correctAnswerText:
+    "Merchant B's data may be misleading because one very high value can affect the mean and make the sales look better than they usually are.",
+  explanation:
+    'Good answers should explain that an extreme value can make the average higher and may not represent the usual sales.',
+  points: 1,
+  required: true,
+  sourceNotes: 'Use this question to check if students understand misleading data and outliers.',
+  inputMode: 'text',
+  answerFormat: 'sentence'
+}
+const MULTIPLE_CHOICE_SAMPLE = {
+  ...SHORT_ANSWER_SAMPLE,
+  questionId: 'q1_gate_curiosity_mean_outlier_choice',
+  questionType: 'multiple_choice',
+  question: 'Which measure can be affected by one very high or very low value?',
+  promptText: '',
+  possibleAnswersText: 'Mean\nMedian\nMode',
+  correctAnswerText: 'Mean',
+  explanation: 'The mean uses every value, so one very high or very low value can change it.',
+  sourceNotes: 'Use this question as a quick check for mean and outliers.',
+  answerFormat: ''
+}
 
 function createEmptyForm() {
   return {
@@ -58,6 +101,8 @@ const isSaving = ref(false)
 const editorMode = ref('create')
 const form = reactive(createEmptyForm())
 const formError = ref('')
+const isAdvancedOpen = ref(false)
+const sampleMessage = ref('')
 const deleteTarget = ref(null)
 const isDeleting = ref(false)
 
@@ -99,6 +144,12 @@ const filteredRows = computed(() => {
     return hay.includes(q)
   })
 })
+const showAnswerChoices = computed(() => CHOICE_QUESTION_TYPES.has(String(form.questionType || '').trim()))
+const answerChoicesHelper = computed(() =>
+  showAnswerChoices.value
+    ? 'For multiple-choice questions, enter one answer choice per line.'
+    : 'Students will type their answer manually.'
+)
 
 function fillFormFromRow(row) {
   form.sheetRow = row.sheetRow
@@ -204,12 +255,14 @@ function parseCorrectAnswerSubmit(raw) {
 }
 
 function buildPayload() {
+  const questId = normalizeQuestId(form.questId)
+
   return {
-    questId: String(form.questId || '').trim(),
-    questSlug: String(form.questSlug || '').trim(),
+    questId,
+    questSlug: String(form.questSlug || '').trim() || QUEST_SLUGS[questId] || questId,
     sectionName: String(form.sectionName || '').trim() || 'main',
     activityType: String(form.activityType || '').trim() || 'quiz',
-    questionId: String(form.questionId || '').trim(),
+    questionId: String(form.questionId || '').trim() || generateQuestionId(),
     order: Number(form.order) || 1,
     questionType: String(form.questionType || '').trim() || 'short_answer',
     question: String(form.question || '').trim(),
@@ -223,6 +276,26 @@ function buildPayload() {
     inputMode: String(form.inputMode || '').trim(),
     answerFormat: String(form.answerFormat || '').trim()
   }
+}
+
+function normalizeQuestId(value) {
+  const text = String(value || '').trim().toLowerCase()
+
+  if (/^\d+$/.test(text)) {
+    return `quest-${text}`
+  }
+
+  return text
+}
+
+function generateQuestionId() {
+  const base = String(form.question || 'question')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 44)
+  return `q${Number(form.order) || 1}_${base || 'question'}`
 }
 
 function validateForm(payload) {
@@ -246,7 +319,7 @@ async function loadRows() {
   error.value = ''
 
   try {
-    const result = await listAdminQuestContentData(authStore.user)
+    const result = await listAdminQuestContentData(authStore.activeAdminUser)
     rows.value = result.data || []
     meta.value = result.meta
   } catch (loadError) {
@@ -260,6 +333,8 @@ function openCreate() {
   editorMode.value = 'create'
   Object.assign(form, createEmptyForm())
   formError.value = ''
+  sampleMessage.value = ''
+  isAdvancedOpen.value = false
   isEditorOpen.value = true
 }
 
@@ -267,6 +342,8 @@ function openEdit(row) {
   editorMode.value = 'edit'
   fillFormFromRow(row)
   formError.value = ''
+  sampleMessage.value = ''
+  isAdvancedOpen.value = false
   isEditorOpen.value = true
 }
 
@@ -278,6 +355,49 @@ function closeEditor() {
   isEditorOpen.value = false
   Object.assign(form, createEmptyForm())
   formError.value = ''
+  sampleMessage.value = ''
+  isAdvancedOpen.value = false
+}
+
+function hasFormContent() {
+  const emptyForm = createEmptyForm()
+  return [
+    'questId',
+    'questSlug',
+    'sectionName',
+    'activityType',
+    'questionId',
+    'order',
+    'questionType',
+    'question',
+    'promptText',
+    'possibleAnswersText',
+    'correctAnswerText',
+    'explanation',
+    'points',
+    'required',
+    'sourceNotes',
+    'inputMode',
+    'answerFormat'
+  ].some((key) => form[key] !== emptyForm[key])
+}
+
+function useSampleQuestion(sample) {
+  if (
+    hasFormContent() &&
+    !window.confirm('This will replace the current form values with sample data. Continue?')
+  ) {
+    return
+  }
+
+  Object.assign(form, {
+    ...createEmptyForm(),
+    ...sample,
+    sheetRow: form.sheetRow
+  })
+  sampleMessage.value = 'Sample data added as a guide. You can edit it before saving.'
+  formError.value = ''
+  isAdvancedOpen.value = true
 }
 
 async function submitForm() {
@@ -294,9 +414,9 @@ async function submitForm() {
 
   try {
     if (editorMode.value === 'create') {
-      await createAdminQuestContentRecord(authStore.user, payload)
+      await createAdminQuestContentRecord(authStore.activeAdminUser, payload)
     } else {
-      await updateAdminQuestContentRecord(authStore.user, form.sheetRow, payload)
+      await updateAdminQuestContentRecord(authStore.activeAdminUser, form.sheetRow, payload)
     }
 
     await loadQuestContent(true)
@@ -330,7 +450,7 @@ async function confirmDelete() {
   error.value = ''
 
   try {
-    await deleteAdminQuestContentRecord(authStore.user, {
+    await deleteAdminQuestContentRecord(authStore.activeAdminUser, {
       sheetRow: deleteTarget.value.sheetRow
     })
     await loadQuestContent(true)
@@ -454,14 +574,33 @@ loadRows()
       <section class="admin-quiz__modal-panel page-card section-card stack-md">
         <div class="admin-quiz__modal-top">
           <div class="stack-sm">
-            <span class="eyebrow">QuestContent row</span>
+            <span class="eyebrow">Add Question</span>
             <h3 class="heading-sm">
               {{ editorMode === 'create' ? 'Add question' : 'Edit question' }}
             </h3>
             <p class="text-soft">
-              Optional fields can be left blank. Use one answer per line for choices, or paste JSON for
-              structured correct answers.
+              Fill in the question details below. Leave optional fields blank if they are not needed.
+              For multiple-choice questions, enter one answer choice per line.
             </p>
+            <div class="admin-quiz__sample-actions">
+              <button
+                class="button button-secondary button-sm"
+                type="button"
+                :disabled="isSaving"
+                @click="useSampleQuestion(SHORT_ANSWER_SAMPLE)"
+              >
+                Use Short Answer Sample
+              </button>
+              <button
+                class="button button-ghost button-sm"
+                type="button"
+                :disabled="isSaving"
+                @click="useSampleQuestion(MULTIPLE_CHOICE_SAMPLE)"
+              >
+                Use Multiple-Choice Sample
+              </button>
+            </div>
+            <p v-if="sampleMessage" class="success-text">{{ sampleMessage }}</p>
           </div>
 
           <button class="button button-ghost" type="button" :disabled="isSaving" @click="closeEditor">
@@ -471,104 +610,108 @@ loadRows()
 
         <form class="admin-quiz__form" @submit.prevent="submitForm">
           <label class="field-group">
-            <span class="field-label">questId</span>
+            <span class="field-label">Quest Number</span>
             <input v-model="form.questId" class="field-input" type="text" required />
           </label>
 
           <label class="field-group">
-            <span class="field-label">questSlug</span>
-            <input v-model="form.questSlug" class="field-input" type="text" />
-          </label>
-
-          <label class="field-group">
-            <span class="field-label">sectionName</span>
-            <input v-model="form.sectionName" class="field-input" type="text" />
-          </label>
-
-          <label class="field-group">
-            <span class="field-label">activityType</span>
+            <span class="field-label">Activity Type</span>
             <select v-model="form.activityType" class="field-input">
               <option v-for="a in ACTIVITY_TYPES" :key="a" :value="a">{{ a }}</option>
             </select>
           </label>
 
           <label class="field-group">
-            <span class="field-label">questionId</span>
-            <input v-model="form.questionId" class="field-input" type="text" required />
-          </label>
-
-          <label class="field-group">
-            <span class="field-label">order</span>
-            <input v-model.number="form.order" class="field-input" type="number" min="1" step="1" />
-          </label>
-
-          <label class="field-group">
-            <span class="field-label">questionType</span>
+            <span class="field-label">Question Type</span>
             <select v-model="form.questionType" class="field-input">
               <option v-for="t in QUESTION_TYPES" :key="t" :value="t">{{ t }}</option>
             </select>
+            <span class="admin-quiz__field-help">{{ answerChoicesHelper }}</span>
+          </label>
+
+          <label class="field-group">
+            <span class="field-label">Question Order</span>
+            <input v-model.number="form.order" class="field-input" type="number" min="1" step="1" />
           </label>
 
           <label class="field-group admin-quiz__full">
-            <span class="field-label">question</span>
+            <span class="field-label">Main Question</span>
             <textarea v-model="form.question" class="field-input" rows="2" required></textarea>
           </label>
 
           <label class="field-group admin-quiz__full">
-            <span class="field-label">promptText</span>
+            <span class="field-label">Student Instructions / Prompt</span>
             <textarea v-model="form.promptText" class="field-input" rows="2"></textarea>
           </label>
 
-          <label class="field-group admin-quiz__full">
-            <span class="field-label">possibleAnswers (one per line or JSON array)</span>
+          <label v-if="showAnswerChoices" class="field-group admin-quiz__full">
+            <span class="field-label">Answer Choices</span>
             <textarea v-model="form.possibleAnswersText" class="field-input" rows="3"></textarea>
+            <span class="admin-quiz__field-help">Enter one choice per line.</span>
           </label>
 
           <label class="field-group admin-quiz__full">
-            <span class="field-label">correctAnswer (text or JSON)</span>
+            <span class="field-label">Correct Answer</span>
             <textarea v-model="form.correctAnswerText" class="field-input" rows="3"></textarea>
           </label>
 
           <label class="field-group admin-quiz__full">
-            <span class="field-label">explanation</span>
+            <span class="field-label">Explanation / Feedback</span>
             <textarea v-model="form.explanation" class="field-input" rows="2"></textarea>
           </label>
 
           <label class="field-group">
-            <span class="field-label">points</span>
+            <span class="field-label">Points</span>
             <input v-model.number="form.points" class="field-input" type="number" min="0" step="1" />
           </label>
 
           <label class="field-group admin-quiz__checkbox">
             <input v-model="form.required" type="checkbox" />
-            <span class="field-label">required</span>
+            <span class="field-label">Required Question</span>
           </label>
 
-          <label class="field-group admin-quiz__full">
-            <span class="field-label">sourceNotes</span>
-            <input v-model="form.sourceNotes" class="field-input" type="text" />
-          </label>
+          <details class="admin-quiz__advanced admin-quiz__full" :open="isAdvancedOpen">
+            <summary @click.prevent="isAdvancedOpen = !isAdvancedOpen">Advanced Settings</summary>
 
-          <label class="field-group">
-            <span class="field-label">inputMode</span>
-            <input v-model="form.inputMode" class="field-input" type="text" placeholder="e.g. math" />
-          </label>
+            <div class="admin-quiz__advanced-grid">
+              <label class="field-group">
+                <span class="field-label">Quest Page / Quest Slug</span>
+                <input v-model="form.questSlug" class="field-input" type="text" />
+              </label>
 
-          <label class="field-group">
-            <span class="field-label">answerFormat</span>
-            <input
-              v-model="form.answerFormat"
-              class="field-input"
-              type="text"
-              placeholder="e.g. math_expression"
-            />
-          </label>
+              <label class="field-group">
+                <span class="field-label">Section</span>
+                <input v-model="form.sectionName" class="field-input" type="text" />
+              </label>
+
+              <label class="field-group">
+                <span class="field-label">Question ID</span>
+                <input v-model="form.questionId" class="field-input" type="text" />
+                <span class="admin-quiz__field-help">Leave blank to generate an ID from the question.</span>
+              </label>
+
+              <label class="field-group">
+                <span class="field-label">Input Mode</span>
+                <input v-model="form.inputMode" class="field-input" type="text" placeholder="text" />
+              </label>
+
+              <label class="field-group">
+                <span class="field-label">Expected Answer Format</span>
+                <input v-model="form.answerFormat" class="field-input" type="text" placeholder="sentence" />
+              </label>
+
+              <label class="field-group admin-quiz__full">
+                <span class="field-label">Teacher Notes / Internal Notes</span>
+                <input v-model="form.sourceNotes" class="field-input" type="text" />
+              </label>
+            </div>
+          </details>
 
           <p v-if="formError" class="error-text admin-quiz__full">{{ formError }}</p>
 
           <div class="admin-quiz__form-actions">
             <button class="button button-primary" type="submit" :disabled="isSaving">
-              {{ isSaving ? 'Saving…' : editorMode === 'create' ? 'Create row' : 'Save changes' }}
+              {{ isSaving ? 'Saving…' : editorMode === 'create' ? 'Save Question' : 'Save changes' }}
             </button>
             <button class="button button-ghost" type="button" :disabled="isSaving" @click="closeEditor">
               Cancel
@@ -705,6 +848,12 @@ loadRows()
   flex-wrap: wrap;
 }
 
+.admin-quiz__sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
 .admin-quiz__form {
   display: grid;
   gap: 1rem;
@@ -726,6 +875,35 @@ loadRows()
   margin: 0;
 }
 
+.admin-quiz__field-help {
+  color: var(--color-text-soft);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.admin-quiz__advanced {
+  border: 1px solid rgba(135, 76, 98, 0.1);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.58);
+  overflow: hidden;
+}
+
+.admin-quiz__advanced summary {
+  min-height: 48px;
+  padding: 0.85rem 1rem;
+  color: var(--color-primary);
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.admin-quiz__advanced-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0 1rem 1rem;
+}
+
 .admin-quiz__form-actions {
   grid-column: 1 / -1;
   display: flex;
@@ -739,6 +917,10 @@ loadRows()
   }
 
   .admin-quiz__form {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-quiz__advanced-grid {
     grid-template-columns: 1fr;
   }
 

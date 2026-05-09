@@ -34,8 +34,8 @@ const navigationItems = [
   }
 ]
 
-const adminDisplayName = computed(() => authStore.user?.fullName || 'Teacher')
-const adminRole = computed(() => String(authStore.user?.role || 'teacher').toUpperCase())
+const adminDisplayName = computed(() => authStore.activeAdminUser?.fullName || 'Teacher')
+const adminRole = computed(() => String(authStore.activeAdminUser?.role || 'teacher').toUpperCase())
 const showOfflineAdminBanner = computed(
   () =>
     typeof navigator !== 'undefined' &&
@@ -67,9 +67,9 @@ function isActive(item) {
 
       <div class="admin-layout__teacher-card">
         <strong>{{ adminDisplayName }}</strong>
-        <span>@{{ authStore.user?.username || 'teacher' }}</span>
+        <span>@{{ authStore.activeAdminUser?.username || 'teacher' }}</span>
         <span>{{ adminRole }}</span>
-        <small>{{ authStore.user?.email }}</small>
+        <small>{{ authStore.activeAdminUser?.email }}</small>
       </div>
     </section>
 

@@ -94,9 +94,9 @@ async function loadReportsData() {
 
   try {
     const [studentsResult, sectionResult, logsResult] = await Promise.all([
-      getAllStudentsData(authStore.user),
-      getSectionSummaryData(authStore.user),
-      getAdminActivityLogsData(authStore.user)
+      getAllStudentsData(authStore.activeAdminUser),
+      getSectionSummaryData(authStore.activeAdminUser),
+      getAdminActivityLogsData(authStore.activeAdminUser)
     ])
 
     students.value = studentsResult.data || []

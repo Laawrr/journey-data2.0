@@ -154,6 +154,19 @@ const routes = [
   }
 ]
 
+function isAdminPath(path = '') {
+  return String(path || '').startsWith('/admin')
+}
+
+function getAdminLoginRoute() {
+  return {
+    name: 'login',
+    query: {
+      redirect: '/admin'
+    }
+  }
+}
+
 export function createAppRouter(pinia) {
   const router = createRouter({
     history: createWebHistory(),
@@ -179,7 +192,6 @@ export function createAppRouter(pinia) {
     if (
       demoBypassEnabled &&
       authStore.user &&
-      !authStore.isTeacher &&
       !progressStore.hasHydratedProgressFor(authStore.user)
     ) {
       const restored = await progressStore.restorePersistedSnapshot(authStore.user, { persist: false })
@@ -188,7 +200,6 @@ export function createAppRouter(pinia) {
       }
     } else if (
       authStore.user &&
-      !authStore.isTeacher &&
       !progressStore.hasHydratedProgressFor(authStore.user)
     ) {
       progressStore.restoreSessionSnapshot(authStore.user, null, { persist: false })
@@ -197,7 +208,6 @@ export function createAppRouter(pinia) {
     if (
       !demoBypassEnabled &&
       authStore.user &&
-      !authStore.isTeacher &&
       !authStore.isOfflineLocalSession &&
       (to.meta.requiresAuth || to.meta.guestOnly) &&
       !progressStore.hasHydratedProgressFor(authStore.user) &&
@@ -208,16 +218,25 @@ export function createAppRouter(pinia) {
       })
     }
 
-    if (
-      isOffline &&
-      authStore.isTeacher &&
-      String(to.path || '').startsWith('/admin') &&
-      to.name !== 'admin-dashboard'
-    ) {
+    if (to.meta.requiresAdmin) {
+      if (!authStore.isAdminAuthenticated) {
+        return getAdminLoginRoute()
+      }
+    }
+
+    if (isOffline && authStore.isAdminAuthenticated && isAdminPath(to.path) && to.name !== 'admin-dashboard') {
       return {
         name: 'admin-dashboard',
         query: { ...to.query, offline: '1' }
       }
+    }
+
+    if (to.meta.guestOnly && isAdminPath(to.query.redirect)) {
+      if (authStore.isAdminAuthenticated) {
+        return '/admin'
+      }
+
+      return true
     }
 
     if (to.meta.guestOnly && authStore.isAuthenticated) {
@@ -230,7 +249,7 @@ export function createAppRouter(pinia) {
       )
     }
 
-    if (to.meta.requiresAuth && !authStore.isAuthenticated) {
+    if (to.meta.requiresAuth && !to.meta.requiresAdmin && !authStore.isAuthenticated) {
       return {
         name: 'login',
         query: {
@@ -239,12 +258,8 @@ export function createAppRouter(pinia) {
       }
     }
 
-    if (to.meta.requiresAdmin && !authStore.isTeacher) {
-      return resolveDefaultRouteForUser(authStore.user)
-    }
-
-    if (to.meta.studentOnly && authStore.isTeacher) {
-      return resolveDefaultRouteForUser(authStore.user)
+    if (to.meta.studentOnly && authStore.isAdminAuthenticated && !authStore.user) {
+      return '/admin'
     }
 
     if (

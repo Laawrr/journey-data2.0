@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { resolvePostAuthRoute } from '@/services/introState'
 import { useAuthStore } from '@/stores/auth'
@@ -30,9 +30,17 @@ const errors = reactive({
 
 const helperText = ref('')
 const isDemoMode = computed(() => authStore.isDemoBypassActive)
+const redirectPath = computed(() => (typeof route.query.redirect === 'string' ? route.query.redirect : ''))
+const isAdminLogin = computed(() => redirectPath.value.startsWith('/admin'))
+
+function redirectAdminIfAuthenticated() {
+  if (isAdminLogin.value && authStore.isAdminAuthenticated) {
+    router.replace('/admin')
+  }
+}
 
 function validateForm() {
-  if (isDemoMode.value) {
+  if (isDemoMode.value && !isAdminLogin.value) {
     errors.username = validateUsername(form.username)
     errors.section = validateRequired(form.section, 'Section')
     errors.grade = validateRequired(form.grade, 'Grade')
@@ -65,8 +73,15 @@ async function handleSubmit() {
   }
 
   try {
+    if (isAdminLogin.value) {
+      await authStore.loginAdmin(form)
+      helperText.value = 'Signed in to the admin panel.'
+      await router.push('/admin')
+      return
+    }
+
     const response = await authStore.login(form)
-    if (!authStore.isTeacher) {
+    if (authStore.user) {
       const restored = await progressStore.restorePersistedSnapshot(authStore.user, {
         persist: false
       })
@@ -81,9 +96,7 @@ async function handleSubmit() {
         progressStore.applyBackendState(response, response.user)
       }
     }
-    helperText.value = authStore.isTeacher
-      ? 'Signed in to the teacher admin panel.'
-      : response.sourceMode === 'demo'
+    helperText.value = response.sourceMode === 'demo'
         ? 'Demo session ready.'
       : response.sourceMode === 'offline-local'
         ? 'Signed in with your local offline learner profile.'
@@ -104,6 +117,17 @@ async function handleSubmit() {
     errors.form = error.message || authStore.error || 'Unable to log in.'
   }
 }
+
+onMounted(redirectAdminIfAuthenticated)
+
+watch(
+  () => route.query.redirect,
+  () => {
+    errors.form = ''
+    helperText.value = ''
+    redirectAdminIfAuthenticated()
+  }
+)
 </script>
 
 <template>
@@ -122,22 +146,24 @@ async function handleSubmit() {
 
       <section class="page-card form-shell stack-lg">
         <div class="stack-sm">
-          <span class="eyebrow">Welcome Back</span>
-          <h2 class="heading-lg">Login</h2>
+          <span class="eyebrow">{{ isAdminLogin ? 'Restricted Access' : 'Welcome Back' }}</span>
+          <h2 class="heading-lg">{{ isAdminLogin ? 'Admin Login' : 'Login' }}</h2>
           <p class="text-soft">
             {{
-              isDemoMode
+              isAdminLogin
+                ? 'This area is restricted to authorized administrators only.'
+                : isDemoMode
                 ? 'Enter your demo learner details to open the app.'
                 : 'Use your username or email and password to open your dashboard.'
             }}
           </p>
-          <p v-if="!isDemoMode" class="text-soft">
+          <p v-if="!isDemoMode && !isAdminLogin" class="text-soft">
             Offline login works for learner profiles already saved on this device.
           </p>
         </div>
 
         <form class="stack-md" @submit.prevent="handleSubmit">
-          <template v-if="isDemoMode">
+          <template v-if="isDemoMode && !isAdminLogin">
             <label class="field-group">
               <span class="field-label">Name</span>
               <input
@@ -190,11 +216,11 @@ async function handleSubmit() {
           <span v-else-if="helperText" class="success-text">{{ helperText }}</span>
 
           <button class="button button-primary" type="submit" :disabled="authStore.isLoading">
-            {{ authStore.isLoading ? 'Logging In...' : 'Login' }}
+            {{ authStore.isLoading ? 'Logging In...' : isAdminLogin ? 'Admin Login' : 'Login' }}
           </button>
         </form>
 
-        <p v-if="!isDemoMode" class="text-soft">
+        <p v-if="!isDemoMode && !isAdminLogin" class="text-soft">
           Need an account?
           <RouterLink class="link-inline" :to="{ name: 'signup' }">Create one here.</RouterLink>
         </p>

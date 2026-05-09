@@ -66,7 +66,7 @@ async function handleSubmit() {
 
   try {
     const response = await authStore.signup(form)
-    if (!authStore.isTeacher) {
+    if (authStore.user) {
       progressStore.applyBackendState(response, response.user)
     }
     helperText.value =

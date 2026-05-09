@@ -68,6 +68,10 @@ export function loadSessionUser() {
   return readSessionCache().user || null
 }
 
+export function loadAdminSessionUser() {
+  return readSessionCache().adminUser || null
+}
+
 export function saveSessionUser(user) {
   patchSessionCache({
     user: user || null
@@ -76,6 +80,18 @@ export function saveSessionUser(user) {
   if (user) {
     void mirrorSessionUserToIdb(user).catch(() => {})
   }
+}
+
+export function saveAdminSessionUser(user) {
+  patchSessionCache({
+    adminUser: user || null
+  })
+}
+
+export function clearAdminSessionCache() {
+  patchSessionCache({
+    adminUser: null
+  })
 }
 
 export function loadProgressSnapshot() {

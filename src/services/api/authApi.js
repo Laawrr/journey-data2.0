@@ -35,3 +35,15 @@ export async function loginUser(payload) {
     user: normalizeUser(response.user)
   }
 }
+
+export async function loginAdminUser(payload) {
+  const response = await requestAction('loginAdmin', {
+    ...payload,
+    password: payload.password || payload.passwordHash
+  })
+
+  return {
+    ...response,
+    user: normalizeUser(response.user)
+  }
+}
