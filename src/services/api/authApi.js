@@ -47,3 +47,13 @@ export async function loginAdminUser(payload) {
     user: normalizeUser(response.user)
   }
 }
+
+export async function ensureDemoStudentUser(payload) {
+  return requestAction('ensureDemoStudent', payload)
+}
+
+export async function initializeStudentProfile(userId) {
+  return requestAction('createStudentRecord', {
+    userId
+  })
+}

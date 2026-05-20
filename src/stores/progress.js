@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getUserProgress, syncUserJourney } from '@/services/api/progressApi'
 import { getFinalSummary } from '@/services/api/summaryApi'
 import { isBackendConfigured } from '@/services/api/client'
+import { isDemoSessionUser } from '@/services/demoAuth'
 import {
   getQuestThreeCurrentSceneOrder,
   getQuestThreeReadCount,
@@ -26,6 +27,7 @@ import {
 } from '@/services/offline/outboxRepository'
 import { clearOfflineDataForUserId } from '@/services/offline/lifecycle'
 import { MAIN_QUESTS, QUESTS, getQuestMetaById } from '@/services/questManifest'
+import { canBypassModuleLocks } from '@/services/roles'
 
 const GRADED_QUEST_MAP = {
   'quest-1': 'quest1Score',
@@ -391,7 +393,28 @@ function isGoogleSheetsAvailable() {
 }
 
 function isDemoLocalOnlyMode(authStore) {
-  return Boolean(authStore?.isDemoBypassActive && authStore?.isDemoSession)
+  // Demo is local-only if it's a demo session AND bypass is NOT active
+  return Boolean(!authStore?.isDemoBypassActive && authStore?.isDemoSession)
+}
+
+function shouldDemoPersistToDatabase(authStore) {
+  if (!authStore?.isDemoSession) {
+    return true
+  }
+
+  const demoBypassEnabled =
+    String(import.meta.env.VITE_DEMO_BYPASS_AUTH).trim().toLowerCase() === 'true'
+
+  if (authStore?.isDemoSession) {
+    console.log('[DEMO_PERSIST_DEBUG] shouldDemoPersistToDatabase for demo user:', {
+      isDemoSession: authStore.isDemoSession,
+      demoBypassEnabled,
+      env_var: import.meta.env.VITE_DEMO_BYPASS_AUTH,
+      result: demoBypassEnabled
+    })
+  }
+
+  return demoBypassEnabled
 }
 
 function markProgressMutation() {
@@ -686,12 +709,28 @@ export const useProgressStore = defineStore('progress', {
     },
     hasPassedJourney(state) {
       return state.progress.overallStatus === 'PASSED'
+    },
+    hasFullModuleAccess() {
+      const authStore = useAuthStore()
+      return canBypassModuleLocks(authStore.modulePreviewUser)
     }
   },
   actions: {
     isLocalOnlySession() {
       const authStore = useAuthStore()
-      return isDemoLocalOnlyMode(authStore) || authStore.isOfflineLocalSession
+      const shouldSkipSync = isDemoLocalOnlyMode(authStore) && !shouldDemoPersistToDatabase(authStore)
+      
+      if (authStore?.isDemoSession) {
+        console.log('[DEMO_PERSIST_DEBUG] isLocalOnlySession check:', {
+          isDemoLocalOnlyMode: isDemoLocalOnlyMode(authStore),
+          shouldDemoPersist: shouldDemoPersistToDatabase(authStore),
+          shouldSkipSync,
+          isOfflineLocalSession: authStore.isOfflineLocalSession,
+          result: shouldSkipSync || authStore.isOfflineLocalSession
+        })
+      }
+      
+      return shouldSkipSync || authStore.isOfflineLocalSession
     },
     getResolvedIdentity(identity = null) {
       const authStore = useAuthStore()
@@ -1024,7 +1063,10 @@ export const useProgressStore = defineStore('progress', {
         }
       }
 
-      if (isDemoLocalOnlyMode(authStore)) {
+      if (isDemoLocalOnlyMode(authStore) && !shouldDemoPersistToDatabase(authStore)) {
+        if (authStore?.isDemoSession) {
+          console.log('[DEMO_PERSIST_DEBUG] loadUserProgress returning local cache for demo user')
+        }
         return {
           appState: this.progress,
           finalSummary: this.summaryCache,
@@ -1151,6 +1193,10 @@ export const useProgressStore = defineStore('progress', {
         return 'Locked'
       }
 
+      if (this.hasFullModuleAccess) {
+        return record.completed || record.passed ? 'Completed' : 'Unlocked'
+      }
+
       if (quest.type === 'ending') {
         if (record.completed || this.hasPassedJourney) {
           return 'Completed'
@@ -1193,6 +1239,10 @@ export const useProgressStore = defineStore('progress', {
         return false
       }
 
+      if (this.hasFullModuleAccess) {
+        return true
+      }
+
       if (quest.type === 'ending') {
         return this.isEndQuestUnlocked
       }
@@ -1205,6 +1255,10 @@ export const useProgressStore = defineStore('progress', {
       return previousQuest ? this.progress.quests[previousQuest.id]?.completed : false
     },
     async startQuest(questId) {
+      if (this.hasFullModuleAccess) {
+        return true
+      }
+
       const record = this.progress.quests[questId]
 
       if (!record || record.started) {
@@ -1222,6 +1276,10 @@ export const useProgressStore = defineStore('progress', {
       return true
     },
     async saveQuestCheckpoint(questId, answer) {
+      if (this.hasFullModuleAccess) {
+        return true
+      }
+
       const record = this.progress.quests[questId]
 
       if (!record || record.completed) {
@@ -1244,6 +1302,10 @@ export const useProgressStore = defineStore('progress', {
       return true
     },
     async completeQuest(questId, answer, options = {}) {
+      if (this.hasFullModuleAccess) {
+        return true
+      }
+
       const record = this.progress.quests[questId]
 
       if (!record) {
@@ -1273,6 +1335,10 @@ export const useProgressStore = defineStore('progress', {
       return true
     },
     async recordAttempt(questId, answer) {
+      if (this.hasFullModuleAccess) {
+        return true
+      }
+
       const record = this.progress.quests[questId]
 
       if (!record) {
@@ -1296,6 +1362,10 @@ export const useProgressStore = defineStore('progress', {
       return true
     },
     async markJourneyPassed() {
+      if (this.hasFullModuleAccess) {
+        return this.summaryCache
+      }
+
       const authStore = useAuthStore()
       const completedAt = new Date().toISOString()
       const endQuest = this.progress.quests['end-quest']
@@ -1318,7 +1388,7 @@ export const useProgressStore = defineStore('progress', {
       endQuest.answer.summary = this.progress.journeySummary
       this.summaryCache = buildLocalFinalSummary(this.progress, authStore.user)
 
-      if (!isDemoLocalOnlyMode(authStore)) {
+      if (!isDemoLocalOnlyMode(authStore) || shouldDemoPersistToDatabase(authStore)) {
         this.queueQuestSync('end-quest')
         this.markSyncPending()
         this.scheduleSyncProgress(null, {
@@ -1333,7 +1403,23 @@ export const useProgressStore = defineStore('progress', {
       const authStore = useAuthStore()
       const resolvedIdentity = this.getResolvedIdentity(identity)
 
-      if (isDemoLocalOnlyMode(authStore)) {
+      // Debug logging for demo persistence
+      if (authStore?.isDemoSession) {
+        console.log('[DEMO_PERSIST_DEBUG] syncProgress called for demo user', {
+          isDemoSession: authStore.isDemoSession,
+          isDemoBypassActive: authStore.isDemoBypassActive,
+          isDemoLocalOnlyMode: isDemoLocalOnlyMode(authStore),
+          shouldDemoPersist: shouldDemoPersistToDatabase(authStore),
+          env_VITE_DEMO_BYPASS_AUTH: import.meta.env.VITE_DEMO_BYPASS_AUTH,
+          resolvedUserId: resolvedIdentity.userId,
+          resolvedEmail: resolvedIdentity.email
+        })
+      }
+
+      if (isDemoLocalOnlyMode(authStore) && !shouldDemoPersistToDatabase(authStore)) {
+        if (authStore?.isDemoSession) {
+          console.log('[DEMO_PERSIST_DEBUG] Demo user is local-only, skipping backend sync')
+        }
         this.syncPending = false
         this.pendingQuestSyncIds = []
         this.lastError = ''

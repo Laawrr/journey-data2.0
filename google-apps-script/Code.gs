@@ -156,7 +156,10 @@ function doGet() {
       'getAdminActivityLogs',
       'getStudentSubmissionRecords',
       'getPassedStudents',
+      'getAllQuestProgress',
       'createStudent',
+      'ensureDemoStudent',
+      'createStudentRecord',
       'updateStudent',
       'setStudentAccountStatus',
       'deleteStudent',
@@ -223,6 +226,12 @@ function doPost(e) {
         return jsonResponse(getStudentSubmissionRecords(payload))
       case 'getPassedStudents':
         return jsonResponse(getPassedStudents(payload))
+      case 'getAllQuestProgress':
+        return jsonResponse(getAllQuestProgress(payload))
+      case 'createStudentRecord':
+        return jsonResponse(createStudentRecord(payload))
+      case 'ensureDemoStudent':
+        return jsonResponse(ensureDemoStudent(payload))
       case 'createStudent':
         return jsonResponse(createStudent(payload))
       case 'updateStudent':
@@ -1300,6 +1309,44 @@ function getPassedStudents(payload) {
   return {
     success: true,
     students: students,
+    updatedAt: new Date().toISOString()
+  }
+}
+
+function getAllQuestProgress(payload) {
+  requireAdminUser(payload)
+
+  var dataset = buildStudentDataset()
+  var questProgressRecords = []
+
+  dataset.forEach(function (record) {
+    var user = normalizeUserRecord(record.user)
+    var student = buildStudentSnapshot(record.user, record.progress, record.scores, record.responses)
+
+    QUEST_SEQUENCE.forEach(function (questId, index) {
+      var questConfig = QUEST_CONFIG[questId]
+      var questStatus = toTextValue(record.progress[questConfig.progressField] || '')
+      var rawScoreValue = questConfig.scoreField ? record.scores[questConfig.scoreField] : ''
+      var scoreValue = questConfig.scoreField ? asNumber(rawScoreValue) : ''
+
+      questProgressRecords.push({
+        userId: user.userId,
+        studentName: user.fullName,
+        section: user.section || 'Unassigned',
+        grade: user.grade || '',
+        questId: questId,
+        questTitle: questConfig.title,
+        questStatus: questStatus,
+        score: scoreValue > 0 ? scoreValue : '',
+        lastUpdated: student.updatedAt || student.createdAt || '',
+        createdAt: user.createdAt || ''
+      })
+    })
+  })
+
+  return {
+    success: true,
+    records: questProgressRecords,
     updatedAt: new Date().toISOString()
   }
 }
@@ -2921,6 +2968,176 @@ function requireAdminUser(payload) {
 
   return candidate
 }
+
+// ===== NEW FUNCTIONS FOR ONE-ROW-PER-STUDENT MODEL =====
+
+function findStudentById(userId) {
+  return findRecordByField(SHEETS.users, HEADERS.users, 'userId', userId)
+}
+
+function findStudentByEmail(email) {
+  return findUserByEmail(normalizeEmail(email))
+}
+
+function initializeStudentRecord(user) {
+  var userId = String(user.userId || user.id || '').trim()
+
+  if (!userId) {
+    throw new Error('userId is required.')
+  }
+
+  var progressRecord = getOrCreateProgressRecord(userId)
+  var scoreRecord = getOrCreateScoreRecord(userId)
+
+  return {
+    success: true,
+    initialized: true,
+    progress: progressRecord,
+    scores: scoreRecord,
+    message: 'Student record initialized.'
+  }
+}
+
+function ensureDemoStudent(payload) {
+  return withDocumentLock(function () {
+    var userId = String(payload.userId || '').trim()
+
+    if (!userId || userId.indexOf('demo-') !== 0) {
+      throw new Error('A valid demo userId is required.')
+    }
+
+    var existingUser = findStudentById(userId)
+    if (existingUser) {
+      return {
+        success: true,
+        exists: true,
+        user: buildUserResponse(existingUser),
+        message: 'Demo user already exists.'
+      }
+    }
+
+    var fullName = String(payload.fullName || 'Demo User').trim() || 'Demo User'
+    var username = normalizeUsername(payload.username || 'demo') || 'demo'
+    var email = normalizeEmail(payload.email || userId + '@demo.local')
+    var birthday = String(payload.birthday || '').trim()
+    var password = String(payload.password || payload.passwordHash || '').trim()
+    var section = String(payload.section || 'demo').trim() || 'demo'
+    var accountStatus = normalizeAccountStatus(payload.accountStatus || 'ACTIVE')
+    var createdAt = new Date().toISOString()
+    var userRecord = {
+      userId: userId,
+      fullName: fullName,
+      username: username,
+      email: email,
+      birthday: birthday,
+      password: password,
+      section: section,
+      role: STUDENT_ROLE,
+      accountStatus: accountStatus,
+      createdAt: createdAt,
+      updatedAt: createdAt
+    }
+
+    appendRecord(SHEETS.users, HEADERS.users, userRecord)
+    logActivity('demo_student_created', userId, fullName, 'Users', 'Demo student account created.')
+
+    return {
+      success: true,
+      exists: false,
+      created: true,
+      user: buildUserResponse(userRecord),
+      updatedAt: createdAt
+    }
+  })
+}
+
+function createStudentRecord(payload) {
+  return withDocumentLock(function() {
+    var userId = String(payload.userId || '').trim()
+
+    if (!userId) {
+      throw new Error('userId is required.')
+    }
+
+    var user = findStudentById(userId)
+    if (!user) {
+      throw new Error('User record not found.')
+    }
+
+    var result = initializeStudentRecord(user)
+
+    logStudentActivity(userId, 'record_initialized', 'Student Setup', 'Student record initialized.')
+
+    return result
+  })
+}
+
+function getAllStudentProgress(options) {
+  options = options || {}
+  var progressSheet = getSheet(SHEETS.progress)
+  var progressData = getSheetValues(progressSheet)
+  var scoresSheet = getSheet(SHEETS.scores)
+  var scoresData = getSheetValues(scoresSheet)
+  var usersSheet = getSheet(SHEETS.users)
+  var usersData = getSheetValues(usersSheet)
+
+  var students = []
+  var seenUserIds = {}
+
+  if (progressData.length <= 1) {
+    return students
+  }
+
+  for (var i = 1; i < progressData.length; i++) {
+    var progressRow = progressData[i]
+    var userId = String(progressRow[0] || '').trim()
+
+    if (!userId || seenUserIds[userId]) {
+      continue
+    }
+    seenUserIds[userId] = true
+
+    var user = null
+    for (var u = 1; u < usersData.length; u++) {
+      if (String(usersData[u][0] || '').trim() === userId) {
+        user = usersData[u]
+        break
+      }
+    }
+
+    if (!user) {
+      continue
+    }
+
+    var scoresRow = null
+    for (var s = 1; s < scoresData.length; s++) {
+      if (String(scoresData[s][0] || '').trim() === userId) {
+        scoresRow = scoresData[s]
+        break
+      }
+    }
+
+    var student = {
+      userId: userId,
+      fullName: user[1] || '',
+      username: user[2] || '',
+      email: user[3] || '',
+      section: user[6] || '',
+      grade: user[6] || '',
+      currentQuest: progressRow[9] || 'quest-1',
+      score: scoresRow ? (scoresRow[6] || 0) : 0,
+      lastUpdated: progressRow[10] || '',
+      createdAt: user[9] || '',
+      accountStatus: user[8] || 'ACTIVE'
+    }
+
+    students.push(student)
+  }
+
+  return students
+}
+
+// ===== END NEW FUNCTIONS =====
 
 function isSheetSetupWarm() {
   if (sheetsEnsuredInExecution) {

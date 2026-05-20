@@ -1,20 +1,43 @@
 <script setup>
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { QUEST_BANNERS } from '@/data/storyArtwork'
 import { useProgressStore } from '@/stores/progress'
+import { useAuthStore } from '@/stores/auth'
 
+const router = useRouter()
+const authStore = useAuthStore()
 const progressStore = useProgressStore()
+const previewRoleLabel = computed(() => authStore.previewRoleLabel || 'Teacher')
 
 onMounted(() => {
+  if (authStore.canBypassModuleLocks) {
+    return
+  }
+
   progressStore.startQuest('end-quest')
   if (!progressStore.hasPassedJourney) {
     void progressStore.markJourneyPassed()
   }
 })
+
+function returnToAdminDashboard() {
+  router.push({ name: 'admin-dashboard' })
+}
 </script>
 
 <template>
   <section class="page-grid end-page">
+    <div v-if="authStore.canBypassModuleLocks" class="preview-toolbar">
+      <div class="teacher-preview-banner" role="status">
+        {{ previewRoleLabel }} Preview Mode - ending content is unlocked and progress is read-only.
+      </div>
+      <button class="button button-secondary preview-toolbar__button" type="button" @click="returnToAdminDashboard">
+        <span aria-hidden="true">←</span>
+        Back to Admin Dashboard
+      </button>
+    </div>
+
     <div class="end-layout animate-fade-up">
       <section class="end-top-banner" aria-label="Journey ending banner">
         <img class="end-top-banner__image" :src="QUEST_BANNERS.endQuest" alt="The journey ends banner" />
@@ -71,6 +94,32 @@ onMounted(() => {
   margin-inline: auto;
   display: grid;
   gap: 1.15rem;
+}
+
+.preview-toolbar {
+  width: min(100%, 72rem);
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.teacher-preview-banner {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(66, 133, 104, 0.24);
+  background: rgba(167, 210, 203, 0.28);
+  color: #28574d;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.preview-toolbar__button {
+  flex: 0 0 auto;
 }
 
 .end-top-banner {
@@ -189,6 +238,14 @@ onMounted(() => {
 }
 
 @media (max-width: 760px) {
+  .preview-toolbar {
+    flex-direction: column;
+  }
+
+  .preview-toolbar__button {
+    width: 100%;
+  }
+
   .end-layout {
     width: 100%;
     gap: 0.9rem;

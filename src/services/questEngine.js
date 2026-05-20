@@ -480,6 +480,68 @@ export function evaluateQuestSubmission(quest, taskContent, submission) {
   }
 }
 
+export function buildQuestAnswerKeyResult(quest, taskContent) {
+  const resolvedTaskContent = getResolvedTaskContent(quest, taskContent)
+  const questions = resolvedTaskContent?.questions || []
+  const autoGradableQuestions = questions.filter((question) => question.autoGradable)
+  const totalPoints = autoGradableQuestions.reduce((sum, question) => sum + question.points, 0)
+  const questionResults = {}
+  const sectionScoreMap = {}
+
+  questions.forEach((question) => {
+    const correctAnswer = formatExactAnswerDisplay(question.correctAnswer)
+
+    questionResults[question.key] = {
+      prompt: question.question,
+      sectionTitle: question.sectionName,
+      userAnswer: '',
+      correct: true,
+      correctAnswer,
+      explanation: question.explanation || ''
+    }
+
+    if (question.autoGradable) {
+      sectionScoreMap[question.sectionName] = sectionScoreMap[question.sectionName] || {
+        correctCount: 0,
+        totalQuestions: 0
+      }
+      sectionScoreMap[question.sectionName].correctCount += 1
+      sectionScoreMap[question.sectionName].totalQuestions += 1
+    }
+  })
+
+  const sectionResults = (resolvedTaskContent?.sections || [])
+    .map((section) => {
+      const sectionResult = sectionScoreMap[section.id]
+
+      if (!sectionResult) {
+        return null
+      }
+
+      return {
+        id: section.id,
+        title: section.title,
+        correctCount: sectionResult.correctCount,
+        totalQuestions: sectionResult.totalQuestions
+      }
+    })
+    .filter(Boolean)
+
+  return {
+    correctCount: autoGradableQuestions.length,
+    totalQuestions: autoGradableQuestions.length,
+    pointsEarned: totalPoints,
+    totalPoints,
+    scorePercent: autoGradableQuestions.length ? 100 : 0,
+    passScore: quest?.task?.mode === 'assessment' ? Number(quest.task.passScore || 70) : 100,
+    passed: true,
+    scored: autoGradableQuestions.length > 0,
+    sectionResults,
+    questionResults,
+    message: 'Teacher preview answer key.'
+  }
+}
+
 function getGenericSubmissionSummary(savedAnswer) {
   return Object.entries(savedAnswer || {})
     .filter(([key]) => !['assessmentResult', 'gradingResult'].includes(key))

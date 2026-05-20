@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { getUserDisplayRole } from '@/services/roles'
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -31,11 +32,16 @@ const navigationItems = [
     label: 'Quiz content',
     name: 'admin-quiz',
     matches: ['admin-quiz']
+  },
+  {
+    label: 'Preview Module',
+    name: 'dashboard',
+    matches: ['dashboard', 'quest', 'quest-scene', 'end-quest']
   }
 ]
 
 const adminDisplayName = computed(() => authStore.activeAdminUser?.fullName || 'Teacher')
-const adminRole = computed(() => String(authStore.activeAdminUser?.role || 'teacher').toUpperCase())
+const adminRole = computed(() => getUserDisplayRole(authStore.activeAdminUser).toUpperCase())
 const showOfflineAdminBanner = computed(
   () =>
     typeof navigator !== 'undefined' &&

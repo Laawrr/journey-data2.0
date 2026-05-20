@@ -16,13 +16,24 @@ const pwaStore = usePwaStore()
 const progressStore = useProgressStore()
 
 const showInstallModal = ref(false)
+const isPreviewMode = computed(() => authStore.canBypassModuleLocks)
+const previewRoleLabel = computed(() => authStore.previewRoleLabel || 'Teacher')
+const dashboardGreetingName = computed(() => (isPreviewMode.value ? previewRoleLabel.value : 'Learner'))
+const dashboardIntroText = computed(() =>
+  isPreviewMode.value
+    ? 'Preview the student module with every quest unlocked. Progress and answers are read-only in this mode.'
+    : 'Complete each quest in order. Only Quest 1 starts unlocked, and each new challenge opens after the previous one is completed.'
+)
 
 const questCards = computed(() =>
   QUESTS.map((quest) => {
     const status = progressStore.getQuestStatus(quest.id)
     const locked = status === 'Locked'
-    const actionLabel =
-      quest.id === 'end-quest'
+    const actionLabel = authStore.canBypassModuleLocks
+      ? quest.id === 'end-quest'
+        ? 'Preview Ending'
+        : 'Preview Quest'
+      : quest.id === 'end-quest'
         ? progressStore.hasPassedJourney
           ? 'View Ending'
           : 'Start End Quest'
@@ -74,25 +85,40 @@ function replayIntro() {
     query: { replay: '1' }
   })
 }
+
+function returnToAdminDashboard() {
+  router.push({ name: 'admin-dashboard' })
+}
 </script>
 
 <template>
-  <section class="page-grid">
+  <section class="page-grid dashboard-page" :class="{ 'dashboard-page--preview': isPreviewMode }">
+    <div v-if="isPreviewMode" class="preview-toolbar">
+      <div class="teacher-preview-banner" role="status">
+        {{ previewRoleLabel }} Preview Mode - all module content is unlocked and progress is read-only.
+      </div>
+      <button class="button button-secondary preview-toolbar__button" type="button" @click="returnToAdminDashboard">
+        <span aria-hidden="true">←</span>
+        Back to Admin Dashboard
+      </button>
+    </div>
+
     <section class="page-card section-card split-layout dashboard-hero">
       <div class="stack-md">
         <span class="eyebrow">The Journey of the Center of Data</span>
         <div class="stack-sm">
-          <h1 class="heading-lg">Welcome, {{ authStore.user?.fullName || 'Learner' }}.</h1>
+          <h1 class="heading-lg">
+            Welcome, {{ isPreviewMode ? dashboardGreetingName : authStore.user?.fullName || 'Learner' }}.
+          </h1>
           <p class="text-soft">
-            Complete each quest in order. Only Quest 1 starts unlocked, and each new challenge opens
-            after the previous one is completed.
+            {{ dashboardIntroText }}
           </p>
         </div>
         <div class="pill-row">
-          <span class="eyebrow">{{ progressStore.hasPassedJourney ? 'Completed' : 'In Progress' }}</span>
-          <span class="eyebrow">@{{ authStore.user?.username || 'learner' }}</span>
-          <span class="eyebrow">{{ authStore.user?.section || 'No class section added' }}</span>
-          <span v-if="authStore.user?.grade" class="eyebrow">{{ authStore.user.grade }}</span>
+          <span class="eyebrow">{{ isPreviewMode ? `${previewRoleLabel} Preview` : progressStore.hasPassedJourney ? 'Completed' : 'In Progress' }}</span>
+          <span class="eyebrow">@{{ authStore.user?.username || authStore.modulePreviewUser?.username || 'learner' }}</span>
+          <span v-if="!isPreviewMode" class="eyebrow">{{ authStore.user?.section || 'No class section added' }}</span>
+          <span v-if="!isPreviewMode && authStore.user?.grade" class="eyebrow">{{ authStore.user.grade }}</span>
           <span v-if="progressStore.isEndQuestUnlocked && !progressStore.hasPassedJourney" class="eyebrow">
             END QUEST unlocked
           </span>
@@ -200,6 +226,36 @@ function replayIntro() {
   align-items: center;
 }
 
+.dashboard-page--preview {
+  gap: 0.9rem;
+}
+
+.preview-toolbar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: -0.15rem;
+}
+
+.teacher-preview-banner {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(66, 133, 104, 0.24);
+  background: rgba(167, 210, 203, 0.28);
+  color: #28574d;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.preview-toolbar__button {
+  flex: 0 0 auto;
+}
+
 .dashboard-actions {
   display: flex;
   flex-wrap: wrap;
@@ -274,6 +330,14 @@ function replayIntro() {
 }
 
 @media (max-width: 860px) {
+  .preview-toolbar {
+    flex-direction: column;
+  }
+
+  .preview-toolbar__button {
+    width: 100%;
+  }
+
   .dashboard-hero__art {
     min-height: 260px;
   }

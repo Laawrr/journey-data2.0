@@ -64,6 +64,10 @@ export async function getStudentSubmissionRecords(user, params = {}) {
   return requestAction('getStudentSubmissionRecords', buildAdminPayload(user, params))
 }
 
+export async function getAllQuestProgress(user, params = {}) {
+  return requestAction('getAllQuestProgress', buildAdminPayload(user, params))
+}
+
 export async function createStudent(user, payload = {}) {
   return requestAction('createStudent', buildAdminPayload(user, payload))
 }

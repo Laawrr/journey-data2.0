@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { isDemoBypassEnabled } from '@/services/demoAuth'
 import { hasSeenIntro, resolvePostAuthRoute } from '@/services/introState'
-import { resolveDefaultRouteForUser } from '@/services/roles'
+import { canBypassModuleLocks, resolveDefaultRouteForUser } from '@/services/roles'
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
 import { getQuestMetaById } from '@/services/questManifest'
@@ -51,7 +51,8 @@ const routes = [
     component: DashboardView,
     meta: {
       requiresAuth: true,
-      studentOnly: true
+      studentOnly: true,
+      allowTeacherPreview: true
     }
   },
   {
@@ -61,6 +62,7 @@ const routes = [
     meta: {
       requiresAuth: true,
       studentOnly: true,
+      allowTeacherPreview: true,
       hideNavbar: true,
       fullscreenShell: true
     }
@@ -72,7 +74,8 @@ const routes = [
     props: true,
     meta: {
       requiresAuth: true,
-      studentOnly: true
+      studentOnly: true,
+      allowTeacherPreview: true
     }
   },
   {
@@ -82,7 +85,8 @@ const routes = [
     props: true,
     meta: {
       requiresAuth: true,
-      studentOnly: true
+      studentOnly: true,
+      allowTeacherPreview: true
     }
   },
   {
@@ -91,7 +95,8 @@ const routes = [
     component: EndQuestView,
     meta: {
       requiresAuth: true,
-      studentOnly: true
+      studentOnly: true,
+      allowTeacherPreview: true
     }
   },
   {
@@ -185,6 +190,8 @@ export function createAppRouter(pinia) {
       await authStore.restoreSession()
     }
 
+    const hasTeacherPreviewAccess = canBypassModuleLocks(authStore.modulePreviewUser)
+
     if (demoBypassEnabled && to.name === 'signup') {
       return { name: 'login' }
     }
@@ -249,7 +256,12 @@ export function createAppRouter(pinia) {
       )
     }
 
-    if (to.meta.requiresAuth && !to.meta.requiresAdmin && !authStore.isAuthenticated) {
+    if (
+      to.meta.requiresAuth &&
+      !to.meta.requiresAdmin &&
+      !authStore.isAuthenticated &&
+      !(to.meta.allowTeacherPreview && hasTeacherPreviewAccess)
+    ) {
       return {
         name: 'login',
         query: {
@@ -258,12 +270,18 @@ export function createAppRouter(pinia) {
       }
     }
 
-    if (to.meta.studentOnly && authStore.isAdminAuthenticated && !authStore.user) {
+    if (
+      to.meta.studentOnly &&
+      authStore.isAdminAuthenticated &&
+      !authStore.user &&
+      !(to.meta.allowTeacherPreview && hasTeacherPreviewAccess)
+    ) {
       return '/admin'
     }
 
     if (
       to.meta.studentOnly &&
+      !(to.meta.allowTeacherPreview && hasTeacherPreviewAccess) &&
       to.name !== 'intro' &&
       !hasSeenIntro(progressStore.progress, progressStore.introCompleted)
     ) {
@@ -288,7 +306,7 @@ export function createAppRouter(pinia) {
         return { name: 'not-found' }
       }
 
-      if (!progressStore.isQuestUnlocked(questId)) {
+      if (!hasTeacherPreviewAccess && !progressStore.isQuestUnlocked(questId)) {
         return { name: 'dashboard' }
       }
 
@@ -323,7 +341,7 @@ export function createAppRouter(pinia) {
           }
         }
 
-        if (!record?.completed && requestedScene.order > accessibleSceneOrder) {
+        if (!hasTeacherPreviewAccess && !record?.completed && requestedScene.order > accessibleSceneOrder) {
           return {
             name: 'quest-scene',
             params: {
@@ -338,7 +356,12 @@ export function createAppRouter(pinia) {
       }
     }
 
-    if (to.name === 'end-quest' && !progressStore.isEndQuestUnlocked && !progressStore.hasPassedJourney) {
+    if (
+      to.name === 'end-quest' &&
+      !hasTeacherPreviewAccess &&
+      !progressStore.isEndQuestUnlocked &&
+      !progressStore.hasPassedJourney
+    ) {
       return { name: 'dashboard' }
     }
 

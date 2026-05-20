@@ -26,6 +26,7 @@ import {
 } from '@/data/questMilestones'
 import { getNextQuest, getQuestById, MAIN_QUESTS } from '@/services/questCatalog'
 import {
+  buildQuestAnswerKeyResult,
   evaluateQuestSubmission,
   normalizeSubmission
 } from '@/services/questEngine'
@@ -36,9 +37,11 @@ import {
   questContentState
 } from '@/services/questContent'
 import { useProgressStore } from '@/stores/progress'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 const progressStore = useProgressStore()
 
 const submission = ref({})
@@ -66,8 +69,16 @@ const {
 const quest = computed(() => getQuestById(String(route.params.questId)))
 const questRecord = computed(() => (quest.value ? progressStore.progress.quests[quest.value.id] : null))
 const questStatus = computed(() => (quest.value ? progressStore.getQuestStatus(quest.value.id) : 'Locked'))
-const isCompleted = computed(() => Boolean(questRecord.value?.completed))
-const progressValue = computed(() => (quest.value ? progressStore.getQuestProgressValue(quest.value.id) : 0))
+const isTeacherPreview = computed(() => authStore.canBypassModuleLocks)
+const previewRoleLabel = computed(() => authStore.previewRoleLabel || 'Teacher')
+const isCompleted = computed(() => Boolean(!isTeacherPreview.value && questRecord.value?.completed))
+const progressValue = computed(() => {
+  if (!quest.value) {
+    return 0
+  }
+
+  return isTeacherPreview.value ? 100 : progressStore.getQuestProgressValue(quest.value.id)
+})
 const isQuestThree = computed(() => quest.value?.id === 'quest-3')
 const showQuestCalculator = computed(() => ['quest-2', 'quest-4'].includes(quest.value?.id || ''))
 const isAssessmentQuest = computed(() => quest.value?.task?.mode === 'assessment')
@@ -112,6 +123,9 @@ const questThreeReadCount = computed(() =>
 )
 const currentResult = computed(
   () =>
+    (isTeacherPreview.value && taskContent.value?.questions?.length
+      ? buildQuestAnswerKeyResult(quest.value, taskContent.value)
+      : null) ||
     questRecord.value?.answer?.assessmentResult ||
     questRecord.value?.answer?.gradingResult ||
     submission.value.assessmentResult ||
@@ -221,7 +235,12 @@ const hasSavedQuizProgress = computed(() => {
   )
 })
 const showQuizLauncher = computed(
-  () => isQuizQuest.value && !isCompleted.value && !hasQuizStarted.value && taskContent.value?.questions?.length
+  () =>
+    !isTeacherPreview.value &&
+    isQuizQuest.value &&
+    !isCompleted.value &&
+    !hasQuizStarted.value &&
+    taskContent.value?.questions?.length
 )
 const showQuizAssessment = computed(
   () =>
@@ -284,7 +303,9 @@ function hydrateQuestState() {
   }
 
   submission.value = normalizeSubmission(quest.value, questRecord.value.answer, taskContent.value)
-  hasLoadedSavedSubmission.value = Boolean(questRecord.value.completed && hasSavedResponse(questRecord.value.answer))
+  hasLoadedSavedSubmission.value = Boolean(
+    !isTeacherPreview.value && questRecord.value.completed && hasSavedResponse(questRecord.value.answer)
+  )
   feedback.value = hasLoadedSavedSubmission.value
     ? ''
     : questRecord.value.completed
@@ -339,7 +360,9 @@ async function bootstrapQuest() {
 
     hydrateQuestState()
     scrollQuestTop('auto')
-    void progressStore.startQuest(quest.value.id)
+    if (!isTeacherPreview.value) {
+      void progressStore.startQuest(quest.value.id)
+    }
   } finally {
     if (requestId === bootstrapSequence) {
       isQuestLoading.value = false
@@ -371,6 +394,12 @@ function handleQuestSuccess(message) {
 
 async function handleSubmit() {
   if (!quest.value || !questRecord.value || isCompleted.value) {
+    return
+  }
+
+  if (isTeacherPreview.value) {
+    errorMessage.value = ''
+    feedback.value = `${previewRoleLabel.value} Preview Mode keeps progress read-only.`
     return
   }
 
@@ -477,7 +506,7 @@ async function handleQuestThreeAdvance() {
 
   const nextSceneNumber = currentScene.value + 1
 
-  if (isCompleted.value) {
+  if (isTeacherPreview.value || isCompleted.value) {
     await router.push({
       name: 'quest-scene',
       params: {
@@ -519,6 +548,18 @@ async function handleQuestThreeBack() {
 
   try {
     const previousSceneNumber = currentScene.value - 1
+
+    if (isTeacherPreview.value) {
+      await router.push({
+        name: 'quest-scene',
+        params: {
+          questId: quest.value.id,
+          sceneSlug: getQuestThreeSceneSlug(previousSceneNumber)
+        }
+      })
+      return
+    }
+
     const answerPayload = buildQuestThreeSubmission(previousSceneNumber, questThreeReadCount.value, {
       lessonRead: false
     })
@@ -542,6 +583,11 @@ async function handleQuestThreeFinish() {
     return
   }
 
+  if (isTeacherPreview.value) {
+    await router.push({ name: 'dashboard' })
+    return
+  }
+
   errorMessage.value = ''
   feedback.value = ''
   isSubmitting.value = true
@@ -562,7 +608,12 @@ async function handleQuestThreeFinish() {
 }
 
 async function returnToDashboard() {
-  if (isQuestThree.value && currentScene.value >= QUEST_THREE_SCENES.length && !isCompleted.value) {
+  if (
+    !isTeacherPreview.value &&
+    isQuestThree.value &&
+    currentScene.value >= QUEST_THREE_SCENES.length &&
+    !isCompleted.value
+  ) {
     const answerPayload = buildQuestThreeSubmission(QUEST_THREE_SCENES.length, QUEST_THREE_SCENES.length, {
       lessonRead: true,
       lessonSummary: 'Completed the Royal Hall of Knowledge lesson.',
@@ -606,12 +657,21 @@ async function beginQuiz() {
 }
 
 function handleQuestThreeContinue() {
+  if (isTeacherPreview.value) {
+    returnToDashboard()
+    return
+  }
+
   if (isCompleted.value && nextQuest.value) {
     moveForward()
     return
   }
 
   returnToDashboard()
+}
+
+function returnToAdminDashboard() {
+  router.push({ name: 'admin-dashboard' })
 }
 
 function handleResultSecondary() {
@@ -709,6 +769,16 @@ watch(
     </template>
 
     <template v-else>
+      <div v-if="isTeacherPreview" class="preview-toolbar">
+        <div class="teacher-preview-banner" role="status">
+          {{ previewRoleLabel }} Preview Mode - all module content is unlocked and progress is read-only.
+        </div>
+        <button class="button button-secondary preview-toolbar__button" type="button" @click="returnToAdminDashboard">
+          <span aria-hidden="true">←</span>
+          Back to Admin Dashboard
+        </button>
+      </div>
+
       <QuestThreeLesson
         v-if="isQuestThree"
         :quest="quest"
@@ -716,7 +786,7 @@ watch(
         :scenes="QUEST_THREE_SCENES"
         :current-scene="currentScene"
         :total-scenes="QUEST_THREE_SCENES.length"
-        :read-scenes-count="questThreeReadCount"
+        :read-scenes-count="isTeacherPreview ? QUEST_THREE_SCENES.length : questThreeReadCount"
         :attempts="questRecord?.attempts || 0"
         :status="questStatus"
         :progress-value="progressValue"
@@ -923,13 +993,17 @@ watch(
             />
 
             <div v-else-if="showQuizAssessment" class="stack-md quest-page__quiz-block">
-              <p v-if="isCompleted && isQuizQuest" class="quest-review-note">You already answered the quiz</p>
+              <p v-if="isTeacherPreview" class="quest-review-note">
+                {{ previewRoleLabel }} answer key preview
+              </p>
+              <p v-else-if="isCompleted && isQuizQuest" class="quest-review-note">You already answered the quiz</p>
               <QuestAssessmentPanel
                 v-model="submission"
                 :task="taskContent"
-                :result="isCompleted && isQuizQuest ? null : currentResult"
-                :disabled="isSubmitting || (isCompleted && isQuizQuest)"
+                :result="isCompleted && isQuizQuest && !isTeacherPreview ? null : currentResult"
+                :disabled="isTeacherPreview || isSubmitting || (isCompleted && isQuizQuest)"
                 :review-mode="isCompleted && isQuizQuest"
+                :answer-key-mode="isTeacherPreview"
                 :submit-label="submitLabel"
                 @submit="handleSubmit"
               />
@@ -1116,6 +1190,31 @@ watch(
 .quest-page > * {
   position: relative;
   z-index: 1;
+}
+
+.preview-toolbar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.teacher-preview-banner {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(66, 133, 104, 0.24);
+  background: rgba(167, 210, 203, 0.28);
+  color: #28574d;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.preview-toolbar__button {
+  flex: 0 0 auto;
 }
 
 .quest-page--quest-1 {
@@ -1848,5 +1947,12 @@ watch(
 }
 
 @media (max-width: 760px) {
+  .preview-toolbar {
+    flex-direction: column;
+  }
+
+  .preview-toolbar__button {
+    width: 100%;
+  }
 }
 </style>

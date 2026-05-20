@@ -6,6 +6,7 @@ import {
   generateStudentReportData as generateStudentReportDataApi,
   getAdminActivityLogs as getAdminActivityLogsApi,
   getAdminSummary as getAdminSummaryApi,
+  getAllQuestProgress as getAllQuestProgressApi,
   getAllStudents as getAllStudentsApi,
   getLeaderboard as getLeaderboardApi,
   getPassedStudents as getPassedStudentsApi,
@@ -123,6 +124,12 @@ export async function getAdminActivityLogsData(user, params = {}) {
 export async function getStudentSubmissionRecordsData(user, params = {}) {
   assertGoogleSheetsReady('load student submission records')
   const response = await getStudentSubmissionRecordsApi(user, params)
+  return buildResourceResult(response.records || [])
+}
+
+export async function getAllQuestProgressData(user, params = {}) {
+  assertGoogleSheetsReady('load all quest progress')
+  const response = await getAllQuestProgressApi(user, params)
   return buildResourceResult(response.records || [])
 }
 

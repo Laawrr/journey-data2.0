@@ -22,14 +22,18 @@ const props = defineProps({
   reviewMode: {
     type: Boolean,
     default: false
+  },
+  answerKeyMode: {
+    type: Boolean,
+    default: false
   }
 })
 
 const emit = defineEmits(['update:modelValue'])
 
-const fieldLocked = computed(() => props.disabled || props.reviewMode)
+const fieldLocked = computed(() => props.disabled || props.reviewMode || props.answerKeyMode)
 const inputDisabled = computed(() => props.disabled)
-const inputReadonly = computed(() => props.reviewMode)
+const inputReadonly = computed(() => props.reviewMode || props.answerKeyMode)
 
 const mathPreview = computed(() => {
   if (props.reviewMode || !props.question?.isMathEnabled) {
@@ -67,6 +71,14 @@ function updateValue(value) {
 function formatAnswer(value) {
   return String(value || '').trim() || 'No answer'
 }
+
+function isCorrectOption(option) {
+  return (
+    props.answerKeyMode &&
+    props.result?.correctAnswer &&
+    String(props.result.correctAnswer).trim() === String(option || '').trim()
+  )
+}
 </script>
 
 <template>
@@ -75,7 +87,8 @@ function formatAnswer(value) {
     :class="{
       'question-field--correct': !reviewMode && result?.correct,
       'question-field--incorrect': !reviewMode && result && result.correct === false,
-      'question-field--review': reviewMode
+      'question-field--review': reviewMode,
+      'question-field--answer-key': answerKeyMode
     }"
   >
     <div class="question-field__top">
@@ -103,7 +116,10 @@ function formatAnswer(value) {
         v-for="option in question.possibleAnswers"
         :key="option"
         class="question-field__option"
-        :class="{ 'question-field__option--selected': String(modelValue || '') === option }"
+        :class="{
+          'question-field__option--selected': String(modelValue || '') === option,
+          'question-field__option--correct': isCorrectOption(option)
+        }"
       >
         <input
           class="question-field__radio"
@@ -158,17 +174,17 @@ function formatAnswer(value) {
     </div>
 
     <div
-      v-if="result && !reviewMode"
+      v-if="result && (!reviewMode || answerKeyMode)"
       class="question-field__feedback"
       :class="{
         'question-field__feedback--correct': result.correct,
         'question-field__feedback--incorrect': result.correct === false
       }"
     >
-      <p><strong>Your answer:</strong> {{ formatAnswer(result.userAnswer) }}</p>
+      <p v-if="!answerKeyMode"><strong>Your answer:</strong> {{ formatAnswer(result.userAnswer) }}</p>
       <p
         v-if="
-          result.correct &&
+          (result.correct || answerKeyMode) &&
           result.correctAnswer !== undefined &&
           result.correctAnswer !== null &&
           result.correctAnswer !== ''
@@ -176,7 +192,7 @@ function formatAnswer(value) {
       >
         <strong>Right answer:</strong> {{ formatAnswer(result.correctAnswer) }}
       </p>
-      <p v-if="result.correct && result.explanation" class="text-soft">{{ result.explanation }}</p>
+      <p v-if="(result.correct || answerKeyMode) && result.explanation" class="text-soft">{{ result.explanation }}</p>
     </div>
   </article>
 </template>
@@ -203,6 +219,10 @@ function formatAnswer(value) {
 
 .question-field--review {
   opacity: 0.98;
+}
+
+.question-field--answer-key {
+  border-color: rgba(66, 133, 104, 0.24);
 }
 
 .question-field--review .question-field__input,
@@ -324,6 +344,13 @@ function formatAnswer(value) {
     rgba(167, 210, 203, 0.3);
   border-color: rgba(135, 76, 98, 0.28);
   box-shadow: 0 14px 28px rgba(89, 122, 116, 0.1);
+}
+
+.question-field__option--correct {
+  background:
+    radial-gradient(circle at top right, rgba(167, 210, 203, 0.24), transparent 36%),
+    rgba(167, 210, 203, 0.2);
+  border-color: rgba(66, 133, 104, 0.34);
 }
 
 .question-field__radio {

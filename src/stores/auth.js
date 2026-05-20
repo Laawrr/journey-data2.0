@@ -1,8 +1,27 @@
 import { defineStore } from 'pinia'
-import { loginAdminUser, loginUser, signupUser } from '@/services/api/authApi'
+import {
+  loginAdminUser,
+  loginUser,
+  signupUser,
+  ensureDemoStudentUser,
+  initializeStudentProfile
+} from '@/services/api/authApi'
 import { isBackendConfigured } from '@/services/api/client'
 import { createDemoSessionUser, isDemoBypassEnabled, isDemoSessionUser } from '@/services/demoAuth'
-import { hasAdminAccess, normalizeRole } from '@/services/roles'
+
+/**
+ * Determines if a user should be persisted to database
+ * Returns true if:
+ * - User is not temporary/demo, OR
+ * - Demo bypass is enabled and user is demo/temporary
+ */
+function shouldUserPersistToDatabase(user = null) {
+  if (!user) return false
+  const demoBypassEnabled = String(import.meta.env.VITE_DEMO_BYPASS_AUTH || '').trim().toLowerCase() === 'true'
+  const isDemo = isDemoSessionUser(user)
+  return !isDemo || demoBypassEnabled
+}
+import { canBypassModuleLocks, getUserDisplayRole, hasAdminAccess, normalizeRole } from '@/services/roles'
 import {
   findOfflineProfileByIdentifier,
   findOfflineProfileByUserId,
@@ -23,6 +42,7 @@ import {
 } from '@/services/offline/lifecycle'
 import { clearSessionRecord } from '@/services/offline/sessionRepository'
 import { hashPassword } from '@/services/security'
+import { useProgressStore } from '@/stores/progress'
 
 let restoreSessionPromise = null
 
@@ -122,6 +142,18 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: (state) => Boolean(state.user),
     isAdminAuthenticated: (state) => hasAdminAccess(state.adminUser),
     activeAdminUser: (state) => (hasAdminAccess(state.adminUser) ? state.adminUser : null),
+    modulePreviewUser: (state) =>
+      canBypassModuleLocks(state.adminUser) ? state.adminUser : canBypassModuleLocks(state.user) ? state.user : null,
+    canBypassModuleLocks: (state) =>
+      canBypassModuleLocks(state.adminUser) || canBypassModuleLocks(state.user),
+    activeDisplayRole: (state) =>
+      getUserDisplayRole(
+        canBypassModuleLocks(state.adminUser) ? state.adminUser : state.user || state.adminUser
+      ),
+    previewRoleLabel: (state) =>
+      getUserDisplayRole(
+        canBypassModuleLocks(state.adminUser) ? state.adminUser : canBypassModuleLocks(state.user) ? state.user : null
+      ),
     isDemoBypassActive: () => isDemoBypassEnabled(),
     isDemoSession: (state) => state.user?.authMode === 'demo',
     isOfflineLocalSession: (state) => state.user?.authMode === 'offline-local',
@@ -130,13 +162,71 @@ export const useAuthStore = defineStore('auth', {
     }
   },
   actions: {
-    startDemoSession(options = {}) {
+    async startDemoSession(options = {}) {
       this.error = ''
       this.isRestoringSession = false
-      return this.setUser(createDemoSessionUser(options.user || {}), {
+      const demoUser = this.setUser(createDemoSessionUser(options.user || {}), {
         ...options,
         persist: options.persist !== false
       })
+
+      console.log('[DEMO_PERSIST_DEBUG] startDemoSession:', {
+        isDemoBypassEnabled: isDemoBypassEnabled(),
+        shouldUserPersistToDatabase: shouldUserPersistToDatabase(demoUser),
+        demoUserId: demoUser?.userId,
+        demoAuthMode: demoUser?.authMode,
+        env_VITE_DEMO_BYPASS_AUTH: import.meta.env.VITE_DEMO_BYPASS_AUTH
+      })
+
+      // When demo bypass is enabled, initialize the demo user in Google Sheets
+      if (isDemoBypassEnabled() && demoUser && shouldUserPersistToDatabase(demoUser)) {
+        try {
+          const demoUserId = demoUser.userId
+          const demoEmail =
+            normalizeEmail(demoUser.email) ||
+            `${demoUserId}@demo.local`
+
+          console.log('[DEMO_PERSIST_DEBUG] Ensuring demo user row in Users sheet:', demoUserId)
+          try {
+            await ensureDemoStudentUser({
+              userId: demoUserId,
+              fullName: String(demoUser.fullName || 'Demo User').trim() || 'Demo User',
+              username: normalizeUsername(demoUser.username) || 'demo',
+              email: demoEmail,
+              birthday: String(demoUser.birthday || '').trim(),
+              password: '',
+              section: String(demoUser.section || 'demo').trim() || 'demo',
+              role: 'student',
+              accountStatus: 'ACTIVE'
+            })
+          } catch (ensureErr) {
+            const ensureMessage = ensureErr?.message || ''
+            if (!/already exists/i.test(ensureMessage)) {
+              throw ensureErr
+            }
+            console.log('[DEMO_PERSIST_DEBUG] Demo user row already exists:', ensureMessage)
+          }
+
+          console.log('[DEMO_PERSIST_DEBUG] Initializing student progress record for demo user:', demoUserId)
+          await initializeStudentProfile(demoUserId)
+          console.log('[DEMO_PERSIST_DEBUG] Demo student profile initialized successfully')
+          // Load existing progress if available
+          try {
+            const progressStore = useProgressStore()
+            if (demoUser.userId) {
+              console.log('[DEMO_PERSIST_DEBUG] Loading user progress for demo user:', demoUser.userId)
+              await progressStore.loadUserProgress(demoUser, { includeFinalSummary: false })
+              console.log('[DEMO_PERSIST_DEBUG] Demo user progress loaded successfully')
+            }
+          } catch (err) {
+            console.log('[DEMO_PERSIST_DEBUG] Demo progress load note:', err.message)
+          }
+        } catch (err) {
+          console.log('[DEMO_PERSIST_DEBUG] Demo student profile init note:', err.message)
+        }
+      }
+
+      return demoUser
     },
     setUser(user, options = {}) {
       const previousId = this.user?.userId || this.user?.id || ''
@@ -336,6 +426,25 @@ export const useAuthStore = defineStore('auth', {
           authMode: 'google-sheets',
           pendingRegistration: false
         })
+
+        // Initialize student record on first login or retrieve existing
+        try {
+          await initializeStudentProfile(this.user.userId)
+        } catch (err) {
+          console.log('Student record init note:', err.message)
+        }
+
+        // Load existing progress from Google Sheets immediately
+        try {
+          const progressStore = useProgressStore()
+          const shouldLoadProgress = shouldUserPersistToDatabase(this.user)
+          if (this.user.userId && shouldLoadProgress) {
+            await progressStore.loadUserProgress(this.user, { includeFinalSummary: false })
+          }
+        } catch (err) {
+          console.log('Progress load note:', err.message)
+        }
+
         await persistStudentOfflineProfile(this.user, passwordHash, {
           source: 'google-sheets',
           pendingRegistration: false

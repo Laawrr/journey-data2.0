@@ -29,6 +29,10 @@ const props = defineProps({
   reviewMode: {
     type: Boolean,
     default: false
+  },
+  answerKeyMode: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -96,7 +100,7 @@ function updateField(questionKey, value) {
 }
 
 function getQuestionResult(key) {
-  if (props.reviewMode) {
+  if (props.reviewMode && !props.answerKeyMode) {
     return null
   }
 
@@ -104,7 +108,7 @@ function getQuestionResult(key) {
 }
 
 function onFormSubmit() {
-  if (props.reviewMode) {
+  if (props.reviewMode || props.answerKeyMode) {
     return
   }
 
@@ -115,7 +119,7 @@ function onFormSubmit() {
 <template>
   <form class="assessment-form stack-lg" @submit.prevent="onFormSubmit">
     <div v-if="task.introLines?.length" class="assessment-form__intro">
-      <span v-if="!reviewMode" class="eyebrow">{{ task.introEyebrow || 'Story Task' }}</span>
+      <span v-if="!reviewMode && !answerKeyMode" class="eyebrow">{{ task.introEyebrow || 'Story Task' }}</span>
       <p v-for="line in task.introLines" :key="line" class="assessment-form__intro-line">
         {{ line }}
       </p>
@@ -149,6 +153,7 @@ function onFormSubmit() {
             :model-value="modelValue[question.key] || ''"
             :disabled="disabled"
             :review-mode="reviewMode"
+            :answer-key-mode="answerKeyMode"
             :result="getQuestionResult(question.key)"
             @update:model-value="updateField(question.key, $event)"
           />
@@ -156,7 +161,7 @@ function onFormSubmit() {
       </section>
     </div>
 
-    <button v-if="!reviewMode" class="button button-primary" type="submit" :disabled="disabled">
+    <button v-if="!reviewMode && !answerKeyMode" class="button button-primary" type="submit" :disabled="disabled">
       {{ submitLabel }}
     </button>
 

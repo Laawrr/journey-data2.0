@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { resolveDefaultRouteForUser } from '@/services/roles'
+import { getUserDisplayRole, resolveDefaultRouteForUser } from '@/services/roles'
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
 
@@ -12,6 +12,13 @@ const progressStore = useProgressStore()
 
 const isAdminRoute = computed(() => String(route.path || '').startsWith('/admin'))
 const isActiveAdminRoute = computed(() => isAdminRoute.value && authStore.isAdminAuthenticated)
+const activeNavbarUser = computed(() =>
+  authStore.canBypassModuleLocks
+    ? authStore.modulePreviewUser
+    : isActiveAdminRoute.value
+      ? authStore.activeAdminUser
+      : authStore.user
+)
 const homeRoute = computed(() =>
   isActiveAdminRoute.value
     ? resolveDefaultRouteForUser(authStore.activeAdminUser)
@@ -19,9 +26,13 @@ const homeRoute = computed(() =>
       ? resolveDefaultRouteForUser(authStore.user)
       : '/login'
 )
-const roleLabel = computed(() => (isActiveAdminRoute.value ? 'Teacher' : 'Student'))
+const roleLabel = computed(() => getUserDisplayRole(activeNavbarUser.value))
 const subtitleLabel = computed(() =>
-  isActiveAdminRoute.value ? 'Teacher Dashboard' : 'Learning Quest'
+  authStore.canBypassModuleLocks
+    ? `${roleLabel.value} Preview`
+    : isActiveAdminRoute.value
+      ? `${roleLabel.value} Dashboard`
+      : 'Learning Quest'
 )
 const showResetProgressAction = computed(
   () => authStore.isAuthenticated && authStore.isDemoBypassActive && authStore.isDemoSession
