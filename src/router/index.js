@@ -5,6 +5,11 @@ import { canBypassModuleLocks, resolveDefaultRouteForUser } from '@/services/rol
 import { useAuthStore } from '@/stores/auth'
 import { useProgressStore } from '@/stores/progress'
 import { getQuestMetaById } from '@/services/questManifest'
+import {
+  getQuestThreeAccessibleSceneOrder,
+  getQuestThreeSceneBySlug,
+  getQuestThreeSceneSlug
+} from '@/data/questThreeRouteMap'
 
 const demoBypassEnabled = isDemoBypassEnabled()
 const LoginView = () => import('@/views/LoginView.vue')
@@ -294,11 +299,6 @@ export function createAppRouter(pinia) {
     }
 
     if (to.name === 'quest' || to.name === 'quest-scene') {
-      const {
-        getQuestThreeAccessibleSceneOrder,
-        getQuestThreeSceneBySlug,
-        getQuestThreeSceneSlug
-      } = await import('@/data/questThreeRouteMap')
       const questId = String(to.params.questId)
       const quest = getQuestMetaById(questId)
 
